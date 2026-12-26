@@ -1,0 +1,21 @@
+// The page of a world offers its skill: the folder has to be there, with the same name.
+import { readFileSync, readdirSync } from 'node:fs';
+
+const root = new URL('../', import.meta.url);
+const worlds = readdirSync(new URL('src/app/worlds/', root), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+
+const wrong = worlds.filter((world) => {
+  try {
+    const skill = readFileSync(new URL(`skills/${world}/SKILL.md`, root), 'utf8');
+    return !new RegExp(`^---\\r?\\nname: ${world}\\r?\\ndescription: \\S`).test(skill);
+  } catch {
+    return true;
+  }
+});
+
+if (!worlds.length || wrong.length) {
+  console.error('Worlds without skills/<world>/SKILL.md, or with another name in it:', wrong);
+  process.exit(1);
+}

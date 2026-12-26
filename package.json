@@ -13,7 +13,7 @@
     "build": "ng build",
     "test": "ng test --watch=false",
     "test:watch": "ng test --watch",
-    "lint": "ng lint && node scripts/check-notices.mjs",
+    "lint": "ng lint && node scripts/check-notices.mjs && node scripts/check-skills.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
