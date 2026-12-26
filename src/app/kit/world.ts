@@ -10,6 +10,42 @@ export interface Tool {
   readonly variants?: readonly { readonly id: string; readonly name: string }[];
 }
 
+/** The box where a world paints the face of its dial, and the arc that the handle follows in it. */
+export const FACE = { w: 244, h: 100, arc: { x: 122, y: 86, rx: 91, ry: 57 } };
+/** From 0, at the left, to 1. */
+export const onArc = (place: number): readonly [x: number, y: number] => [
+  FACE.arc.x - Math.cos(Math.PI * place) * FACE.arc.rx,
+  FACE.arc.y - Math.sin(Math.PI * place) * FACE.arc.ry,
+];
+
+/**
+ * A value that is always at hand and is not a tool, such as the hour of a day or the height of a tide. The page
+ * has the arc where it moves, the keys and the button; the world paints what is seen in it.
+ */
+export interface Dial {
+  readonly names: { readonly dial: string; readonly run: string; readonly stop: string };
+  readonly min: number;
+  /** The keys get here, even if the arc ends before. */
+  readonly max: number;
+  /** How much an arrow key moves it. */
+  readonly step: number;
+  /** From `min` to `max`. */
+  readonly value: Signal<number>;
+  /** What is written beside it: in words, and in numbers. */
+  readonly text: Signal<readonly [words: string, number: string]>;
+  /** What value there is at a place of the arc, from 0 to 1. Some parts of it may have more room. */
+  toValue(place: number): number;
+  /** The hand has it: it is there at once. */
+  set(value: number): void;
+  /** Somebody pointed there: it can take its time. */
+  go(value: number): void;
+  /** Whether it moves alone. */
+  readonly running: Signal<boolean>;
+  run(yes: boolean): void;
+  /** Paints its face in a box of `FACE`, with the handle `onArc`. Again when a signal that it read changes. */
+  paint(g: CanvasRenderingContext2D): void;
+}
+
 /** What a world gives to the page that shows it. Adding a world is writing one of these. */
 export interface World {
   readonly tools: readonly Tool[];
@@ -27,5 +63,7 @@ export interface MountedWorld {
   cancel(): void;
   /** Moves the view, in pixels. A world that is seen whole does not have it. */
   pan?(dx: number, dy: number): void;
+  /** Beside the tools, when the world has something that is not one of them. */
+  readonly dial?: Dial;
   destroy(): void;
 }

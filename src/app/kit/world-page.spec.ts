@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TEXTS } from './texts';
-import type { MountedWorld, World } from './world';
+import type { Dial, MountedWorld, World } from './world';
 import { WorldPage } from './world-page';
 
 describe('the page of a world', () => {
@@ -13,12 +13,12 @@ describe('the page of a world', () => {
     pan: vi.fn(),
     destroy: vi.fn(),
   } satisfies MountedWorld;
-  const world: World = {
+  const plain: World = {
     tools: [{ id: 'a', name: 'A', icon: '', hint: '' }],
     mount: () => mounted,
   };
 
-  async function open() {
+  async function open(world = plain) {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(WorldPage);
     fixture.componentRef.setInput('world', world);
@@ -80,6 +80,37 @@ describe('the page of a world', () => {
     await toggle;
     await fixture.whenStable();
     expect(main.inert).toBe(false);
+  });
+
+  it('has a dial only when the world brings one', async () => {
+    const { host } = await open();
+    expect(host.querySelector('app-dial')).toBeNull();
+  });
+
+  it('does not let the click that closes the list move the dial', async () => {
+    const dial = {
+      names: { dial: 'Tide', run: 'Go', stop: 'Stop' },
+      min: 0,
+      max: 1,
+      step: 1,
+      value: signal(0),
+      text: signal(['Low', '0 m'] as const),
+      toValue: () => 0,
+      set: vi.fn(),
+      go: vi.fn(),
+      running: signal(false),
+      run: vi.fn(),
+      paint: vi.fn(),
+    } satisfies Dial;
+    const { fixture, host } = await open({ ...plain, mount: () => ({ ...mounted, dial }) }),
+      shown = host.querySelector<HTMLElement>('app-dial')!,
+      list = host.querySelector<HTMLElement>('nav')!;
+    expect(shown.inert).toBe(false);
+    const toggled = new Promise((ok) => list.addEventListener('toggle', ok, { once: true }));
+    host.querySelector<HTMLElement>('h1 button')!.click();
+    await toggled;
+    await fixture.whenStable();
+    expect(shown.inert).toBe(true);
   });
 
   it('gives its skill, and keeps the keys away from the world meanwhile', async () => {

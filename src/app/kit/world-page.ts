@@ -12,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { CodeLine } from './code-line';
+import { DialControl } from './dial';
 import { Frame, type Notice } from './frame';
 import { MoveArrows } from './move-arrows';
 import { REPOSITORY } from './repository';
@@ -32,7 +33,7 @@ const ARROWS: Readonly<Record<string, readonly [dx: number, dy: number]>> = {
 /** Any world, with its bars around. It mounts the world when it is shown and unmounts it when it goes. */
 @Component({
   selector: 'app-world-page',
-  imports: [CodeLine, MoveArrows, TakeSkill, Toolbar, WorldList],
+  imports: [CodeLine, DialControl, MoveArrows, TakeSkill, Toolbar, WorldList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'key($event)' },
   templateUrl: './world-page.html',
