@@ -28,6 +28,7 @@ This repository has two halves:
 | ------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Floating Islands    | [Open](https://damiansire.github.io/tiny-world-builders/floating-islands)    | [`skills/floating-islands`](skills/floating-islands)       | [`worlds/floating-islands`](src/app/worlds/floating-islands/engine)       |
 | Islands by the Hour | [Open](https://damiansire.github.io/tiny-world-builders/islands-by-the-hour) | [`skills/islands-by-the-hour`](skills/islands-by-the-hour) | [`worlds/islands-by-the-hour`](src/app/worlds/islands-by-the-hour/engine) |
+| Isometric Village   | [Open](https://damiansire.github.io/tiny-world-builders/isometric-village)   | [`skills/isometric-village`](skills/isometric-village)     | [`worlds/isometric-village`](src/app/worlds/isometric-village/engine)     |
 
 ## Take a skill
 

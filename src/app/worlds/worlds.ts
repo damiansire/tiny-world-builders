@@ -14,4 +14,9 @@ export const WORLDS: readonly (WorldLink & { load(): Promise<World> })[] = [
     name: inLanguage({ en: 'Islands by the Hour', es: 'Islas con hora del día' }),
     load: () => import('./islands-by-the-hour/world').then((m) => m.islandsByTheHour),
   },
+  {
+    id: 'isometric-village',
+    name: inLanguage({ en: 'Isometric Village', es: 'Isométrica ilustrada' }),
+    load: () => import('./isometric-village/world').then((m) => m.isometricVillage),
+  },
 ];
