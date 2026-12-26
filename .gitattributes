@@ -1,0 +1,7 @@
+# Every text file is LF in the repository, on every system.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
