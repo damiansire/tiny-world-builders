@@ -29,6 +29,8 @@ world to build by hand, and the skills that teach how to make one.
   are in Spanish, because they come from
   [Angular Signals, the adventure](https://github.com/damiansire/angular-signals-adventure): keep them
   that way inside the same engine.
+- `skills/floating-islands/ground.js` is `engine/suelo.ts` written again to work alone. What is fixed in one is
+  looked for in the other.
 - No number that nobody regenerates goes in the documentation.
 
 ## Adding a world

@@ -59,6 +59,7 @@ const pileWater = ground.createPile({ rough: 0.35, join: 26 }); // a thin brush,
 const field = ground.sweep(pileLand(strokes)); // only piles the strokes that are new
 const islands = ground.pieces(field); // [{ line, holes, box, area }], the front one last
 ground.at(field, x, y); // how far inside, up to 60: use it for every «is there ground here?»
+ground.near(field, x, y); // is there any ground at 80 units or less?
 ground.fits(x, y); // false near the end of the world
 ```
 
@@ -113,8 +114,8 @@ points down on the screen. Go on a bit past the sides, or the ends of the island
 
 - Cut it to the land, a bit inside: `terrace[n] = min(terrace[n], land[n] - 26)`, or a bite leaves a piece of it
   in the air.
-- If somebody bites its middle, draw the pit, or fill it in the field too. What stands there has to be at the
-  height that is seen.
+- If somebody bites its middle, draw the pit, or fill it in the field too: `sweep(terrace, 3400, Infinity)`. What
+  stands there has to be at the height that is seen. Give `pieces` the same 3400, the smallest terrace.
 - It covers a strip of ground behind it, `60 / K` units deep. What stands in that strip would be drawn on top of
   the terrace: keep it empty, or cut the shape of the terrace out when you draw it.
 
@@ -129,7 +130,8 @@ From the back to the front, and the islands sorted by their front edge:
    by it.
 4. The mark of the tool.
 
-The shadows of one level of an island go in **a single path with one fill**, all turning the same way. If each
+The shadows of one level of an island go in **a single path with one fill**, all with the same winding, or
+their overlaps become holes. If each
 has its own fill, they get darker where they meet. Clip them, the water and the paths to the shape of the island.
 
 Each island floats with its own rhythm, some pixels up and down. **A bridge is drawn between where its two
@@ -157,9 +159,10 @@ Take a path, walk it every 8 units and ask the fields:
 - What a seed becomes depends on where it fell: in the water, near it, on a terrace, by a square.
 - What is already there moves aside. Nobody has to clean flowers to put a house.
 - Two paths side by side share one bridge. Without that, a trembling hand makes a pile of them.
-- Two paths cross where their steps are less than some 9 units apart. One that ends less than 34 units from
-  another arrives there too, and that is the most common square: draw its end on the other one. An arm is a piece of path that gets 90
-  units away from there. Join the crossings that are closer than 130 into one.
+- Two paths cross where their steps are less than some 9 units apart. They also cross, in a T, when one ends less
+  than 34 units from the other: move that end onto the other path. Most squares are born like this.
+- An arm of a square is a piece of path that gets 90 units away from there. Join the crossings that are closer
+  than 130 into one.
 - Water falls where a point of the shore that looks at us is inside the water field, before that field is cut
   to the shape of the land: after, it is 0 there.
 - Give each derived thing a **key made from its place**, rounded. That is how you know which one is new, to
@@ -180,7 +183,8 @@ Take a path, walk it every 8 units and ask the fields:
 - Cancel with Escape, with another tool, with `pointercancel`, and with a **second finger**: it was a pinch,
   not a stroke.
 - A fast hand sends few points. Walk the straight line between one and the next, some pixels at a time.
-- On an edge (some 30 units to each side of the shore), the direction of the drag decides: outwards grows,
+- On an edge (some 30 units to each side of the shore, with ground `near`: the field also remembers the shore
+  of what was bitten away), the direction of the drag decides: outwards grows,
   inwards bites. Wait for some 12 units of drag to know. The brush goes behind the pointer, by a third of its
   radius or more, so that the edge is what the hand is pulling.
 - Show what is going to happen before the click: the ring of the brush, the house half transparent.
