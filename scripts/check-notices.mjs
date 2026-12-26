@@ -1,17 +1,23 @@
 // The notices of a world show the line of code that made something appear: it has to be a real line.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
-const engine = new URL('../src/app/worlds/floating-islands/engine/', import.meta.url);
-const read = (file) => readFileSync(new URL(file, engine), 'utf8').replace(/\s+/g, ' ');
+const root = new URL('../src/app/worlds/', import.meta.url);
+const worlds = readdirSync(root, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+let wrong = !worlds.length;
 
-const world = read('mundo.ts');
-const lines = [...read('avisos.ts').matchAll(/'(\w+ = computed\([^']*\))'/g)].map((m) => m[1]);
-const missing = lines.filter((line) => !world.includes(`const ${line};`));
-
-if (!lines.length || missing.length) {
+for (const id of worlds) {
+  const read = (file) =>
+    readFileSync(new URL(`${id}/engine/${file}`, root), 'utf8').replace(/\s+/g, ' ');
+  const world = read('mundo.ts');
+  const lines = [...read('avisos.ts').matchAll(/'(\w+ = computed\([^']*\))'/g)].map((m) => m[1]);
+  const missing = lines.filter((line) => !world.includes(`const ${line};`));
+  if (lines.length && !missing.length) continue;
+  wrong = true;
   console.error(
-    'Lines of avisos.ts that are not in mundo.ts:',
+    `Lines of ${id}/engine/avisos.ts that are not in mundo.ts:`,
     lines.length ? missing : 'none found',
   );
-  process.exit(1);
 }
+if (wrong) process.exit(1);

@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { Frame } from './frame';
+import { NoticeQueue } from './notice-queue';
 import { languageFor } from './language';
 import { onChange } from './on-change';
 
@@ -69,5 +70,53 @@ describe('the language', () => {
   it('is the first one that the page speaks', () => {
     expect(languageFor(['pt-BR', 'es-UY', 'en'])).toBe('es');
     expect(languageFor(['ja'])).toBe('en');
+  });
+});
+
+describe('the queue of notices', () => {
+  const heard: string[] = [];
+  let now = 0;
+  const say = (text: string) => ({ text, code: '' });
+  const queue = () => {
+    heard.length = now = 0;
+    return new NoticeQueue(
+      { tell: (n) => void heard.push(n.text) },
+      { bridge: say('bridge'), plant: say('plant') },
+      () => now,
+    );
+  };
+
+  it('tells each thing once, what says more first, and one at a time', () => {
+    const q = queue();
+    q.add('plant');
+    q.add('bridge');
+    q.add('bridge');
+    q.advance(true);
+    expect(heard).toEqual([]);
+    q.advance(false);
+    q.advance(false);
+    expect(heard).toEqual(['bridge']);
+    now = 5;
+    q.advance(false);
+    q.add('plant');
+    now = 20;
+    q.advance(false);
+    expect(heard).toEqual(['bridge', 'plant']);
+  });
+
+  it('can tell again what it had no time to tell', () => {
+    const q = queue();
+    q.add('plant');
+    q.forget();
+    q.add('bridge');
+    now = 30;
+    q.advance(false);
+    expect(heard).toEqual([]);
+    q.add('bridge');
+    q.add('plant');
+    q.advance(false);
+    now = 35;
+    q.advance(false);
+    expect(heard).toEqual(['bridge', 'plant']);
   });
 });

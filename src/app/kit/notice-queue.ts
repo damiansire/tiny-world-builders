@@ -1,0 +1,45 @@
+import type { Frame, Notice } from './frame';
+
+/** In seconds: how long each one stays, how long until the next one, and how long one can wait. */
+const LASTS = 5.6,
+  UNTIL_NEXT = 4.4,
+  CAN_WAIT = 11;
+
+/** What appeared by itself is told once, one thing at a time, and never while the hand is busy. */
+export class NoticeQueue<What extends string> {
+  private readonly told = new Set<What>();
+  private readonly order: readonly string[];
+  private waiting: { readonly what: What; readonly since: number }[] = [];
+  private free = 0;
+
+  /** `notices` has the ones that say more first. `now` is the clock of the world, in seconds. */
+  constructor(
+    private readonly frame: Pick<Frame, 'tell'>,
+    private readonly notices: Readonly<Record<What, Notice>>,
+    private readonly now: () => number,
+  ) {
+    this.order = Object.keys(notices);
+  }
+
+  add(what: What): void {
+    if (this.told.has(what)) return;
+    this.told.add(what);
+    this.waiting.push({ what, since: this.now() });
+    this.waiting.sort((a, b) => this.order.indexOf(a.what) - this.order.indexOf(b.what));
+  }
+
+  /** Once in each frame. */
+  advance(busy: boolean): void {
+    // What waited too long is no longer about what is seen: it will be told the next time.
+    this.forget(({ since }) => this.now() - since >= CAN_WAIT);
+    if (busy || !this.waiting.length || this.now() < this.free) return;
+    this.free = this.now() + UNTIL_NEXT;
+    this.frame.tell(this.notices[this.waiting.shift()!.what], LASTS * 1000);
+  }
+
+  /** What was going to be told was undone. */
+  forget(which: (w: { readonly since: number }) => boolean = () => true): void {
+    for (const w of this.waiting) if (which(w)) this.told.delete(w.what);
+    this.waiting = this.waiting.filter((w) => !which(w));
+  }
+}

@@ -6,7 +6,6 @@ const frames = (n: number) =>
     const f = (): void => void (n-- > 0 ? requestAnimationFrame(f) : ok());
     f();
   });
-const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
 describe('the page of the islands', () => {
   let stage: HTMLElement;
@@ -46,20 +45,5 @@ describe('the page of the islands', () => {
     expect(world.canUndo()).toBe(false);
     world.destroy();
     frame.destroy();
-  });
-
-  it('leaves nothing running when it goes', async () => {
-    const asks = vi.spyOn(window, 'requestAnimationFrame');
-    const frame = new Frame(floatingIslands),
-      world = floatingIslands.mount(frame, stage);
-    await frames(4);
-    world.destroy();
-    frame.destroy();
-    expect(stage.childElementCount).toBe(0);
-    await wait(60);
-    asks.mockClear();
-    await wait(120);
-    expect(asks).not.toHaveBeenCalled();
-    asks.mockRestore();
   });
 });

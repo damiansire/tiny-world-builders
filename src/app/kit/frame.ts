@@ -22,7 +22,11 @@ export class Frame {
   private readonly chosen;
   private readonly variants = signal<Readonly<Record<string, string>>>({});
   private readonly ownHint = signal<string | null>(null);
-  private readonly shownLabel = signal<Label | null>(null);
+  /** A world may say where it is on every frame: the page only hears about it when it changes. */
+  private readonly shownLabel = signal<Label | null>(null, {
+    equal: (a, b) =>
+      a === b || (!!a && !!b && a.x === b.x && a.y === b.y && a.text === b.text && a.bad === b.bad),
+  });
   private readonly shownNotice = signal<Notice | null>(null);
   private badUntil = 0;
   private hideLabel = 0;
@@ -70,9 +74,10 @@ export class Frame {
     this.badUntil = bad ? performance.now() + BAD_STAYS : 0;
     this.shownLabel.set({ x, y, text, bad });
   }
-  hide(): void {
+  /** With `atOnce` nothing stays: a mouse has already read why not. */
+  hide(atOnce = false): void {
     clearTimeout(this.hideLabel);
-    const left = this.badUntil - performance.now();
+    const left = atOnce ? 0 : this.badUntil - performance.now();
     if (left > 0) this.hideLabel = window.setTimeout(() => this.shownLabel.set(null), left);
     else this.shownLabel.set(null);
   }
