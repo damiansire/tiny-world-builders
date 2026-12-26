@@ -602,7 +602,7 @@ function pintarAgua(ctx: Lienzo, lineas: readonly Linea[], hondas: readonly Line
 
 const FLORES = ['#ffffff', '#ffd25e', '#ff9cc4', '#c9a8f2', '#ff8f7a'];
 /** What the meadow has where nobody built. It is flat on the picture of the island: nothing of it moves. */
-function pintarSilvestre(ctx: Lienzo, cosas: readonly Silvestre[]): void {
+function pintarSilvestre(ctx: Lienzo, cosas: readonly Silvestre[], sombra: string): void {
   for (const { x, y, z, tipo, s } of cosas) {
     const sy = y * K - z;
     if (tipo === 'mata') {
@@ -653,7 +653,7 @@ function pintarSilvestre(ctx: Lienzo, cosas: readonly Silvestre[]): void {
         const w = (k ? 7 : 11) + hash(s, k, 78) * 5,
           px = x + k * 15,
           py = sy + k * 4;
-        ctx.fillStyle = SOMBRA;
+        ctx.fillStyle = sombra;
         ctx.beginPath();
         ctx.ellipse(px + 5, py + 1, w * 1.15, w * 0.45, 0, 0, TAU);
         ctx.fill();
@@ -768,7 +768,14 @@ function pintarNivel(ctx: Lienzo, capa: Nivel, recorte: Path2D, z: number): void
   ctx.restore();
 }
 
-export function pintarIsla(ctx: Lienzo, isla: Isla, capa: Capa, semilla: number): void {
+/** Who lays the shadows later asks for them in no color. */
+export function pintarIsla(
+  ctx: Lienzo,
+  isla: Isla,
+  capa: Capa,
+  semilla: number,
+  sombra = SOMBRA,
+): void {
   const linea = pantalla(isla.puntos),
     arriba = conHoyos(isla.puntos, isla.hoyos),
     centro: Punto = [isla.centro[0], isla.centro[1] * K - 14];
@@ -830,7 +837,7 @@ export function pintarIsla(ctx: Lienzo, isla: Isla, capa: Capa, semilla: number)
   ctx.save();
   ctx.clip(arriba, 'evenodd');
   pintarSombras(ctx, capa.bajo.sombras, 0);
-  ctx.fillStyle = SOMBRA;
+  ctx.fillStyle = sombra;
   for (const l of isla.lomas) {
     const s = curva(pantalla(l.puntos));
     ctx.save();
@@ -839,7 +846,7 @@ export function pintarIsla(ctx: Lienzo, isla: Isla, capa: Capa, semilla: number)
     ctx.restore();
   }
   ctx.restore();
-  pintarSilvestre(ctx, capa.bajo.silvestre);
+  pintarSilvestre(ctx, capa.bajo.silvestre, sombra);
   for (const h of isla.hoyos) flecos(ctx, pantalla(h).reverse(), semilla + 5, 0.7);
   isla.lomas.forEach((loma, k) => {
     const l = pantalla(loma.puntos, ALTO),
@@ -881,6 +888,6 @@ export function pintarIsla(ctx: Lienzo, isla: Isla, capa: Capa, semilla: number)
     flecos(ctx, l, sem, 0.8, false);
   });
   for (const e of capa.escaleras) pintarEscalera(ctx, e);
-  pintarSilvestre(ctx, capa.alto.silvestre);
+  pintarSilvestre(ctx, capa.alto.silvestre, sombra);
   flecos(ctx, linea, semilla, 1, false);
 }

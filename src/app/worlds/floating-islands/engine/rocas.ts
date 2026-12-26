@@ -5,7 +5,9 @@ import { ROCA, curva, flecos, roca } from './pintar';
 import { K, hash, islaEn } from './suelo';
 import type { Isla, Lienzo, Linea } from './tipos';
 
-const SUELTAS = [
+/** Where each one floats, and how big it is. */
+export type Sueltas = readonly (readonly [x: number, sy: number, r: number])[];
+export const SUELTAS: Sueltas = [
   [-560, 330, 26],
   [-640, 360, 14],
   [180, 520, 22],
@@ -30,15 +32,16 @@ export function dibujarRocas(
   islas: readonly Isla[],
   t: number,
   seVe: (x0: number, y0: number, x1: number, y1: number) => boolean,
+  sueltas = SUELTAS,
 ): void {
-  SUELTAS.forEach(([x, y, r], k) => {
+  sueltas.forEach(([x, y, r], k) => {
     if (!seVe(x - 60, y - 60, x + 60, y + 90) || islaEn(islas, x, (y + r) / K) >= 0) return;
     ctx.save();
     ctx.translate(x, y + Math.sin(t * (0.5 + hash(k, 1, 216) * 0.4) + k * 2) * 7);
     ctx.rotate(Math.sin(t * 0.3 + k) * 0.06);
     poner(
       ctx,
-      estampas.de('suelta' + k, [-r * 1.5, -r * 1.3, r * 1.5, r * 2.1], (g) => una(g, k, r)),
+      estampas.de('suelta' + k, [-r * 1.5, -r * 1.3, r * 1.5, r * 2.1], (g) => una(g, k, r), x),
     );
     ctx.restore();
   });

@@ -252,35 +252,8 @@ function pintarLejanas({ w, h, dpr }: Medidas): Lejana[] {
     [[[0, 0, 100]], 0.4, 0.72, 0.4, 0.44],
   ];
   return hechas.map(([puntos, e, x, y, bruma], k) => {
-    const f = capas(1, 40)([{ puntos }]),
-      sola = separar({ tierra: f, loma: new Float32Array(f.length).fill(-60) })[0],
-      isla = { ...sola, fondo: sola.fondo * 1.35 };
-    const nada = { agua: [], honda: [], caminos: [], plazas: [], sombras: [], silvestre: [] },
-      b = isla.caja,
-      c = document.createElement('canvas'),
-      q = e * chico * Math.min(dpr, 1.5) * Math.max(0.8, h / 900);
-    const x0 = b.x0 - 40,
-      y0 = b.y0 * K - 190,
-      W = b.x1 - b.x0 + 80,
-      H = b.y1 * K + isla.fondo * 1.3 - y0;
-    c.width = W * q;
-    c.height = H * q;
-    const g = c.getContext('2d')!;
-    g.setTransform(q, 0, 0, q, -x0 * q, -y0 * q);
-    pintarIsla(g, isla, { bajo: nada, alto: nada, escaleras: [] }, 50 + k);
-    const plantas: [x: number, y: number, s: number][] = [];
-    for (let t = 0; t < 26; t++) {
-      const px = b.x0 + hash(t, k, 43) * (b.x1 - b.x0),
-        py = b.y0 + hash(t, k, 44) * (b.y1 - b.y0);
-      if (enCampo(f, px, py) > 26 && !plantas.some((o) => Math.hypot(o[0] - px, o[1] - py) < 60))
-        plantas.push([px, py, t]);
-    }
-    for (const [px, py, t] of plantas.sort((a, z) => a[1] - z[1])) {
-      g.save();
-      g.translate(px, py * K);
-      PLANTAS[(['pino', 'manzano', 'arbusto', 'pino', 'ambar'] as const)[t % 5]].d(g, t);
-      g.restore();
-    }
+    const c = pintarLejana(puntos, k, e * chico * Math.min(dpr, 1.5) * Math.max(0.8, h / 900)),
+      g = c.getContext('2d')!;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = 'source-atop';
     g.globalAlpha = bruma + 0.12;
@@ -296,4 +269,37 @@ function pintarLejanas({ w, h, dpr }: Medidas): Lejana[] {
       cerca: 0.16 + e * 0.35,
     };
   });
+}
+
+/** An island with some trees, still without the color of the air between us. `q` is its scale, in pixels. */
+export function pintarLejana(puntos: Toque[], k: number, q: number): HTMLCanvasElement {
+  const f = capas(1, 40)([{ puntos }]),
+    sola = separar({ tierra: f, loma: new Float32Array(f.length).fill(-60) })[0],
+    isla = { ...sola, fondo: sola.fondo * 1.35 };
+  const nada = { agua: [], honda: [], caminos: [], plazas: [], sombras: [], silvestre: [] },
+    b = isla.caja,
+    c = document.createElement('canvas');
+  const x0 = b.x0 - 40,
+    y0 = b.y0 * K - 190,
+    W = b.x1 - b.x0 + 80,
+    H = b.y1 * K + isla.fondo * 1.3 - y0;
+  c.width = W * q;
+  c.height = H * q;
+  const g = c.getContext('2d')!;
+  g.setTransform(q, 0, 0, q, -x0 * q, -y0 * q);
+  pintarIsla(g, isla, { bajo: nada, alto: nada, escaleras: [] }, 50 + k);
+  const plantas: [x: number, y: number, s: number][] = [];
+  for (let t = 0; t < 26; t++) {
+    const px = b.x0 + hash(t, k, 43) * (b.x1 - b.x0),
+      py = b.y0 + hash(t, k, 44) * (b.y1 - b.y0);
+    if (enCampo(f, px, py) > 26 && !plantas.some((o) => Math.hypot(o[0] - px, o[1] - py) < 60))
+      plantas.push([px, py, t]);
+  }
+  for (const [px, py, t] of plantas.sort((a, z) => a[1] - z[1])) {
+    g.save();
+    g.translate(px, py * K);
+    PLANTAS[(['pino', 'manzano', 'arbusto', 'pino', 'ambar'] as const)[t % 5]].d(g, t);
+    g.restore();
+  }
+  return c;
 }

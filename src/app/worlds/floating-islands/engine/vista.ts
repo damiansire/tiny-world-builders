@@ -3,13 +3,11 @@ import { computed } from '@angular/core';
 import { limitar } from '../../../drawings/azar';
 import { salePasado } from '../../../drawings/pincel';
 import { crearCamara } from './camara';
-import { dibujarCascada } from './cascada';
-import { crearCielo } from './cielo';
 import { crearCosas, type Cosa } from './cosas';
 import { nivelEn } from './derivar';
-import { crearDibujante, type Momento } from './dibujar-cosa';
-import { crearEstampas } from './estampas';
+import type { Momento } from './dibujar-cosa';
 import { crearGente, type Alguien } from './gente';
+import { luzFija, type SeVe } from './luz';
 import { crearMotas, type Punado } from './motas';
 import type { Mundo } from './mundo';
 import { crearPintura, type Pintada } from './pintura';
@@ -23,7 +21,7 @@ export type Vista = ReturnType<typeof crearVista>;
 /** What is drawn over everything: the mark of the tool that is in the hand. */
 type Encima = (ctx: Lienzo, t: number) => void;
 
-export function crearVista(escena: HTMLElement, mundo: Mundo) {
+export function crearVista(escena: HTMLElement, mundo: Mundo, alumbrar = luzFija) {
   const calma = matchMedia('(prefers-reduced-motion: reduce)');
   const cielo = document.createElement('canvas'),
     lienzo = document.createElement('canvas'),
@@ -44,17 +42,17 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
 
   const camara = crearCamara(),
     { cam, va } = camara;
-  const estampas = crearEstampas(),
-    motas = crearMotas(),
-    fondo = crearCielo(cielo, camara);
-  const cosas = crearCosas(mundo),
-    dibujarCosa = crearDibujante(ctx, estampas);
+  const motas = crearMotas(),
+    cosas = crearCosas(mundo);
+  const luz = alumbrar({ mundo, camara, cosas, ctx, cielo, pintadas: () => pintura.pintadas() }),
+    { estampas, fondo } = luz;
   const pintura = crearPintura(
     mundo,
     cosas,
     () => reloj,
     () => empezo,
     () => despierta(0.4),
+    luz.pintaSombras,
   );
   const gentio = crearGente(
       mundo,
@@ -148,6 +146,7 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
     // What changed is painted again, a little in each frame.
     if (pintura.avanzar(empezo ? 9 : 4000, cam.x, cam.y)) despierta(0.1);
     estampas.cuadro(empezo ? 10 : Infinity);
+    luz.avanzar(dt, !empezo);
     fondo.dibujar(m.t, dpr);
     gentio.andar(m.quieto ? 0 : dt);
     dibujarMundo(m, dt, w, h);
@@ -164,10 +163,10 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, lienzo.width, lienzo.height);
     ctx.setTransform(e, 0, 0, e, (w / 2) * dpr - cam.x * e, (h / 2) * dpr - cam.y * e);
-    const seVe = (x0: number, y0: number, x1: number, y1: number) =>
+    const seVe: SeVe = (x0, y0, x1, y1) =>
       x1 > cam.x - medioW && x0 < cam.x + medioW && y1 > cam.y - medioH && y0 < cam.y + medioH;
     const islas = pintura.pintadas();
-    dibujarRocas(ctx, estampas, mundo.islas(), m.t, seVe);
+    dibujarRocas(ctx, estampas, mundo.islas(), m.t, seVe, luz.sueltas);
     for (const p of islas) flotar(p, m, dt);
     islas.forEach((p, i) => {
       suelo(p, i, m, seVe);
@@ -177,6 +176,7 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
       encimaDe(cosas()[i], i, m, seVe);
       ctx.restore();
     });
+    luz.aire(m.t, seVe);
     if (motas.hay()) {
       motas.dibujar(ctx, dt);
       despierta(0.1);
@@ -187,7 +187,6 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
       ctx.restore();
     }
   }
-  type SeVe = (x0: number, y0: number, x1: number, y1: number) => boolean;
 
   function flotar({ vaiven: u, isla }: Pintada, { t, quieto }: Momento, dt: number): void {
     u.v += (-u.y * 90 - u.v * 9) * dt;
@@ -195,12 +194,9 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
     if (Math.abs(u.v) + Math.abs(u.y) > 0.2) despierta(0.1);
     u.dy = u.y + (quieto ? 0 : Math.sin(t * u.ritmo + u.fase) * (isla.area > 4e5 ? 4 : 7));
   }
-  function suelo(
-    { hoja, vaiven: { dy, nace } }: Pintada,
-    i: number,
-    { t }: Momento,
-    seVe: SeVe,
-  ): void {
+  function suelo(p: Pintada, i: number, { t }: Momento, seVe: SeVe): void {
+    const { dy, nace } = p.vaiven,
+      hoja = luz.hoja(p);
     if (!hoja || !seVe(hoja.x, hoja.y + dy - 260, hoja.x + hoja.w, hoja.y + hoja.h + dy + 200))
       return;
     ctx.save();
@@ -219,7 +215,7 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
     ctx.lineDashOffset = -t * 34;
     ctx.stroke(corrientes()[i]);
     ctx.setLineDash([]);
-    for (const c of caen()[i]) dibujarCascada(ctx, c, t);
+    for (const c of caen()[i]) luz.cascada(c, t);
     ctx.restore();
   }
   const flota = (i: number): number => pintura.pintadas()[i]?.vaiven.dy ?? 0;
@@ -238,7 +234,7 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
   function persona(g: Alguien, z: number, { t, quieto }: Momento): void {
     ctx.save();
     ctx.translate(g.x, g.y * K - z);
-    gentio.dibujar(g, ctx, t || reloj, quieto);
+    gentio.dibujar(g, ctx, t || reloj, quieto, luz.aspecto);
     ctx.restore();
   }
   /** What stands and who walks, one behind the other. */
@@ -254,7 +250,7 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
         ancha = o.tipo === 'luces' || o.tipo === 'puente' ? 700 : 200;
       if (
         seVe(o.x - ancha, sy - 320 - ancha / 2, o.x + ancha, sy + 60 + ancha / 2) &&
-        dibujarCosa(o, edadDe(o.clave), tocada === o.clave, m)
+        luz.dibujarCosa(o, edadDe(o.clave), tocada === o.clave, m)
       )
         despierta(0.1);
     }
@@ -301,7 +297,7 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
       cancelAnimationFrame(pedido);
       pintura.destruir();
       gentio.destruir();
-      estampas.vaciar();
+      luz.destruir();
       encima = null;
       for (const c of [cielo, lienzo]) {
         c.width = c.height = 0;

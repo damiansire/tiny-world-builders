@@ -8,27 +8,33 @@ export interface Estampa {
   readonly w: number;
   readonly h: number;
 }
-export type Estampas = ReturnType<typeof crearEstampas>;
+export interface Estampas {
+  /** From now on they are drawn at another scale. The ones of before serve until their turn comes. */
+  escala(e: number): void;
+  /** How many can be drawn again in this frame. One that does not exist yet is always drawn. */
+  cuadro(cuantas: number): void;
+  /** `x` is where it stands: a light that is not the same everywhere needs it. */
+  de(clave: string, caja: Rect, dibujar: (g: Lienzo) => void, x: number): Estampa;
+  vaciar(): void;
+}
 
 export const poner = (ctx: Lienzo, s: Estampa): void => ctx.drawImage(s.c, s.x, s.y, s.w, s.h);
 
-export function crearEstampas() {
+export function crearEstampas(): Estampas {
   let nuevas = new Map<string, Estampa>(),
     viejas = new Map<string, Estampa>(),
     res = 1,
     quedan = 0;
   return {
-    /** From now on they are drawn at another scale. The ones of before serve until their turn comes. */
-    escala(e: number): void {
+    escala(e) {
       res = e;
       viejas = new Map([...viejas, ...nuevas]);
       nuevas = new Map();
     },
-    /** How many can be drawn again in this frame. One that does not exist yet is always drawn. */
-    cuadro(cuantas: number): void {
+    cuadro(cuantas) {
       quedan = cuantas;
     },
-    de(clave: string, [x0, y0, x1, y1]: Rect, dibujar: (g: Lienzo) => void): Estampa {
+    de(clave, [x0, y0, x1, y1], dibujar) {
       const ya = nuevas.get(clave);
       if (ya) return ya;
       const vieja = viejas.get(clave);
@@ -46,7 +52,7 @@ export function crearEstampas() {
       viejas.delete(clave);
       return s;
     },
-    vaciar(): void {
+    vaciar() {
       nuevas.clear();
       viejas.clear();
     },

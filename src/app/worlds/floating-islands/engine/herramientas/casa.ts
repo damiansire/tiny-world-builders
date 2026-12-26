@@ -213,6 +213,7 @@ export function crearCasa({
           ['idea', idea.estilo, idea.ancho, idea.c % 4].join(),
           cajaDeCasa(idea),
           (d) => dibujarCasa(d, idea),
+          q.x,
         ),
       );
     },

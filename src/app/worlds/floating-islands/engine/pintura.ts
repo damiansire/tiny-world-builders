@@ -13,7 +13,7 @@ import { ALTO, K, dentro, hash } from './suelo';
 import type { Isla, Linea, Punto } from './tipos';
 
 /** How an island floats. It outlives the island: one that grew goes on from where it was. */
-interface Vaiven {
+export interface Vaiven {
   readonly n: number;
   readonly fase: number;
   readonly ritmo: number;
@@ -24,7 +24,7 @@ interface Vaiven {
   /** How far down it is now. */
   dy: number;
 }
-interface Hoja extends Estampa {
+export interface Hoja extends Estampa {
   readonly cw: number;
   readonly ch: number;
 }
@@ -46,6 +46,7 @@ export function crearPintura(
   reloj: () => number,
   empezo: () => boolean,
   alCambiar: () => void,
+  conSombras = true,
 ) {
   let vaivenes = new Map<Isla, Vaiven>(),
     pintadas: Pintada[] = [],
@@ -115,7 +116,7 @@ export function crearPintura(
       c.height = Math.ceil(ch * 1.08);
     }
     g.setTransform(e, 0, 0, e, -x0 * e, -y0 * e);
-    pintarIsla(g, p.isla, p.capa, p.vaiven.n);
+    pintarIsla(g, p.isla, p.capa, p.vaiven.n, conSombras ? undefined : 'transparent');
     const vieja = p.hoja;
     if (vieja && !pintadas.some((o) => o !== p && o.hoja === vieja)) {
       libres.push(vieja.c);
@@ -134,7 +135,7 @@ export function crearPintura(
     pintadas = [];
     pendientes = [];
     islas.forEach((isla, i) => {
-      const capa = capaDe(mundo, isla, cosas()[i]),
+      const capa = capaDe(mundo, isla, conSombras ? cosas()[i] : []),
         vaiven = vaivenes.get(isla)!;
       const firma = firmaDe(isla, capa, vaiven.n),
         igual = porFirma.get(firma);
