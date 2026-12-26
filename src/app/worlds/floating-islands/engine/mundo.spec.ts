@@ -100,6 +100,30 @@ describe('the world', () => {
     expect(Math.max(...miga.suelo().tierra)).toBe(-60);
   });
 
+  it('hangs no bridge over a hole that nobody sees, nor lowers a terrace that is drawn full', () => {
+    const camino: Camino[] = [{ puntos: [[-280, -100], [0, -100]] }]; // prettier-ignore
+    for (let r = 10; r < 40; r += 2) {
+      const m = crearMundo({
+        ...VACIO,
+        camino,
+        tierra: [tierra(0, 0, 330), tierra(-150, -100, r, { signo: -1 })],
+      });
+      if (m.islas()[0].hoyos.length) continue;
+      expect(m.colgantes()).toEqual([]);
+      expect(enCampo(m.suelo().tierra, -130, -100)).toBeGreaterThan(34);
+    }
+    const alto = crearMundo({
+      ...VACIO,
+      tierra: [
+        tierra(0, 0, 420),
+        tierra(0, 0, 220, { nivel: 1 }),
+        tierra(0, 0, 74, { nivel: 1, signo: -1 }),
+      ],
+    });
+    expect(enCampo(alto.suelo().loma, 0, 0)).toBeGreaterThan(0);
+    expect(alto.islas()[0].lomas.length).toBe(1);
+  });
+
   it('hangs a bridge where a path crosses the void, and leaves a pier where it ends there', () => {
     const m = crearMundo({ ...VACIO, tierra: [tierra(-300, 0, 160), tierra(300, 0, 160)] });
     m.camino.set([
