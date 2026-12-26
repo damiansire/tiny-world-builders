@@ -59,7 +59,7 @@ const pileWater = ground.createPile({ rough: 0.35, join: 26 }); // a thin brush,
 const field = ground.sweep(pileLand(strokes)); // only piles the strokes that are new
 const islands = ground.pieces(field); // [{ line, holes, box, area }], the front one last
 ground.at(field, x, y); // how far inside, up to 60: use it for every «is there ground here?»
-ground.near(field, x, y); // is there any ground at 80 units or less?
+ground.toGround(field, x, y); // the direction of the nearest ground, or null if it is far
 ground.fits(x, y); // false near the end of the world
 ```
 
@@ -183,10 +183,11 @@ Take a path, walk it every 8 units and ask the fields:
 - Cancel with Escape, with another tool, with `pointercancel`, and with a **second finger**: it was a pinch,
   not a stroke.
 - A fast hand sends few points. Walk the straight line between one and the next, some pixels at a time.
-- On an edge (some 30 units to each side of the shore, with ground `near`: the field also remembers the shore
-  of what was bitten away), the direction of the drag decides: outwards grows,
+- On an edge (some 30 units to each side of the shore), the direction of the drag decides: outwards grows,
   inwards bites. Wait for some 12 units of drag to know. The brush goes behind the pointer, by a third of its
   radius or more, so that the edge is what the hand is pulling.
+- Outside the land, ask `toGround` which way is inwards, and if it says null that is no edge. Do not use the
+  slope of the field: it remembers the shore of what was bitten away, and the drag would go backwards.
 - Show what is going to happen before the click: the ring of the brush, the house half transparent.
 - **Every no says why, next to the pointer:** «Not enough land», «There is water». On a touch screen it stays
   a moment, because nobody moves the finger to make it go away.

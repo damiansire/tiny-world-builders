@@ -62,8 +62,13 @@ test('an edge is only where there is ground', () => {
   const gone = landOf(dab(0, 0, 80), dab(0, 0, 130, -1));
   assert.ok(gone.every((v) => v <= 0));
   assert.ok(ground.at(gone, 0, 105) > -44);
-  assert.equal(ground.near(gone, 0, 105), false);
-  assert.equal(ground.near(landOf(dab(0, 0, 80)), 0, 105), true);
+  assert.equal(ground.toGround(gone, 0, 105), null);
+  const [dx, dy] = ground.toGround(landOf(dab(0, 0, 80)), 0, 105);
+  assert.ok(dy < -4 * Math.abs(dx));
+  // The land at the left is gone, and the field still slopes up to it.
+  const left = landOf(dab(0, 0, 80), dab(310, 0, 100), dab(0, 0, 100, -1));
+  assert.ok(ground.at(left, 118, 0) > ground.at(left, 142, 0));
+  assert.ok(ground.toGround(left, 130, 0)[0] > 0);
 });
 
 test('a terrace can be kept without pits, as the skill says', () => {

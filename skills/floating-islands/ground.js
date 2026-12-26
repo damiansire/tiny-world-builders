@@ -301,22 +301,29 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
   }
 
   /**
-   * Whether there is ground that close. Ask it before you call a place an edge: when a bite takes a whole island,
-   * `at` still says around it that a shore is near.
+   * Where the nearest ground is from a place, as a direction, or null when there is none at `r` or less. The field
+   * cannot say it: around what a bite took away, `at` still tells of the shore that was there. With its noise, a
+   * shore where `at` says -30 is always closer than 80.
    */
-  function near(field, x, y, r = 80) {
-    const p = [[x, y]];
-    let found = false;
-    around(p, Math.ceil(r / cell), (i, j, n) => {
-      if (field[n] > 0 && Math.hypot(x0 + i * cell - x, y0 + j * cell - y) <= r) found = true;
+  function toGround(field, x, y, r = 80) {
+    const found = [];
+    around([[x, y]], Math.ceil(r / cell), (i, j, n) => {
+      const dx = x0 + i * cell - x,
+        dy = y0 + j * cell - y,
+        d = Math.hypot(dx, dy);
+      if (field[n] > 0 && d <= r) found.push({ dx, dy, d });
     });
-    return found;
+    if (!found.length) return null;
+    // The grid is coarse, so one place would give a crooked direction: the closest ones give it together.
+    const limit = Math.min(...found.map((p) => p.d)) + cell * 1.5,
+      close = found.filter((p) => p.d <= limit);
+    return [close.reduce((s, p) => s + p.dx, 0), close.reduce((s, p) => s + p.dy, 0)];
   }
 
   /** Whether land can be there. Near the end of the world it cannot, and the tool should say so. */
   const fits = (x, y) => at(edge, x, y) > 24;
 
-  return { createPile, sweep, at, near, fits, contours, pieces };
+  return { createPile, sweep, at, toGround, fits, contours, pieces };
 }
 
 export function area(line) {
