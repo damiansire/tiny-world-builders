@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { CodeLine } from './code-line';
 import { DialControl } from './dial';
+import { Drawer } from './drawer';
 import { Frame, type Notice } from './frame';
 import { MoveArrows } from './move-arrows';
 import { REPOSITORY } from './repository';
@@ -33,7 +34,7 @@ const ARROWS: Readonly<Record<string, readonly [dx: number, dy: number]>> = {
 /** Any world, with its bars around. It mounts the world when it is shown and unmounts it when it goes. */
 @Component({
   selector: 'app-world-page',
-  imports: [CodeLine, DialControl, MoveArrows, TakeSkill, Toolbar, WorldList],
+  imports: [CodeLine, DialControl, Drawer, MoveArrows, TakeSkill, Toolbar, WorldList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'key($event)' },
   templateUrl: './world-page.html',
@@ -75,7 +76,7 @@ export class WorldPage {
   protected key(e: KeyboardEvent): void {
     const mounted = this.mounted(),
       arrow = ARROWS[e.key],
-      tool = this.world().tools[+e.key - 1];
+      tool = this.frame().tools()[+e.key - 1];
     // While a dialog or a list is open the keys are for it, not for the world behind.
     if (!mounted || e.altKey || this.listing() || document.querySelector('dialog[open]')) return;
     if (e.ctrlKey || e.metaKey) {

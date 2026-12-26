@@ -35,6 +35,24 @@ describe('the frame', () => {
     frame.chooseVariant('b', 'y');
     expect(frame.variant('b')).toBe('y');
   });
+  it('has nothing out of a drawer until somebody takes it', () => {
+    const [a, b] = TOOLS,
+      frame = new Frame({ tools: [a, { ...b, drawer: () => undefined }] });
+    expect(frame.variant('b')).toBe('');
+    frame.chooseVariant('b', 'y');
+    expect(frame.variant('b')).toBe('y');
+    frame.chooseVariant('b', '');
+    expect(frame.variant('b')).toBe('');
+  });
+  it('can change its tools, and keeps the one in the hand if it is still there', () => {
+    const [a, b] = TOOLS,
+      frame = new Frame({ tools: TOOLS });
+    frame.choose('b');
+    frame.offer([a, { ...b, hint: 'another hint of b' }]);
+    expect([frame.tool(), frame.hint()]).toEqual(['b', 'another hint of b']);
+    frame.offer([a]);
+    expect([frame.tool(), frame.tools().length]).toEqual(['a', 1]);
+  });
   it('keeps a no on the screen for a while, and hides the rest at once', () => {
     vi.useFakeTimers();
     const frame = new Frame({ tools: TOOLS });

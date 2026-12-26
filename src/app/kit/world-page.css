@@ -60,6 +60,34 @@ main {
 .notice p {
   margin: 0 0 5px;
 }
+.exit {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px 0 9px;
+  border-radius: 12px;
+  background: rgb(27 23 18 / 0.84);
+  font-size: 14px;
+}
+.exit svg {
+  width: 20px;
+  height: 20px;
+}
+/* Inside a place, the notices go to a side, under the way out: the middle is for the place. */
+.exit ~ .notice {
+  top: 66px;
+  left: 14px;
+  max-width: min(92vw, 440px);
+  transform: translate(0, -12px);
+}
+.exit ~ .notice.shown {
+  transform: none;
+}
 .label {
   position: absolute;
   top: 0;
@@ -79,7 +107,7 @@ main {
 }
 .foot {
   position: absolute;
-  inset: auto 0 14px;
+  inset: auto 0 calc(var(--at-the-bottom, 0px) + 14px);
   z-index: 3;
   display: grid;
   gap: 8px;
@@ -143,6 +171,21 @@ app-dial {
   background: rgb(27 23 18 / 0.84);
   font-size: 14px;
   text-align: center;
+}
+/* A drawer is at the right, or at the bottom of a phone that is upright. */
+main:has(app-drawer) {
+  --at-the-right: 216px;
+}
+@media (min-width: 900px) and (max-height: 800px) {
+  main:has(app-drawer) {
+    --at-the-right: 290px;
+  }
+}
+@media (max-width: 899px) and (min-height: 481px) {
+  main:has(app-drawer) {
+    --at-the-right: 10px;
+    --at-the-bottom: 90px;
+  }
 }
 @media (max-width: 640px) {
   header {

@@ -20,6 +20,7 @@ const BAD_STAYS = 1300;
  */
 export class Frame {
   private readonly chosen;
+  private readonly offered;
   private readonly variants = signal<Readonly<Record<string, string>>>({});
   private readonly ownHint = signal<string | null>(null);
   /** A world may say where it is on every frame: the page only hears about it when it changes. */
@@ -32,12 +33,14 @@ export class Frame {
   private hideLabel = 0;
   private hideNotice = 0;
 
+  /** The ones of the world, until it offers others. */
+  readonly tools;
   /** The tool in the hand, or '' when the hand is empty. */
   readonly tool;
   readonly label = this.shownLabel.asReadonly();
   readonly notice = this.shownNotice.asReadonly();
   readonly current = computed((): Tool | undefined =>
-    this.world.tools.find((t) => t.id === this.tool()),
+    this.tools().find((t) => t.id === this.tool()),
   );
   readonly hint = computed(
     () => this.ownHint() ?? this.current()?.hint ?? this.world.handHint ?? '',
@@ -46,6 +49,14 @@ export class Frame {
   constructor(private readonly world: Pick<World, 'tools' | 'handHint'>) {
     this.chosen = signal(world.tools[0].id);
     this.tool = this.chosen.asReadonly();
+    this.offered = signal(world.tools);
+    this.tools = this.offered.asReadonly();
+  }
+
+  /** Other tools, for another place of the same world. The one in the hand stays there if it is one of them. */
+  offer(tools: readonly Tool[]): void {
+    this.offered.set(tools);
+    if (this.chosen() && !this.current()) this.choose(tools[0].id);
   }
 
   /** Choosing the tool that is in the hand puts it down, when the world has something for an empty hand. */
@@ -55,10 +66,10 @@ export class Frame {
   }
 
   variant(tool: string): string {
-    return (
-      this.variants()[tool] ?? this.world.tools.find((t) => t.id === tool)?.variants?.[0].id ?? ''
-    );
+    const { variants, drawer } = this.tools().find((t) => t.id === tool) ?? {};
+    return this.variants()[tool] ?? (drawer ? '' : (variants?.[0].id ?? ''));
   }
+  /** `''` gives back what was taken out of a drawer. */
   chooseVariant(tool: string, id: string): void {
     this.variants.update((v) => ({ ...v, [tool]: id }));
   }
