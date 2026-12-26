@@ -18,7 +18,8 @@ world to build by hand, and the skills that teach how to make one.
 - **The kit does not know any world, and a world does not know the page.** They only meet in `World` and
   `Frame` (`src/app/kit/world.ts` and `frame.ts`).
 - **A world leaves nothing behind.** After `destroy()` there is no animation frame, listener, timer or
-  canvas of it. `worlds.spec.ts` checks all of it in every world, except the timers.
+  canvas of it. `worlds.spec.ts` checks all of it in every world, except the timers. Every listener takes the
+  signal of one `AbortController`.
 - **The hand writes signals and the rest is `computed()`.** If something has to appear by itself, it is a
   pure function in `derivar.ts` and one line in `mundo.ts`, never something that a tool adds.
 - **A notice shows a real line of code.** They are in `engine/avisos.ts`, and `npm run lint` fails when one of

@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TEXTS } from './texts';
 
@@ -13,6 +22,7 @@ export interface WorldLink {
   selector: 'app-world-list',
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:pointerdown)': 'outside($event)' },
   template: `
     <h1>
       <button type="button" popovertarget="world-list" [title]="texts.title">
@@ -109,4 +119,12 @@ export class WorldList {
 
   protected readonly texts = TEXTS.worlds;
   protected readonly name = computed(() => this.worlds().find((w) => w.id === this.id())?.name);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly list = viewChild.required<ElementRef<HTMLElement>>('list');
+
+  /** Some versions of Safari for phones do not close a list that is touched outside. */
+  protected outside(e: Event): void {
+    if (!this.host.nativeElement.contains(e.target as Node))
+      this.list().nativeElement.hidePopover();
+  }
 }
