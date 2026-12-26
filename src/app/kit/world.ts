@@ -70,6 +70,14 @@ export interface Exit {
   leave(): void;
 }
 
+/** Something that is done to the whole world, and not with the hand: a button apart from the tools. */
+export interface Action {
+  readonly name: string;
+  /** The path of its icon, in a box of 32. */
+  readonly icon: string;
+  run(): void;
+}
+
 /** A world that is on the screen. After `destroy` nothing of it runs or listens. */
 export interface MountedWorld {
   readonly canUndo: Signal<boolean>;
@@ -83,5 +91,7 @@ export interface MountedWorld {
   /** Which of the arrows lead somewhere. Without it, all of them. */
   readonly ways?: Signal<readonly Way[]>;
   readonly exit?: Exit;
+  /** What its button does now. Most worlds do not have it. */
+  readonly action?: Signal<Action>;
   destroy(): void;
 }
