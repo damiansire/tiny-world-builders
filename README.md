@@ -35,13 +35,8 @@ Each folder of `skills/` works alone. Paste this to your agent, with your idea a
 > Copy the folder https://github.com/damiansire/tiny-world-builders/tree/main/skills/floating-islands to my
 > skills folder. Then use that skill to make me a little world of …
 
-By hand, for Claude Code:
-
-```bash
-git clone --depth 1 https://github.com/damiansire/tiny-world-builders.git
-mkdir -p ~/.claude/skills
-cp -r tiny-world-builders/skills/floating-islands ~/.claude/skills/
-```
+By hand, for Claude Code: clone this repository and copy `skills/floating-islands` to `~/.claude/skills/`
+(`%USERPROFILE%\.claude\skills\` on Windows).
 
 ## How it works
 

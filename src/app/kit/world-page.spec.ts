@@ -24,14 +24,21 @@ describe('the page of a world', () => {
     await fixture.whenStable();
     return { fixture, host: fixture.nativeElement as HTMLElement };
   }
-  const press = (key: string, on: Element = document.body) =>
-    on.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  const press = (key: string) =>
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
 
   it('mounts the world once and lets it go', async () => {
     const { fixture } = await open();
     expect(mounted.destroy).not.toHaveBeenCalled();
     fixture.destroy();
     expect(mounted.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens every link in another tab, so that nobody loses their world', async () => {
+    const { host } = await open(),
+      links = [...host.querySelectorAll('a')];
+    expect(links.length).toBe(2);
+    for (const link of links) expect(link.target).toBe('_blank');
   });
 
   it('gives its skill, and keeps the keys away from the world meanwhile', async () => {
@@ -41,8 +48,13 @@ describe('the page of a world', () => {
     expect(mounted.pan).toHaveBeenCalledTimes(1);
     host.querySelector<HTMLElement>('app-take-skill .open')!.click();
     expect(dialog.open).toBe(true);
+    expect(document.activeElement?.classList).toContain('copy');
     expect(dialog.textContent).toContain('/tree/main/skills/some-world');
-    press('ArrowLeft', dialog);
+    // Wherever the focus is: some browsers leave it on the page behind.
+    press('ArrowLeft');
     expect(mounted.pan).toHaveBeenCalledTimes(1);
+    dialog.close();
+    press('ArrowLeft');
+    expect(mounted.pan).toHaveBeenCalledTimes(2);
   });
 });

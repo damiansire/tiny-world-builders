@@ -16,6 +16,9 @@ const wrong = worlds.filter((world) => {
 });
 
 if (!worlds.length || wrong.length) {
-  console.error('Worlds without skills/<world>/SKILL.md, or with another name in it:', wrong);
+  console.error(
+    'Each world needs skills/<world>/SKILL.md, which starts with its name and a description:',
+    wrong,
+  );
   process.exit(1);
 }

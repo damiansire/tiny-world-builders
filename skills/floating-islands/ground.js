@@ -2,7 +2,8 @@
  * The ground of a world made of strokes: a field on a grid, more than 0 where there is ground.
  * Plain functions, no dependencies and no drawing. Copy it, or read it and write your own.
  *
- * A stroke is { points: [[x, y, radius], …], sign: 1 | -1 }. With sign -1 it takes ground away.
+ * A stroke is { points: [[x, y, radius], …], sign: 1 | -1 }. With sign -1 it takes ground away. Every point needs
+ * its radius, the ones of a path too.
  */
 
 /** The same number from 0 to 1 for the same place, always. Use it instead of Math.random(). */
@@ -33,7 +34,11 @@ const smoothMax = (a, b, k) => {
   return Math.max(a, b) + h * h * k * 0.25;
 };
 
-/** The world goes from (x0, y0) to (x1, y1). `cell` is how fine the ground is: a sixth of a brush is enough. */
+/**
+ * The world goes from (x0, y0) to (x1, y1), and the land stops some 100 units before. `cell` is how fine the ground
+ * is: 16 is enough for brushes with a radius of 20 or more. What is asked together (land, water, paths) uses one
+ * ground, with a pile for each.
+ */
 export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }) {
   const nx = Math.ceil((x1 - x0) / cell) + 1,
     ny = Math.ceil((y1 - y0) / cell) + 1,
@@ -55,12 +60,14 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
 
   /** Piles one stroke on a field, only where it reaches. */
   function pileOne(field, { points, sign = 1 }, rough, join) {
+    // Past this it changes nothing. With less, the box where it stops would be seen as a straight cut.
+    const reach = far + 1.5 * shore * rough + Math.max(join, 18);
     const parts =
       points.length === 1
         ? [[points[0], points[0]]]
         : points.slice(1).map((b, k) => [points[k], b]);
     const boxes = parts.map(([a, b]) => {
-      const r = Math.max(a[2], b[2]) + far;
+      const r = Math.max(a[2], b[2]) + reach;
       return [
         clamp(Math.floor((Math.min(a[0], b[0]) - r - x0) / cell), 1, nx - 2),
         clamp(Math.ceil((Math.max(a[0], b[0]) + r - x0) / cell), 1, nx - 2),
@@ -131,7 +138,10 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
     };
   }
 
-  /** How much ground there is in a place: more than 0 inside, less than 0 outside, 0 on the shore. */
+  /**
+   * How far inside the ground a place is: more than 0 inside, less than 0 outside, 0 on the shore. It never says
+   * more than `far`, so with 60 a rule cannot ask for 100.
+   */
   function at(field, x, y) {
     const a = (x - x0) / cell,
       b = (y - y0) / cell,
@@ -214,31 +224,37 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
     return lines;
   }
 
+  /** A shore as it is drawn. `sweep` and `pieces` measure this one: with two, they would not agree. */
+  const asDrawn = (line) => even(line, 15);
+
   /**
-   * The same field without its crumbs, the pieces too small to be an island. Do it before anything else reads the
-   * field: `pieces` does not give them, but `at` would still say that there is ground there.
+   * The same field without crumbs (pieces too small to be an island) and without pinholes. Do it before anything
+   * else reads the field: `pieces` does not give them, but `at` would still see ground, or void, in there.
    */
-  function sweep(field, crumb = 5200) {
-    const small = contours(field).filter((l) => area(l) > 0 && area(l) <= crumb);
-    if (!small.length) return field;
+  function sweep(field, crumb = 5200, pinhole = 900) {
     const clean = field.slice();
-    for (const line of small) {
-      const b = box(line);
-      for (let j = Math.floor((b.y0 - y0) / cell); j <= Math.ceil((b.y1 - y0) / cell); j++)
-        for (let i = Math.floor((b.x0 - x0) / cell); i <= Math.ceil((b.x1 - x0) / cell); i++)
-          if (inside(line, x0 + i * cell, y0 + j * cell)) clean[j * nx + i] = -1;
-    }
+    const fill = (value, tooSmall) => {
+      for (const line of contours(clean).filter((l) => tooSmall(area(asDrawn(l))))) {
+        const b = box(line);
+        for (let j = Math.floor((b.y0 - y0) / cell); j <= Math.ceil((b.y1 - y0) / cell); j++)
+          for (let i = Math.floor((b.x0 - x0) / cell); i <= Math.ceil((b.x1 - x0) / cell); i++)
+            if (inside(line, x0 + i * cell, y0 + j * cell)) clean[j * nx + i] = value;
+      }
+    };
+    // First the holes: a crumb with a hole in it would leave a speck.
+    fill(far, (a) => a < 0 && a >= -pinhole);
+    fill(-far, (a) => a > 0 && a <= crumb);
     return clean;
   }
 
   /** One piece for each ground that does not touch another, the ones in front last. */
-  function pieces(field, crumb = 5200) {
-    const lines = contours(field).map((l) => even(l, 15));
+  function pieces(field, crumb = 5200, pinhole = 900) {
+    const lines = contours(field).map(asDrawn);
     const found = lines
       .filter((l) => area(l) > crumb)
       .map((line) => ({ line, area: area(line), holes: [], box: box(line) }));
     for (const l of lines)
-      if (area(l) < -900)
+      if (area(l) < -pinhole)
         found
           .filter((p) => inside(p.line, l[0][0], l[0][1]))
           .sort((a, b) => a.area - b.area)[0]
@@ -246,7 +262,10 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
     return found.sort((a, b) => a.box.y1 - b.box.y1);
   }
 
-  return { createPile, sweep, at, contours, pieces };
+  /** Whether land can be there. Near the end of the world it cannot, and the tool should say so. */
+  const fits = (x, y) => at(edge, x, y) > 24;
+
+  return { createPile, sweep, at, fits, contours, pieces };
 }
 
 export function area(line) {
@@ -271,13 +290,18 @@ export function inside(line, x, y) {
   }
   return is;
 }
-/** The same closed line with a point every `step`, and its corners softened. */
+/** The same closed line with a point every `step`, never less than 8, and its corners softened. */
 export function even(line, step, times = 2) {
-  const points = walk([...line, line[0]], step)
-      .slice(0, -1)
-      .map((p) => [p.x, p.y]),
-    n = points.length;
-  let r = points;
+  const closed = [...line, line[0]];
+  const long = closed.reduce(
+    (s, p, k) => (k ? s + Math.hypot(p[0] - closed[k - 1][0], p[1] - closed[k - 1][1]) : 0),
+    0,
+  );
+  if (!long) return line;
+  const n = Math.max(8, Math.round(long / step));
+  let r = walk(closed, long / n)
+    .slice(0, n)
+    .map((p) => [p.x, p.y]);
   for (let t = 0; t < times; t++)
     r = r.map((p, k) =>
       [0, 1].map((c) => (r[(k + n - 1) % n][c] + 2 * p[c] + r[(k + 1) % n][c]) / 4),
@@ -287,7 +311,8 @@ export function even(line, step, times = 2) {
 /** Places every `step` along a stroke, each with the direction it goes. Bridges, stairs and lamps come from here. */
 export function walk(points, step = 8) {
   const r = [];
-  let left = 0;
+  let left = 0,
+    way = { dx: 1, dy: 0 };
   for (let k = 1; k < points.length; k++) {
     const [ax, ay] = points[k - 1],
       [bx, by] = points[k],
@@ -297,10 +322,11 @@ export function walk(points, step = 8) {
       dy = (by - ay) / l;
     for (; left <= l; left += step) r.push({ x: ax + dx * left, y: ay + dy * left, dx, dy });
     left -= l;
+    way = { dx, dy };
   }
   const end = points[points.length - 1],
     last = r[r.length - 1];
   if (last && Math.hypot(last.x - end[0], last.y - end[1]) > 1)
-    r.push({ ...last, x: end[0], y: end[1] });
+    r.push({ x: end[0], y: end[1], ...way });
   return r;
 }
