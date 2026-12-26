@@ -19,14 +19,29 @@ This repository has two halves:
 
 - **Worlds to play with**, each one with its own way of drawing and building a small place.
 - **Skills to make your own.** A skill is a folder with instructions that a coding agent such as Claude
-  Code follows. Each world gets one that teaches how to build that kind of world, not how to copy the
-  same drawing. They go in `skills/`, one folder for each world.
+  Code follows. Each world has one in [`skills/`](skills), which teaches how to build that kind of world,
+  not how to copy the same drawing.
 
 ## Worlds
 
-| World            | Play                                                                      | Code                                                                |
-| ---------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Floating Islands | [Open](https://damiansire.github.io/tiny-world-builders/floating-islands) | [`worlds/floating-islands`](src/app/worlds/floating-islands/engine) |
+| World            | Play                                                                      | Skill                                                | Code                                                                |
+| ---------------- | ------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------- |
+| Floating Islands | [Open](https://damiansire.github.io/tiny-world-builders/floating-islands) | [`skills/floating-islands`](skills/floating-islands) | [`worlds/floating-islands`](src/app/worlds/floating-islands/engine) |
+
+## Take a skill
+
+Each folder of `skills/` works alone. Paste this to your agent, with your idea at the end:
+
+> Copy the folder https://github.com/damiansire/tiny-world-builders/tree/main/skills/floating-islands to my
+> skills folder. Then use that skill to make me a little world of …
+
+By hand, for Claude Code:
+
+```bash
+git clone --depth 1 https://github.com/damiansire/tiny-world-builders.git
+mkdir -p ~/.claude/skills
+cp -r tiny-world-builders/skills/floating-islands ~/.claude/skills/
+```
 
 ## How it works
 
