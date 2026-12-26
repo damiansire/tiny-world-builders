@@ -2,7 +2,7 @@
 import { TINTA } from '../../../../drawings/pincel';
 import { TEXTS } from '../../texts';
 import { FIJAS, conFuente } from '../derivar';
-import { ALTO, K, cabeEnElMundo, enCampo, hash, hayCerca, ultimo } from '../suelo';
+import { ALTO, K, cabeEnElMundo, enCampo, haciaTierra, hash, ultimo } from '../suelo';
 import type { Campo, Golpe, Lienzo, Punto, Toque } from '../tipos';
 import {
   CREMA,
@@ -47,9 +47,10 @@ export function crearTierra({ mundo, vista, frame, puntero, no, despues }: Talle
     const s = mundo.suelo(),
       t = enCampo(s.tierra, p.x, p.y),
       l = enCampo(s.loma, p.x, p.y);
-    if (t < -44 || !hayCerca(s.tierra, p.x, p.y)) return { que: 'isla', nivel: 0, signo: 1, r: 88 };
+    if (t < -44 || !haciaTierra(s.tierra, p.x, p.y))
+      return { que: 'isla', nivel: 0, signo: 1, r: 88 };
     if (t < 34) return { que: 'borde', nivel: 0, campo: s.tierra };
-    if (Math.abs(l) < 24 && hayCerca(s.loma, p.x, p.y))
+    if (Math.abs(l) < 24 && haciaTierra(s.loma, p.x, p.y))
       return { que: 'borde', nivel: 1, campo: s.loma };
     return l > 0
       ? { que: 'baja', nivel: 1, signo: -1, r: 74 }
@@ -82,10 +83,12 @@ export function crearTierra({ mundo, vista, frame, puntero, no, despues }: Talle
       );
     }).length;
   }
-  const cuesta = (f: Campo, x: number, y: number): Punto => [
-    enCampo(f, x + 12, y) - enCampo(f, x - 12, y),
-    enCampo(f, x, y + 12) - enCampo(f, x, y - 12),
-  ];
+  /** From an edge, the direction that goes into the land. */
+  const adentro = (f: Campo, x: number, y: number): Punto =>
+    (enCampo(f, x, y) <= 0 && haciaTierra(f, x, y)) || [
+      enCampo(f, x + 12, y) - enCampo(f, x - 12, y),
+      enCampo(f, x, y + 12) - enCampo(f, x, y - 12),
+    ];
 
   function escribe(gesto: Gesto, puntos: Toque[]): void {
     if (!gesto.signo) return;
@@ -130,7 +133,7 @@ export function crearTierra({ mundo, vista, frame, puntero, no, despues }: Talle
           dx = p.x - x,
           dy = p.y - y;
         if (Math.hypot(dx, dy) < 14) return;
-        const [gx, gy] = cuesta(g.modo.campo, x, y),
+        const [gx, gy] = adentro(g.modo.campo, x, y),
           l = Math.hypot(gx, gy) || 1;
         g.signo = dx * gx + dy * gy > 0 ? -1 : 1;
         g.r = g.signo < 0 ? 58 : g.modo.nivel ? 80 : 78;
@@ -196,7 +199,7 @@ export function crearTierra({ mundo, vista, frame, puntero, no, despues }: Talle
     pinta(c, p, t) {
       if (g ? g.signo : !cabeEnElMundo(p.x, p.y)) return;
       const m = g?.modo ?? modoEn(p);
-      if (m.que === 'borde') flechas(c, p, cuesta(m.campo, p.x, p.y), t);
+      if (m.que === 'borde') flechas(c, p, adentro(m.campo, p.x, p.y), t);
       else anillo(c, p.x, p.y * K - p.z, m.r, m.que === 'isla' ? '#b6dc9e' : null, t);
     },
   };
