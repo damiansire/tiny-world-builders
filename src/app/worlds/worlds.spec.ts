@@ -29,14 +29,14 @@ describe.each(WORLDS)('$id', ({ load }) => {
     await wait(120);
     expect(asks).toHaveBeenCalled();
     expect(stage.querySelector('canvas')!.width).toBeGreaterThan(0);
-    // What it listens to outside of its own canvas would still be there.
-    const outside = listens.mock.contexts.filter((on, k) => {
-      const options = listens.mock.calls[k][2];
-      return (on === window || on === document) && !(options as AddEventListenerOptions)?.signal;
+    // What it listens to outside of its own canvas would still be there: it needs a signal that ends it.
+    const outside = listens.mock.contexts.flatMap((on, k) => {
+      const options = listens.mock.calls[k][2] as AddEventListenerOptions | undefined;
+      return on === window || on === document ? [options?.signal] : [];
     });
-    expect(outside).toEqual([]);
     mounted.destroy();
     mounted = null;
+    for (const signal of outside) expect(signal?.aborted).toBe(true);
     expect(stage.childElementCount).toBe(0);
     await wait(60);
     asks.mockClear();
