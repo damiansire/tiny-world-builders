@@ -3,7 +3,6 @@ import { inLanguage } from '../../kit/language';
 /** What this world says. The code of the notices is a line of `engine/mundo.ts`, as it is there. */
 export const TEXTS = inLanguage({
   en: {
-    name: 'Floating Islands',
     tools: {
       tierra: {
         name: 'Land',
@@ -85,7 +84,6 @@ export const TEXTS = inLanguage({
     },
   },
   es: {
-    name: 'Islas flotantes',
     tools: {
       tierra: {
         name: 'Tierra',

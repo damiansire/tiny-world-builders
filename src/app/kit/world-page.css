@@ -11,15 +11,6 @@ header {
   padding: 6px 20px;
   background: var(--bar);
 }
-h1 {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font-size: 15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 a {
   padding: 9px 0;
   color: var(--amber);

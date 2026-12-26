@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import type { MountedWorld, World } from './world';
 import { WorldPage } from './world-page';
 
@@ -12,22 +13,29 @@ describe('the page of a world', () => {
     destroy: vi.fn(),
   } satisfies MountedWorld;
   const world: World = {
-    name: 'Some world',
     tools: [{ id: 'a', name: 'A', icon: '', hint: '' }],
     mount: () => mounted,
   };
 
   async function open() {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(WorldPage);
     fixture.componentRef.setInput('world', world);
     fixture.componentRef.setInput('id', 'some-world');
+    fixture.componentRef.setInput('worlds', [
+      { id: 'some-world', name: 'Some world' },
+      { id: 'another', name: 'Another' },
+    ]);
     await fixture.whenStable();
     return { fixture, host: fixture.nativeElement as HTMLElement };
   }
   const press = (key: string) =>
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
 
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mounted.canUndo.set(false);
+  });
 
   it('mounts the world once and lets it go', async () => {
     const { fixture } = await open();
@@ -38,9 +46,28 @@ describe('the page of a world', () => {
 
   it('opens every link in another tab, so that nobody loses their world', async () => {
     const { host } = await open(),
-      links = [...host.querySelectorAll('a')];
+      links = [...host.querySelectorAll('a:not(nav a)')] as HTMLAnchorElement[];
     expect(links.length).toBe(2);
     for (const link of links) expect(link.target).toBe('_blank');
+  });
+
+  it('goes to another world, and leaves this one open when something was made', async () => {
+    const { fixture, host } = await open(),
+      name = host.querySelector<HTMLElement>('h1 button')!,
+      list = host.querySelector<HTMLElement>('nav')!,
+      links = [...list.querySelectorAll('a')];
+    expect(name.textContent.trim()).toBe('Some world');
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/some-world', '/another']);
+    expect(links.map((a) => a.target)).toEqual(['', '']);
+    name.click();
+    expect(list.matches(':popover-open')).toBe(true);
+    // The keys are for the list.
+    press('ArrowLeft');
+    expect(mounted.pan).not.toHaveBeenCalled();
+    mounted.canUndo.set(true);
+    await fixture.whenStable();
+    expect(links.map((a) => a.target)).toEqual(['_blank', '_blank']);
+    expect(list.textContent).toContain('another tab');
   });
 
   it('gives its skill, and keeps the keys away from the world meanwhile', async () => {

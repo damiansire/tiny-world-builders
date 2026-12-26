@@ -9,7 +9,6 @@ import { TEXTS } from './texts';
 const IDS = Object.keys(ICONS) as (keyof typeof ICONS)[];
 
 export const floatingIslands: World = {
-  name: TEXTS.name,
   handHint: TEXTS.hand,
   tools: IDS.map((id) => ({
     id,
