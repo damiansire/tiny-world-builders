@@ -369,7 +369,10 @@ export const cajaDe = (l: Linea): Caja =>
 /** What is smaller than `area` is not an island, or not a terrace. `paso` is how its line is drawn. */
 export const ISLA = { area: 5200, paso: 15 },
   LOMA = { area: 3400, paso: 13 };
-/** A smaller hole is not drawn. */
+/**
+ * A smaller hole is not drawn. In a terrace no hole is, so a bigger pit there is in the field and nobody sees it:
+ * it is known, and drawing it is still to be done.
+ */
 const HOYO = 900;
 /**
  * The lines of a field are asked for twice, to clean it and to draw it, and most of the times it was clean. So a
