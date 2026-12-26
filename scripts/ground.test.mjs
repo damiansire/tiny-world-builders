@@ -65,6 +65,17 @@ test('an edge is only where there is ground', () => {
   assert.equal(ground.toGround(gone, 0, 105), null);
   const [dx, dy] = ground.toGround(landOf(dab(0, 0, 80)), 0, 105);
   assert.ok(dy < -4 * Math.abs(dx));
+  // A rougher shore can be further from where the field says -30.
+  for (const shore of [26, 60]) {
+    const other = createGround({ x0: -1600, y0: -1200, x1: 1600, y1: 1200, shore });
+    for (let k = 0; k < 30; k++) {
+      const [cx, cy, r] = [some(k, 1, -900, 900), some(k, 2, -600, 600), some(k, 3, 60, 200)];
+      const land = other.createPile()([dab(cx, cy, r)]);
+      for (let y = cy - r - 150; y < cy + r + 150; y += 16)
+        for (let x = cx - r - 150; x < cx + r + 150; x += 16)
+          if (other.at(land, x, y) > -30) assert.ok(other.toGround(land, x, y));
+    }
+  }
   // The land at the left is gone, and the field still slopes up to it.
   const left = landOf(dab(0, 0, 80), dab(310, 0, 100), dab(0, 0, 100, -1));
   assert.ok(ground.at(left, 118, 0) > ground.at(left, 142, 0));

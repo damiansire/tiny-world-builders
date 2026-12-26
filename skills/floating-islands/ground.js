@@ -302,10 +302,10 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
 
   /**
    * Where the nearest ground is from a place, as a direction, or null when there is none at `r` or less. The field
-   * cannot say it: around what a bite took away, `at` still tells of the shore that was there. With its noise, a
-   * shore where `at` says -30 is always closer than 80.
+   * cannot say it: around what a bite took away, `at` still tells of the shore that was there. A place where `at`
+   * says -40 can have its shore that far and what the noise moves it, so `r` is both.
    */
-  function toGround(field, x, y, r = 80) {
+  function toGround(field, x, y, r = 40 + swing) {
     const found = [];
     around([[x, y]], Math.ceil(r / cell), (i, j, n) => {
       const dx = x0 + i * cell - x,
