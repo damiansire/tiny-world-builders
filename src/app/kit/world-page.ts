@@ -37,7 +37,11 @@ const ARROWS: Readonly<Record<string, readonly [dx: number, dy: number]>> = {
   selector: 'app-world-page',
   imports: [CodeLine, DialControl, Drawer, MoveArrows, TakeSkill, Toolbar, WorldList],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:keydown)': 'key($event)' },
+  host: {
+    '(document:keydown)': 'key($event)',
+    '(document:keyup)': 'release($event.key)',
+    '(window:blur)': 'release()',
+  },
   templateUrl: './world-page.html',
   styleUrl: './world-page.css',
 })
@@ -64,6 +68,8 @@ export class WorldPage {
   });
   /** The last thing of the world that had the focus. */
   protected focused: EventTarget | null = null;
+  /** The arrows that are down. */
+  private readonly held = new Set<string>();
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
 
   constructor() {
@@ -97,10 +103,30 @@ export class WorldPage {
     if (e.ctrlKey || e.metaKey) {
       if (e.key.toLowerCase() !== 'z' || e.shiftKey) return;
       mounted.undo();
+    } else if (arrow && mounted.hold) {
+      this.held.add(e.key);
+      this.hold();
     } else if (arrow && mounted.pan) mounted.pan(arrow[0] * KEY_STEP, arrow[1] * KEY_STEP);
     else if (e.key === 'Escape') mounted.cancel();
     else if (tool) this.frame().choose(tool.id);
     else return;
     e.preventDefault();
+  }
+  /**
+   * An arrow went up; without a key, all of them: the window that lost the focus will not hear it. With the command
+   * key down, a Mac does not tell about the others either.
+   */
+  protected release(key?: string): void {
+    const all = !key || key === 'Meta',
+      some = all ? this.held.size > 0 : this.held.delete(key);
+    if (all) this.held.clear();
+    if (some) this.hold();
+  }
+  private hold(): void {
+    const down = [...this.held].map((k) => ARROWS[k]);
+    this.mounted()?.hold?.(
+      down.reduce((x, [dx]) => x + dx, 0),
+      down.reduce((y, [, dy]) => y + dy, 0),
+    );
   }
 }

@@ -93,5 +93,10 @@ export interface MountedWorld {
   readonly exit?: Exit;
   /** What its button does now. Most worlds do not have it. */
   readonly action?: Signal<Action>;
+  /**
+   * The arrows of the keyboard that are down, added up: from -1 to 1 each way, and 0 when they go up. For a world
+   * that moves while a key is held. Without it, each press is a step of `pan`.
+   */
+  hold?(dx: number, dy: number): void;
   destroy(): void;
 }
