@@ -16,6 +16,15 @@ export function salePasado(t: number): number {
   return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2;
 }
 
+/** Some color between two, both as `#rrggbb`: `t` goes from 0 to 1. */
+export function mezclarColor(a: string, b: string, t: number): string {
+  const de = (c: string): number[] => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)),
+    hasta = de(b);
+  return `rgb(${de(a)
+    .map((v, k) => Math.round(v + (hasta[k] - v) * t))
+    .join(',')})`;
+}
+
 /** The shape that is open now, with ink around and its color inside. */
 export function figura(ctx: Lienzo, relleno: string, ancho = 2.6): void {
   ctx.lineWidth = ancho;
