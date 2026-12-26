@@ -31,9 +31,11 @@ world to build by hand, and the skills that teach how to make one.
   are in Spanish, because they come from
   [Angular Signals, the adventure](https://github.com/damiansire/angular-signals-adventure): keep them
   that way inside the same engine.
-- The modules of the skills are written again to work alone: `skills/floating-islands/ground.js` is
-  `engine/suelo.ts` of its world, and `skills/isometric-village/iso.js` is `engine/iso.ts` and
-  `engine/contorno.ts` of its own. What is fixed in one is looked for in the other.
+- The modules of the skills are part of an engine written again to work alone. What is fixed in one is looked for in
+  the other:
+  - `floating-islands/ground.js`: `suelo.ts`
+  - `isometric-village/iso.js`: `iso.ts` and `contorno.ts`
+  - `one-tap-town/board.js`: `reja.ts`, `tablero.ts` and `contorno.ts`
 - No number that nobody regenerates goes in the documentation.
 
 ## Adding a world
