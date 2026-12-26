@@ -2,7 +2,7 @@ import { CODIGO } from './avisos';
 import { FIJAS, brote } from './derivar';
 import { cortarAgua, cortarCamino } from './herramientas/borrar';
 import { crearMundo } from './mundo';
-import { ALTO, dentro, enCampo, hash, islaEn, largoDe } from './suelo';
+import { ALTO, dentro, enCampo, hash, hayCerca, islaEn, largoDe } from './suelo';
 import type { Camino, Golpe } from './tipos';
 
 const tierra = (x: number, y: number, r: number, mas: Partial<Golpe> = {}): Golpe => ({
@@ -82,7 +82,7 @@ describe('the world', () => {
     }
   });
 
-  it('has no hole that nobody sees, and no shore where nothing is left', () => {
+  it('has no hole that nobody sees', () => {
     for (let k = 0; k < 40; k++) {
       const hoyo: Golpe = {
         puntos: [[hash(k, 1, 8) * 300 - 150, hash(k, 2, 8) * 300 - 150, 20 + 40 * hash(k, 3, 8)]],
@@ -95,9 +95,6 @@ describe('the world', () => {
           // Near the shore they may differ: the line that is drawn is softer.
           if (enCampo(m.suelo().tierra, x, y) < -9) expect(islaEn(m.islas(), x, y)).toBeLessThan(0);
     }
-    const miga = crearMundo({ ...VACIO, tierra: [tierra(-1200, 0, 28)] });
-    expect(miga.islas().length).toBe(0);
-    expect(Math.max(...miga.suelo().tierra)).toBe(-60);
   });
 
   it('hangs no bridge over a hole that nobody sees, nor lowers a terrace that is drawn full', () => {
@@ -110,6 +107,7 @@ describe('the world', () => {
       });
       if (m.islas()[0].hoyos.length) continue;
       expect(m.colgantes()).toEqual([]);
+      // Under 34 the hand would find an edge to pull there.
       expect(enCampo(m.suelo().tierra, -130, -100)).toBeGreaterThan(34);
     }
     const alto = crearMundo({
@@ -122,6 +120,16 @@ describe('the world', () => {
     });
     expect(enCampo(alto.suelo().loma, 0, 0)).toBeGreaterThan(0);
     expect(alto.islas()[0].lomas.length).toBe(1);
+  });
+
+  it('has an edge only where there is ground', () => {
+    const isla = tierra(0, 0, 80),
+      queda = crearMundo({ ...VACIO, tierra: [isla] }).suelo().tierra,
+      nada = crearMundo({ ...VACIO, tierra: [isla, tierra(0, 0, 130, { signo: -1 })] });
+    expect(nada.islas()).toEqual([]);
+    expect(enCampo(nada.suelo().tierra, 0, 105)).toBeGreaterThan(-44);
+    expect(hayCerca(nada.suelo().tierra, 0, 105)).toBe(false);
+    expect(hayCerca(queda, 0, 105)).toBe(true);
   });
 
   it('hangs a bridge where a path crosses the void, and leaves a pier where it ends there', () => {
