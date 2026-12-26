@@ -14,11 +14,12 @@ import {
 import { CodeLine } from './code-line';
 import { Frame, type Notice } from './frame';
 import { MoveArrows } from './move-arrows';
+import { REPOSITORY } from './repository';
+import { TakeSkill } from './take-skill';
 import { TEXTS } from './texts';
 import { Toolbar } from './toolbar';
 import type { MountedWorld, World } from './world';
 
-const REPOSITORY = 'https://github.com/damiansire/tiny-world-builders';
 const KEY_STEP = 90;
 const ARROWS: Readonly<Record<string, readonly [dx: number, dy: number]>> = {
   ArrowLeft: [-1, 0],
@@ -30,7 +31,7 @@ const ARROWS: Readonly<Record<string, readonly [dx: number, dy: number]>> = {
 /** Any world, with its bars around. It mounts the world when it is shown and unmounts it when it goes. */
 @Component({
   selector: 'app-world-page',
-  imports: [CodeLine, MoveArrows, Toolbar],
+  imports: [CodeLine, MoveArrows, TakeSkill, Toolbar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'key($event)' },
   templateUrl: './world-page.html',
@@ -69,7 +70,8 @@ export class WorldPage {
     const mounted = this.mounted(),
       arrow = ARROWS[e.key],
       tool = this.world().tools[+e.key - 1];
-    if (!mounted || e.altKey) return;
+    // While a dialog is open the keys are for it, not for the world behind.
+    if (!mounted || e.altKey || (e.target as Element).closest?.('dialog')) return;
     if (e.ctrlKey || e.metaKey) {
       if (e.key.toLowerCase() !== 'z' || e.shiftKey) return;
       mounted.undo();

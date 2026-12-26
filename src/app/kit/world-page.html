@@ -1,5 +1,6 @@
 <header>
   <h1>{{ world().name }}</h1>
+  <app-take-skill [id]="id()" />
   <a [href]="source()" [title]="texts.codeTitle">{{ texts.code }}</a>
   <button
     type="button"

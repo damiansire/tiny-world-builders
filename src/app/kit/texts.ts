@@ -8,6 +8,18 @@ export const TEXTS = inLanguage({
     code: 'Code',
     codeTitle: 'The code of this page, on GitHub',
     tools: 'Tools',
+    skill: {
+      open: 'Skill',
+      openTitle: 'Make your own world with an agent',
+      title: 'Make your own',
+      what: 'A skill is a folder that teaches an agent, such as Claude Code, to build worlds like this one with the theme you want. Paste this to your agent, with your idea at the end:',
+      prompt: (folder: string) =>
+        `Copy the folder ${folder} to my skills folder. Then use that skill to make me a little world of `,
+      see: 'See the skill',
+      close: 'Close',
+      copy: 'Copy',
+      copied: 'Copied',
+    },
     move: { left: 'Move left', right: 'Move right', up: 'Move up', down: 'Move down' },
   },
   es: {
@@ -16,6 +28,18 @@ export const TEXTS = inLanguage({
     code: 'Código',
     codeTitle: 'El código de esta página, en GitHub',
     tools: 'Herramientas',
+    skill: {
+      open: 'Skill',
+      openTitle: 'Haz tu propio mundo con un agente',
+      title: 'Haz el tuyo',
+      what: 'Una skill es una carpeta que le enseña a un agente, como Claude Code, a construir mundos como este con el tema que quieras. Pégale esto a tu agente, con tu idea al final:',
+      prompt: (folder: string) =>
+        `Copia la carpeta ${folder} en mi carpeta de skills. Después usa esa skill para hacerme un mundito de `,
+      see: 'Ver la skill',
+      close: 'Cerrar',
+      copy: 'Copiar',
+      copied: 'Copiado',
+    },
     move: {
       left: 'Mover a la izquierda',
       right: 'Mover a la derecha',

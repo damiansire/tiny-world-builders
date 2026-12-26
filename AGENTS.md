@@ -35,7 +35,9 @@ world to build by hand, and the skills that teach how to make one.
 
 1. Its folder in `src/app/worlds/<world>/`, with a `World` in `world.ts`.
 2. One entry in `worlds.ts`. The route, the page and its address on GitHub Pages come out of it.
-3. Its skill in `skills/<world>/`, and its row in the README.
+3. Its skill in `skills/<world>/`, and its row in the README. `npm run lint` fails without the skill,
+   because the page offers it. Try it with an agent that sees nothing but that folder and builds a world
+   with another theme: what it had to guess is what the skill is missing.
 
 ## Before a pull request
 
