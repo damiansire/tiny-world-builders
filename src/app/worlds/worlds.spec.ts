@@ -5,18 +5,18 @@ import { WORLDS } from './worlds';
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
 describe.each(WORLDS)('$id', ({ load }) => {
-  let stage: HTMLElement, frame: Frame, mounted: MountedWorld | null;
+  let stage: HTMLElement, frame: Frame | null, mounted: MountedWorld | null;
   beforeEach(() => {
     stage = document.createElement('div');
     stage.style.cssText = 'position: fixed; inset: 0; width: 900px; height: 600px';
     document.body.append(stage);
-    mounted = null;
+    frame = mounted = null;
   });
   // Also when it fails: what is left running would make the next world fail.
   afterEach(() => {
     vi.restoreAllMocks();
     mounted?.destroy();
-    frame.destroy();
+    frame?.destroy();
     stage.remove();
   });
 

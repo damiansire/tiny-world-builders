@@ -76,7 +76,7 @@ describe('the page of a world', () => {
     expect(links.map((a) => a.target)).toEqual(['_blank', '_blank']);
     expect(list.textContent).toContain(TEXTS.worlds.stays);
     toggle = toggled();
-    list.hidePopover();
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     await toggle;
     await fixture.whenStable();
     expect(main.inert).toBe(false);
