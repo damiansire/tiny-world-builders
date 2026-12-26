@@ -1,0 +1,59 @@
+<header>
+  <h1>{{ world().name }}</h1>
+  <a [href]="source()" [title]="texts.codeTitle">{{ texts.code }}</a>
+  <button
+    type="button"
+    class="undo"
+    [title]="texts.undoTitle"
+    [attr.aria-label]="texts.undo"
+    [disabled]="!mounted()?.canUndo()"
+    (click)="mounted()?.undo()"
+  >
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M6 12h13a7 7 0 0 1 0 14H12M11.5 6L5.5 12l6 6" />
+    </svg>
+  </button>
+</header>
+
+<main>
+  <div class="stage" #stage></div>
+
+  <div class="notice" role="status" [class.shown]="notice()">
+    @if (lastNotice(); as n) {
+      <p>{{ n.text }}</p>
+      <app-code-line [code]="n.code" />
+    }
+  </div>
+
+  @if (frame().label(); as l) {
+    <p class="label" [class.bad]="l.bad" [style.translate]="l.x + 'px ' + l.y + 'px'">
+      {{ l.text }}
+    </p>
+  }
+
+  @if (mounted()?.pan) {
+    <app-move-arrows (move)="mounted()?.pan?.($event.dx, $event.dy)" />
+  }
+
+  <div class="foot">
+    @if (frame().current(); as tool) {
+      @if (tool.variants) {
+        <div class="variants">
+          @for (v of tool.variants; track v.id) {
+            <button
+              type="button"
+              [attr.data-variant]="v.id"
+              [attr.aria-pressed]="frame().variant(tool.id) === v.id"
+              (click)="frame().chooseVariant(tool.id, v.id)"
+            >
+              {{ v.name }}
+            </button>
+          }
+        </div>
+      }
+    }
+    <p class="hint">{{ frame().hint() }}</p>
+  </div>
+</main>
+
+<app-toolbar [frame]="frame()" [tools]="world().tools" />

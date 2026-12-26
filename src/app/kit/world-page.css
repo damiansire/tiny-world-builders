@@ -1,0 +1,134 @@
+:host {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 20px;
+  background: var(--bar);
+}
+h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a {
+  padding: 9px 0;
+  color: var(--amber);
+  text-decoration: none;
+}
+.undo {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 10px;
+}
+.undo:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+main {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+.stage {
+  position: absolute;
+  inset: 0;
+}
+.notice {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  z-index: 4;
+  width: max-content;
+  max-width: 92vw;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: #1d1626f2;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -12px);
+  transition:
+    opacity 180ms,
+    transform 180ms;
+}
+.notice.shown {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.notice p {
+  margin: 0 0 5px;
+}
+.label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  margin: 0;
+  padding: 4px 11px;
+  border-radius: 99px;
+  background: var(--bar);
+  color: var(--gold);
+  pointer-events: none;
+  transform: translate(-50%, -160%);
+  white-space: nowrap;
+}
+.label.bad {
+  color: var(--no);
+}
+.foot {
+  position: absolute;
+  inset: auto 0 14px;
+  z-index: 3;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  pointer-events: none;
+}
+.variants {
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+.variants button {
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 99px;
+  background: rgb(27 23 18 / 0.84);
+  font-size: 14px;
+}
+.variants button[aria-pressed='true'] {
+  background: var(--amber);
+  color: var(--bar);
+}
+.hint {
+  max-width: min(92vw, 760px);
+  margin: 0;
+  padding: 7px 14px;
+  border-radius: 20px;
+  background: rgb(27 23 18 / 0.84);
+  font-size: 14px;
+  text-align: center;
+}
+@media (max-width: 640px) {
+  header {
+    padding: 4px 10px;
+  }
+  .notice {
+    width: 92vw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice {
+    transition: none;
+  }
+}

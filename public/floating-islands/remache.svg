@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-132 -92 270 150" width="540" height="300">
+<defs>
+<linearGradient x1="0" y1="-40" x2="0" y2="44" gradientUnits="userSpaceOnUse" id="remache-4-casco">
+<stop offset="0" stop-color="#f4cf7e"/>
+<stop offset="0.55" stop-color="#d99a45"/>
+<stop offset="1" stop-color="#8f5328"/>
+</linearGradient>
+<linearGradient x1="0" y1="0" x2="0" y2="1" id="remache-4-vidrio">
+<stop offset="0" stop-color="#e3f1e8"/>
+<stop offset="0.5" stop-color="#8fb3b0"/>
+<stop offset="1" stop-color="#456b73"/>
+</linearGradient>
+<clipPath id="remache-4-ojo-cerca">
+<ellipse cx="-80" cy="-31" rx="7.2" ry="8" fill="rgb(0, 0, 0)" stroke="none">
+</ellipse>
+</clipPath>
+<clipPath id="remache-4-ojo-lejos">
+<ellipse cx="-62" cy="-32" rx="5.4" ry="6.2" fill="rgb(0, 0, 0)" stroke="none">
+</ellipse>
+</clipPath>
+</defs>
+<g>
+<circle cx="122" cy="-34" r="9" fill="rgb(185, 173, 166)" stroke="none" opacity="0.55">
+</circle>
+<circle cx="132" cy="-54" r="12" fill="rgb(185, 173, 166)" stroke="none" opacity="0.55">
+</circle>
+<circle cx="124" cy="-76" r="8" fill="rgb(185, 173, 166)" stroke="none" opacity="0.55">
+</circle>
+</g>
+<path d="M106 -16L126 -22L126 28L106 22Z" fill="rgb(74, 61, 88)" stroke="rgb(43, 27, 51)" stroke-width="2.2px" stroke-opacity="1" stroke-linejoin="round" stroke-linecap="butt">
+</path>
+<rect x="22" y="-58" width="58" height="22" rx="4" fill="rgb(201, 124, 58)" stroke="rgb(43, 27, 51)" stroke-width="2.2px" stroke-opacity="1" stroke-linejoin="round" stroke-linecap="butt">
+</rect>
+<path d="M36 -58V-36M51 -58V-36M66 -58V-36" stroke="rgb(143, 83, 40)" stroke-width="2px" fill="rgb(0, 0, 0)" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</path>
+<path d="M-110 12C-112 -10-100 -28-76 -34L62 -40C88 -41 104 -30 106 -10L108 22C108 36 98 44 82 44L-76 44C-98 44-109 32-110 12Z" fill="url(&quot;#remache-4-casco&quot;)" stroke="rgb(43, 27, 51)" stroke-width="2.2px" stroke-opacity="1" stroke-linejoin="round" stroke-linecap="butt">
+</path>
+<path d="M-110 12C-106 30-94 44-76 44L82 44C98 44 108 36 108 22L108 14C100 26 80 30 60 30L-72 30C-92 30-106 24-110 12Z" fill="rgba(25, 8, 40, 0.26)" stroke="none">
+</path>
+<path d="M-106 2L106 -5L107 6L-107 13Z" fill="rgb(95, 174, 159)" opacity="0.9" stroke="none">
+</path>
+<path d="M8 -1L22 -2L19 10L6 11Z" fill="rgb(217, 154, 69)" stroke="none">
+</path>
+<path d="M-84 -27C-50 -34 20 -38 70 -36" fill="none" stroke="rgb(255, 255, 255)" stroke-opacity="0.5" stroke-width="3px" stroke-linecap="round" stroke-linejoin="miter">
+</path>
+<path d="M-24 -36V44M40 -39V44" stroke="rgb(143, 83, 40)" stroke-width="2px" fill="rgb(0, 0, 0)" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</path>
+<g>
+<circle r="2.1" cx="-60" cy="-35" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle r="2.1" cx="-44" cy="-35.4" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle r="2.1" cx="-8" cy="-36.3" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle r="2.1" cx="8" cy="-36.7" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle r="2.1" cx="24" cy="-37.1" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle r="2.1" cx="56" cy="-38" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle r="2.1" cx="74" cy="-38" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle r="2.1" cx="90" cy="-38" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle r="2.1" cx="-24" cy="-26" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle r="2.1" cx="-24" cy="-10" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle r="2.1" cx="-24" cy="6" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle r="2.1" cx="-24" cy="22" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle r="2.1" cx="-24" cy="38" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle r="2.1" cx="40" cy="-28" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle r="2.1" cx="40" cy="-12" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle r="2.1" cx="40" cy="22" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle r="2.1" cx="40" cy="38" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+</g>
+<g transform="translate(70 16) rotate(8)">
+<rect x="-15" y="-11" width="30" height="22" rx="3" fill="rgb(169, 182, 181)" stroke="rgb(43, 27, 51)" stroke-width="2.2px" stroke-opacity="1" stroke-linejoin="round" stroke-linecap="butt">
+</rect>
+<g>
+<circle cx="-10" cy="-6" r="2" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle cx="10" cy="-6" r="2" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle cx="-10" cy="6" r="2" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+<circle cx="10" cy="6" r="2" fill="rgb(247, 223, 166)" stroke="rgb(110, 63, 34)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</circle>
+</g>
+</g>
+<g transform="translate(-78 24) rotate(-18)">
+<rect x="-17" y="-5" width="34" height="10" rx="2" fill="rgb(243, 230, 196)" stroke="rgb(43, 27, 51)" stroke-width="2.2px" stroke-opacity="1" stroke-linejoin="round" stroke-linecap="butt">
+</rect>
+<path d="M-10 -5V5M0 -5V5M10 -5V5" stroke="rgb(205, 189, 150)" stroke-width="1.5px" fill="rgb(0, 0, 0)" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</path>
+</g>
+<circle cy="16" r="4.4" fill="rgb(230, 201, 138)" cx="-44" stroke="rgb(43, 27, 51)" stroke-width="2.2px" stroke-opacity="1" stroke-linejoin="round" stroke-linecap="butt">
+</circle>
+<circle cy="16" r="4.4" fill="rgb(230, 201, 138)" cx="-30" stroke="rgb(43, 27, 51)" stroke-width="2.2px" stroke-opacity="1" stroke-linejoin="round" stroke-linecap="butt">
+</circle>
+<path d="M-4 -38Q2 -52-4 -60Q-10 -66-17 -62" fill="none" stroke="rgb(43, 27, 51)" stroke-width="4.4px" stroke-linecap="round" stroke-opacity="1" stroke-linejoin="miter">
+</path>
+<path d="M-4 -38Q2 -52-4 -60Q-10 -66-17 -62" fill="none" stroke="rgb(217, 154, 69)" stroke-width="2px" stroke-linecap="round" stroke-opacity="1" stroke-linejoin="miter">
+</path>
+<circle cx="-18" cy="-61" r="4.8" fill="rgb(255, 210, 122)" stroke="rgb(43, 27, 51)" stroke-width="2.2px" stroke-opacity="1" stroke-linejoin="round" stroke-linecap="butt">
+</circle>
+<ellipse cx="-70" cy="-30" rx="30" ry="18" fill="url(&quot;#remache-4-vidrio&quot;)" stroke="rgb(43, 27, 51)" stroke-width="2.2px" stroke-opacity="1" stroke-linejoin="round" stroke-linecap="butt">
+</ellipse>
+<g clip-path="url(#remache-4-ojo-lejos)">
+<ellipse cx="-62" cy="-32" rx="5.4" ry="6.2" fill="rgb(255, 250, 242)" stroke="none">
+</ellipse>
+<circle cx="-63.5" cy="-31" r="3" fill="rgb(43, 27, 51)" stroke="none">
+</circle>
+<rect x="-70" y="-40" width="16" height="9" fill="rgb(217, 154, 69)" stroke="none">
+</rect>
+</g>
+<ellipse cx="-62" cy="-32" rx="5.4" ry="6.2" fill="none" stroke="rgb(43, 27, 51)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</ellipse>
+<g clip-path="url(#remache-4-ojo-cerca)">
+<ellipse cx="-80" cy="-31" rx="7.2" ry="8" fill="rgb(255, 250, 242)" stroke="none">
+</ellipse>
+<circle cx="-82" cy="-30" r="3.8" fill="rgb(43, 27, 51)" stroke="none">
+</circle>
+<circle cx="-83.2" cy="-31.6" r="1.2" fill="rgb(255, 255, 255)" stroke="none">
+</circle>
+<rect x="-90" y="-41" width="20" height="10" fill="rgb(217, 154, 69)" stroke="none">
+</rect>
+</g>
+<ellipse cx="-80" cy="-31" rx="7.2" ry="8" fill="none" stroke="rgb(43, 27, 51)" stroke-width="1px" stroke-opacity="1" stroke-linejoin="miter" stroke-linecap="butt">
+</ellipse>
+<path d="M-88 -42Q-80 -46-72 -42M-67 -42Q-61 -45-56 -41" fill="none" stroke="rgb(233, 225, 212)" stroke-width="3.2px" stroke-linecap="round" stroke-opacity="1" stroke-linejoin="miter">
+</path>
+<path d="M-91 -40C-84 -47-64 -48-50 -41" fill="none" stroke="rgb(255, 255, 255)" stroke-opacity="0.55" stroke-width="2.6px" stroke-linecap="round" stroke-linejoin="miter">
+</path>
+</svg>

@@ -1,0 +1,82 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { CodeLine } from './code-line';
+import { Frame, type Notice } from './frame';
+import { MoveArrows } from './move-arrows';
+import { TEXTS } from './texts';
+import { Toolbar } from './toolbar';
+import type { MountedWorld, World } from './world';
+
+const REPOSITORY = 'https://github.com/damiansire/tiny-world-builders';
+const KEY_STEP = 90;
+const ARROWS: Readonly<Record<string, readonly [dx: number, dy: number]>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+/** Any world, with its bars around. It mounts the world when it is shown and unmounts it when it goes. */
+@Component({
+  selector: 'app-world-page',
+  imports: [CodeLine, MoveArrows, Toolbar],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown)': 'key($event)' },
+  templateUrl: './world-page.html',
+  styleUrl: './world-page.css',
+})
+export class WorldPage {
+  readonly world = input.required<World>();
+  /** Its folder. */
+  readonly id = input.required<string>();
+
+  protected readonly texts = TEXTS;
+  protected readonly frame = computed(() => new Frame(this.world()));
+  protected readonly mounted = signal<MountedWorld | null>(null);
+  protected readonly source = computed(
+    () => `${REPOSITORY}/tree/main/src/app/worlds/${this.id()}/engine`,
+  );
+  protected readonly notice = computed(() => this.frame().notice());
+  /** What it said stays written while it fades away. */
+  protected readonly lastNotice = linkedSignal<Notice | null, Notice | null>({
+    source: this.notice,
+    computation: (now, before) => now ?? before?.value ?? null,
+  });
+  private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
+
+  constructor() {
+    afterNextRender(() =>
+      this.mounted.set(this.world().mount(this.frame(), this.stage().nativeElement)),
+    );
+    inject(DestroyRef).onDestroy(() => {
+      this.mounted()?.destroy();
+      this.frame().destroy();
+    });
+  }
+
+  protected key(e: KeyboardEvent): void {
+    const mounted = this.mounted(),
+      arrow = ARROWS[e.key],
+      tool = this.world().tools[+e.key - 1];
+    if (!mounted || e.altKey) return;
+    if (e.ctrlKey || e.metaKey) {
+      if (e.key.toLowerCase() !== 'z' || e.shiftKey) return;
+      mounted.undo();
+    } else if (arrow && mounted.pan) mounted.pan(arrow[0] * KEY_STEP, arrow[1] * KEY_STEP);
+    else if (e.key === 'Escape') mounted.cancel();
+    else if (tool) this.frame().choose(tool.id);
+    else return;
+    e.preventDefault();
+  }
+}

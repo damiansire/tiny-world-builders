@@ -1,0 +1,55 @@
+{
+  "name": "tiny-world-builders",
+  "version": "0.0.0",
+  "description": "Tiny worlds to build by hand in the browser, and the agent skills to make your own.",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "test": "ng test --watch=false",
+    "test:watch": "ng test --watch",
+    "lint": "ng lint && node scripts/check-notices.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "prettier": {
+    "printWidth": 100,
+    "singleQuote": true,
+    "overrides": [
+      {
+        "files": "*.html",
+        "options": {
+          "parser": "angular"
+        }
+      }
+    ]
+  },
+  "dependencies": {
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/platform-browser": "^22.3.4",
+    "@angular/router": "^22.3.4",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.3.2",
+    "@angular/compiler-cli": "^22.3.4",
+    "@eslint/js": "^10.0.1",
+    "@vitest/browser-playwright": "^5.1.2",
+    "angular-eslint": "22.9.0",
+    "eslint": "^10.11.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.9.9",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

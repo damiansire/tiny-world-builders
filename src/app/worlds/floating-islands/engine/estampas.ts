@@ -1,0 +1,54 @@
+/* Pictures of the things that repeat: a tree is drawn once and stamped many times. */
+import type { Lienzo, Rect } from './tipos';
+
+export interface Estampa {
+  readonly c: HTMLCanvasElement;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+export type Estampas = ReturnType<typeof crearEstampas>;
+
+export const poner = (ctx: Lienzo, s: Estampa): void => ctx.drawImage(s.c, s.x, s.y, s.w, s.h);
+
+export function crearEstampas() {
+  let nuevas = new Map<string, Estampa>(),
+    viejas = new Map<string, Estampa>(),
+    res = 1,
+    quedan = 0;
+  return {
+    /** From now on they are drawn at another scale. The ones of before serve until their turn comes. */
+    escala(e: number): void {
+      res = e;
+      viejas = new Map([...viejas, ...nuevas]);
+      nuevas = new Map();
+    },
+    /** How many can be drawn again in this frame. One that does not exist yet is always drawn. */
+    cuadro(cuantas: number): void {
+      quedan = cuantas;
+    },
+    de(clave: string, [x0, y0, x1, y1]: Rect, dibujar: (g: Lienzo) => void): Estampa {
+      const ya = nuevas.get(clave);
+      if (ya) return ya;
+      const vieja = viejas.get(clave);
+      if (vieja && quedan <= 0) return vieja;
+      quedan--;
+      const c = document.createElement('canvas'),
+        m = 3;
+      c.width = Math.ceil((x1 - x0) * res) + 2 * m;
+      c.height = Math.ceil((y1 - y0) * res) + 2 * m;
+      const g = c.getContext('2d')!;
+      g.setTransform(res, 0, 0, res, m - x0 * res, m - y0 * res);
+      dibujar(g);
+      const s = { c, x: x0 - m / res, y: y0 - m / res, w: c.width / res, h: c.height / res };
+      nuevas.set(clave, s);
+      viejas.delete(clave);
+      return s;
+    },
+    vaciar(): void {
+      nuevas.clear();
+      viejas.clear();
+    },
+  };
+}
