@@ -37,12 +37,15 @@ const smoothMax = (a, b, k) => {
 /**
  * The world goes from (x0, y0) to (x1, y1), and the land stops some 100 units before. `cell` is how fine the ground
  * is: 16 is enough for brushes with a radius of 20 or more. What is asked together (land, water, paths) uses one
- * ground, with a pile for each.
+ * ground, with a pile for each. `shore` is how much the noise moves the shore, and `far` how far from it the field
+ * goes on counting.
  */
 export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }) {
   const nx = Math.ceil((x1 - x0) / cell) + 1,
     ny = Math.ceil((y1 - y0) / cell) + 1,
     size = nx * ny;
+  /** The most that the noise can move the shore: `wobble` never goes past it. */
+  const swing = 1.5 * shore;
   /** What the shore goes in and out, so that nobody sees the circle of the brush. */
   const wobble = new Float32Array(size),
     edge = new Float32Array(size),
@@ -64,7 +67,7 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
    */
   function pileOne(field, base, { points, sign = 1 }, rough, join) {
     // Past this it changes nothing. With less, the box where it stops would be seen as a straight cut.
-    const reach = far + 1.5 * shore * rough + Math.max(join, 18);
+    const reach = far + swing * rough + Math.max(join, 18);
     const parts =
       points.length === 1
         ? [[points[0], points[0]]]
@@ -115,8 +118,10 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
    *
    * `rough` is how much of the noise of the shore it takes, and `join` how far two strokes reach for each other.
    * A thin brush needs less of both, or the noise breaks it in pieces: 0.35 and 26 for a river, 0 and 1 for a path.
+   *
+   * To undo without starting from zero it keeps the field after every `every` strokes, and after the last `recent`.
    */
-  function createPile({ rough = 1, join = 46, every = 24 } = {}) {
+  function createPile({ rough = 1, join = 46, every = 24, recent = 4 } = {}) {
     const empty = new Float32Array(size).fill(-far),
       done = new Map();
     let before = [];
@@ -134,10 +139,10 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
         if (!follows || !k || (strokes[k - 1].sign ?? 1) !== sign) base = field;
         field = field.slice();
         pileOne(field, base, strokes[k], rough, join);
-        if (k % every === every - 1 || k >= strokes.length - 4) done.set(k, { field, base });
+        if (k % every === every - 1 || k >= strokes.length - recent) done.set(k, { field, base });
       }
       for (const k of done.keys())
-        if (k % every !== every - 1 && k < strokes.length - 4) done.delete(k);
+        if (k % every !== every - 1 && k < strokes.length - recent) done.delete(k);
       return field.map((v, n) => Math.min(v, edge[n]));
     };
   }
@@ -231,48 +236,53 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
   /** A shore as it is drawn. `sweep` and `pieces` measure this one: with two, they would not agree. */
   const asDrawn = (line) => even(line, 15);
 
+  /** Every place of the grid in the box of a line, and `more` cells around it. */
+  function around(line, more, each) {
+    const b = box(line);
+    const i1 = Math.min(nx - 1, Math.ceil((b.x1 - x0) / cell) + more),
+      j1 = Math.min(ny - 1, Math.ceil((b.y1 - y0) / cell) + more);
+    for (let j = Math.max(0, Math.floor((b.y0 - y0) / cell) - more); j <= j1; j++)
+      for (let i = Math.max(0, Math.floor((b.x0 - x0) / cell) - more); i <= i1; i++)
+        each(i, j, j * nx + i);
+  }
+  /** How far the nearest void is from a place of the grid, or Infinity when it is further than `far`. */
+  function toVoid(field, i, j) {
+    const span = Math.ceil(far / cell) + 1;
+    let d2 = Infinity;
+    for (let b = Math.max(0, j - span); b <= Math.min(ny - 1, j + span); b++)
+      for (let a = Math.max(0, i - span); a <= Math.min(nx - 1, i + span); a++)
+        if (field[b * nx + a] <= 0) d2 = Math.min(d2, (a - i) ** 2 + (b - j) ** 2);
+    return Math.sqrt(d2) * cell;
+  }
   /**
    * The same field without crumbs (pieces too small to be an island) and without pinholes. Do it before anything
-   * else reads the field: `pieces` does not give them, but `at` would still see ground, or void, in there.
+   * else reads the field: `pieces` does not give them, but `at` would still see ground, or void, in there. Give
+   * both functions the same sizes.
    */
   function sweep(field, crumb = 5200, pinhole = 900) {
     const clean = field.slice();
-    // First the holes: a crumb with a hole in it would leave a speck.
-    replace(clean, 1, (a) => a < 0 && a >= -pinhole);
-    replace(clean, -1, (a) => a > 0 && a <= crumb);
-    return clean;
-  }
-  /** What is inside of the lines that are too small becomes ground (side 1) or void (side -1). */
-  function replace(field, side, tooSmall) {
-    const span = Math.ceil(far / cell) + 1,
-      lines = contours(field).filter((l) => tooSmall(area(asDrawn(l))));
-    const around = (line, more, each) => {
-      const b = box(line);
-      const i1 = Math.min(nx - 1, Math.ceil((b.x1 - x0) / cell) + more),
-        j1 = Math.min(ny - 1, Math.ceil((b.y1 - y0) / cell) + more);
-      for (let j = Math.max(0, Math.floor((b.y0 - y0) / cell) - more); j <= j1; j++)
-        for (let i = Math.max(0, Math.floor((b.x0 - x0) / cell) - more); i <= i1; i++)
-          each(i, j, j * nx + i);
-    };
-    for (const line of lines)
+    const fill = (line, value) =>
       around(line, 0, (i, j, n) => {
-        if (inside(line, x0 + i * cell, y0 + j * cell)) field[n] = side * far;
+        if (inside(line, x0 + i * cell, y0 + j * cell)) clean[n] = value;
       });
-    /** From a place to the nearest one of the other side. */
-    const across = (i, j) => {
-      let d2 = Infinity;
-      for (let b = Math.max(0, j - span); b <= Math.min(ny - 1, j + span); b++)
-        for (let a = Math.max(0, i - span); a <= Math.min(nx - 1, i + span); a++)
-          if (field[b * nx + a] > 0 !== side > 0) d2 = Math.min(d2, (a - i) ** 2 + (b - j) ** 2);
-      return Math.sqrt(d2) * cell;
-    };
-    // Around what is gone, `at` would still say that a shore is near. One cell less, and no other line moves.
-    for (const line of lines)
-      around(line, span + Math.ceil((1.5 * shore) / cell), (i, j, n) => {
-        const v = field[n] * side;
-        if (field[n] > 0 === side > 0 && v < far)
-          field[n] = side * Math.max(v, Math.min(far, across(i, j) - cell));
+    // First the holes: a crumb with a hole in it would leave a speck.
+    const holes = contours(clean).filter((l) => {
+      const size = -area(asDrawn(l));
+      return size > 0 && size <= pinhole;
+    });
+    for (const hole of holes) fill(hole, far);
+    // Around them the field still says that a shore is near, so it is measured again. A place next to a real shore
+    // is one cell away from the void: with one cell less it keeps its value, and no line moves.
+    for (const hole of holes)
+      around(hole, Math.ceil((far + swing) / cell) + 1, (i, j, n) => {
+        if (clean[n] > 0 && clean[n] < far)
+          clean[n] = Math.max(clean[n], Math.min(far, toVoid(clean, i, j) - cell));
       });
+    for (const line of contours(clean)) {
+      const size = area(asDrawn(line));
+      if (size > 0 && size <= crumb) fill(line, -far);
+    }
+    return clean;
   }
 
   /** One piece for each ground that does not touch another, the ones in front last. */
@@ -290,10 +300,23 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
     return found.sort((a, b) => a.box.y1 - b.box.y1);
   }
 
+  /**
+   * Whether there is ground that close. Ask it before you call a place an edge: when a bite takes a whole island,
+   * `at` still says around it that a shore is near.
+   */
+  function near(field, x, y, r = 80) {
+    const p = [[x, y]];
+    let found = false;
+    around(p, Math.ceil(r / cell), (i, j, n) => {
+      if (field[n] > 0 && Math.hypot(x0 + i * cell - x, y0 + j * cell - y) <= r) found = true;
+    });
+    return found;
+  }
+
   /** Whether land can be there. Near the end of the world it cannot, and the tool should say so. */
   const fits = (x, y) => at(edge, x, y) > 24;
 
-  return { createPile, sweep, at, fits, contours, pieces };
+  return { createPile, sweep, at, near, fits, contours, pieces };
 }
 
 export function area(line) {

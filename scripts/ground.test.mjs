@@ -47,8 +47,7 @@ test('nobody finds ground that is not drawn, nor void on solid ground', () => {
   }
 });
 
-test('no shore is left around what was taken out, and the others do not move', () => {
-  assert.equal(Math.max(...landOf(dab(-800, 0, 35))), -60);
+test('a hole that is filled leaves no shore, and the other lines do not move', () => {
   assert.ok(ground.at(landOf(dab(0, 0, 330), dab(-150, -100, 18, -1)), -130, -100) > 34);
   for (let k = 0; k < 25; k++) {
     const bites = [1, 2, 3, 4].map((n) =>
@@ -57,6 +56,22 @@ test('no shore is left around what was taken out, and the others do not move', (
     const field = ground.createPile()([dab(0, 0, 300), ...bites]);
     assert.deepEqual(ground.pieces(ground.sweep(field)), ground.pieces(field));
   }
+});
+
+test('an edge is only where there is ground', () => {
+  const gone = landOf(dab(0, 0, 80), dab(0, 0, 130, -1));
+  assert.ok(gone.every((v) => v <= 0));
+  assert.ok(ground.at(gone, 0, 105) > -44);
+  assert.equal(ground.near(gone, 0, 105), false);
+  assert.equal(ground.near(landOf(dab(0, 0, 80)), 0, 105), true);
+});
+
+test('a terrace can be kept without pits, as the skill says', () => {
+  const bitten = ground.createPile()([dab(0, 0, 220), dab(0, 0, 74, -1)]);
+  assert.ok(ground.at(ground.sweep(bitten), 0, 0) < 0);
+  const full = ground.sweep(bitten, 3400, Infinity);
+  assert.ok(ground.at(full, 0, 0) > 0);
+  assert.equal(ground.pieces(full, 3400)[0].holes.length, 0);
 });
 
 test('piling only what is new gives the same as piling all', () => {
