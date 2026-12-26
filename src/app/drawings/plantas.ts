@@ -142,6 +142,7 @@ const CANAS = [
 ] as const;
 
 export function dibujarJunco(ctx: Lienzo): void {
+  ctx.save();
   ctx.lineCap = 'round';
   for (const [x, h] of CANAS) {
     ctx.strokeStyle = VERDE;
@@ -157,6 +158,7 @@ export function dibujarJunco(ctx: Lienzo): void {
     ctx.lineTo(x * 1.5, -h * 0.96);
     ctx.stroke();
   }
+  ctx.restore();
 }
 
 export function dibujarNenufar(ctx: Lienzo, conFlor: boolean): void {

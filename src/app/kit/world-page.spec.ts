@@ -59,15 +59,26 @@ describe('the page of a world', () => {
     expect(name.textContent.trim()).toBe('Some world');
     expect(links.map((a) => a.getAttribute('href'))).toEqual(['/some-world', '/another']);
     expect(links.map((a) => a.target)).toEqual(['', '']);
+    const main = host.querySelector('main')!,
+      toggled = () => new Promise((ok) => list.addEventListener('toggle', ok, { once: true }));
+    let toggle = toggled();
     name.click();
+    await toggle;
+    await fixture.whenStable();
     expect(list.matches(':popover-open')).toBe(true);
-    // The keys are for the list.
+    // The keys are for the list, and the click that closes it does not reach the world.
     press('ArrowLeft');
     expect(mounted.pan).not.toHaveBeenCalled();
+    expect(main.inert).toBe(true);
     mounted.canUndo.set(true);
     await fixture.whenStable();
     expect(links.map((a) => a.target)).toEqual(['_blank', '_blank']);
     expect(list.textContent).toContain('another tab');
+    toggle = toggled();
+    list.hidePopover();
+    await toggle;
+    await fixture.whenStable();
+    expect(main.inert).toBe(false);
   });
 
   it('gives its skill, and keeps the keys away from the world meanwhile', async () => {

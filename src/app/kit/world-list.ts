@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TEXTS } from './texts';
 
@@ -20,7 +20,13 @@ export interface WorldLink {
         <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 13l8 8 8-8" /></svg>
       </button>
     </h1>
-    <nav popover id="world-list" #list [attr.aria-label]="texts.title">
+    <nav
+      popover
+      id="world-list"
+      #list
+      [attr.aria-label]="texts.title"
+      (toggle)="opened.emit($event.newState === 'open')"
+    >
       @for (w of worlds(); track w.id) {
         <a
           [routerLink]="['/', w.id]"
@@ -98,6 +104,8 @@ export class WorldList {
   readonly id = input.required<string>();
   /** Something was made in this one: another world opens in another tab, so that nobody loses it. */
   readonly built = input.required<boolean>();
+  /** Whether the list is open now. */
+  readonly opened = output<boolean>();
 
   protected readonly texts = TEXTS.worlds;
   protected readonly name = computed(() => this.worlds().find((w) => w.id === this.id())?.name);
