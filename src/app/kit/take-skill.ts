@@ -23,10 +23,10 @@ import { TEXTS } from './texts';
       <p>{{ texts.what }}</p>
       <p class="say" #say>{{ prompt() }}</p>
       <div class="actions">
-        <a [href]="folder()">{{ texts.see }}</a>
+        <a [href]="folder()" target="_blank" rel="noopener">{{ texts.see }}</a>
         <button type="button" (click)="dialog.close()">{{ texts.close }}</button>
-        <button type="button" class="copy" (click)="copy()">
-          {{ copied() ? texts.copied : texts.copy }}
+        <button type="button" class="copy" #copyButton aria-live="polite" (click)="copy()">
+          {{ texts[answer()] }}
         </button>
       </div>
     </dialog>
@@ -95,21 +95,24 @@ export class TakeSkill {
   protected readonly texts = TEXTS.skill;
   protected readonly folder = computed(() => `${REPOSITORY}/tree/main/skills/${this.id()}`);
   protected readonly prompt = computed(() => TEXTS.skill.prompt(this.folder()));
-  protected readonly copied = signal(false);
+  protected readonly answer = signal<'copy' | 'copied' | 'selected'>('copy');
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly copyButton = viewChild.required<ElementRef<HTMLElement>>('copyButton');
   private readonly say = viewChild.required<ElementRef<HTMLElement>>('say');
 
   protected open(): void {
-    this.copied.set(false);
+    this.answer.set('copy');
     this.dialog().nativeElement.showModal();
+    this.copyButton().nativeElement.focus();
   }
   protected async copy(): Promise<void> {
     try {
       await navigator.clipboard.writeText(this.prompt());
-      this.copied.set(true);
+      this.answer.set('copied');
     } catch {
       // The browser did not allow it: the text is left selected, to be copied by hand.
       getSelection()?.selectAllChildren(this.say().nativeElement);
+      this.answer.set('selected');
     }
   }
 }

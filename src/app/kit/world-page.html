@@ -1,7 +1,8 @@
 <header>
   <h1>{{ world().name }}</h1>
   <app-take-skill [id]="id()" />
-  <a [href]="source()" [title]="texts.codeTitle">{{ texts.code }}</a>
+  <!-- In another tab: nobody loses the world they are building. -->
+  <a [href]="source()" [title]="texts.codeTitle" target="_blank" rel="noopener">{{ texts.code }}</a>
   <button
     type="button"
     class="undo"

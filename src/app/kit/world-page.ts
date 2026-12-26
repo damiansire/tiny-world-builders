@@ -71,7 +71,7 @@ export class WorldPage {
       arrow = ARROWS[e.key],
       tool = this.world().tools[+e.key - 1];
     // While a dialog is open the keys are for it, not for the world behind.
-    if (!mounted || e.altKey || (e.target as Element).closest?.('dialog')) return;
+    if (!mounted || e.altKey || document.querySelector('dialog[open]')) return;
     if (e.ctrlKey || e.metaKey) {
       if (e.key.toLowerCase() !== 'z' || e.shiftKey) return;
       mounted.undo();

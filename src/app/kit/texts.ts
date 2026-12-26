@@ -19,6 +19,7 @@ export const TEXTS = inLanguage({
       close: 'Close',
       copy: 'Copy',
       copied: 'Copied',
+      selected: 'Selected: copy it',
     },
     move: { left: 'Move left', right: 'Move right', up: 'Move up', down: 'Move down' },
   },
@@ -39,6 +40,7 @@ export const TEXTS = inLanguage({
       close: 'Cerrar',
       copy: 'Copiar',
       copied: 'Copiado',
+      selected: 'Seleccionado: cópialo',
     },
     move: {
       left: 'Mover a la izquierda',

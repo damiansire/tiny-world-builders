@@ -58,13 +58,17 @@ const pileLand = ground.createPile(); // one for each kind of stroke, always the
 const pileWater = ground.createPile({ rough: 0.35, join: 26 }); // a thin brush, a calmer shore
 const field = ground.sweep(pileLand(strokes)); // only piles the strokes that are new
 const islands = ground.pieces(field); // [{ line, holes, box, area }], the front one last
-ground.at(field, x, y); // how far inside: use it for every «is there ground here?»
+ground.at(field, x, y); // how far inside, up to 60: use it for every «is there ground here?»
+ground.fits(x, y); // false near the end of the world
 ```
 
 - The shore gets noise, or everybody sees the circle of the brush.
 - Water, paths and terraces are more fields. «Near the water» is `at(water, x, y) > -40`.
-- The world has an end. The land that gets there finds a shore, and the tool says why it stops.
-- `sweep` takes out the crumbs that a bite leaves. Without it, a house can stand on ground that nobody sees.
+- The world has an end. The land that gets there finds a shore, and the tool asks `fits` to say why it stops.
+- `sweep` takes out the crumbs and the pinholes that a bite leaves. Without it, a house can stand on ground
+  that nobody sees, and a bridge can hang over solid grass.
+- Keep strokes short: every 40 points or so, end one and begin another from its last point. The one that the
+  hand is drawing is piled whole in each frame.
 - Nothing random at draw time. Every variation comes from `hash(place, seed)`. **Take the place, not the
   index in the list:** with the index, all the rocks change each time an island grows a little. The points of
   the shore slide with each stroke, so round their place first: `hash(floor(x / 33), floor(y / 40), seed)`.
@@ -88,7 +92,7 @@ const toScreen = (x, y, z = 0) => [x, y * K - z]; // y goes to the front, z goes
 - **One light.** Choose where it comes from, once. The lit edge, the dark faces and the shadows obey it.
 
 **The cliff** is what makes it float. Only the part of the shore that looks at us has one: there, the normal
-points down on the screen. From each point of the shore go down in rings, and join them in flat faces:
+points down on the screen. Go on a bit past the sides, or the ends of the island look cut. From each point of the shore go down in rings, and join them in flat faces:
 
 | Ring                                   | 0   | 1    | 2    | 3    | 4    | 5   |
 | -------------------------------------- | --- | ---- | ---- | ---- | ---- | --- |
@@ -105,7 +109,8 @@ points down on the screen. From each point of the shore go down in rings, and jo
 - Stroke all the outlines first and fill afterwards, so only the silhouette keeps the ink. Then comes a strip
   of earth, and on top the grass that hangs over it. The cliff inside a hole goes before the top.
 
-**A terrace** is a second field, a step up (`z = 60`), with a straight wall. It covers a strip of ground behind
+**A terrace** is a second field, a step up (`z = 60`), with a straight wall. Cut it to the land, a bit inside:
+`terrace[n] = min(terrace[n], land[n] - 26)`, or a bite leaves a piece of it in the air. It covers a strip of ground behind
 it, `60 / K` units deep. What stands in that strip would be drawn on top of the terrace: keep it empty, or cut
 the shape of the terrace out when you draw it.
 
@@ -120,8 +125,8 @@ From the back to the front, and the islands sorted by their front edge:
    by it.
 4. The mark of the tool.
 
-Shadows of one island go in **a single path with one fill**. If each has its own, they get darker where they
-meet. Clip them, the water and the paths to the shape of the island.
+The shadows of one level of an island go in **a single path with one fill**, all turning the same way. If each
+has its own fill, they get darker where they meet. Clip them, the water and the paths to the shape of the island.
 
 Each island floats with its own rhythm, some pixels up and down. **A bridge is drawn between where its two
 islands are now**, and who crosses it stands at the height of its boards: one function gives the height of
@@ -148,7 +153,8 @@ Take a path, walk it every 8 units and ask the fields:
 - What a seed becomes depends on where it fell: in the water, near it, on a terrace, by a square.
 - What is already there moves aside. Nobody has to clean flowers to put a house.
 - Two paths side by side share one bridge. Without that, a trembling hand makes a pile of them.
-- Two paths cross where their steps are less than some 9 units apart. An arm is a piece of path that gets 90
+- Two paths cross where their steps are less than some 9 units apart. One that ends less than 34 units from
+  another arrives there too, and that is the most common square: draw its end on the other one. An arm is a piece of path that gets 90
   units away from there. Join the crossings that are closer than 130 into one.
 - Water falls where a point of the shore that looks at us is inside the water field, before that field is cut
   to the shape of the land: after, it is 0 there.
@@ -161,6 +167,10 @@ Take a path, walk it every 8 units and ask the fields:
 ## 7. The hand
 
 - The world changes **while** the finger moves, not when it goes up.
+- What the hand draws trembles. Smooth a path when you write it, but keep its real last point, or it stops
+  short of the other island.
+- Something has to erase, and undo is not enough: a tool that cuts a path or a river in two where it touches,
+  and takes a house or a plant away.
 - One gesture is `begin`, `move`, `end`, and it belongs to the tool that began it. Take the snapshot at
   `begin`. If `end` says that nothing was made, or the gesture is cancelled, go back to it.
 - Cancel with Escape, with another tool, with `pointercancel`, and with a **second finger**: it was a pinch,
@@ -185,8 +195,9 @@ Do this from the beginning. It is hard to add later.
   made from its shape and what is on it) changes. A frame only stamps it.
 - **One picture for each kind of thing** (each tree, each house by its size and floors). Paint at the scale of
   the view, and again when a zoom ends, not during it. Meanwhile, stretch the old one.
-- **A budget for each frame:** some 9 ms to paint again what changed, the nearest first. If one island takes
-  longer than that, wait three times what it took before painting it again.
+- **A budget for each frame:** some 9 ms to paint again what changed, the nearest first. A big island
+  takes longer than that alone: then wait three times what it took before painting it again, and fill the new
+  land with a flat color until its picture arrives.
 - Put a limit to the size of a picture, about 11 million pixels, and to `devicePixelRatio`, 2. Phones run out
   of memory without a warning. Use the big canvases again instead of making new ones.
 - Do not draw what is out of the view.
