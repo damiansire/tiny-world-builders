@@ -70,6 +70,11 @@ export interface Exit {
   leave(): void;
 }
 
+export interface WayBack {
+  readonly name: string;
+  go(): void;
+}
+
 /** Something that is done to the whole world, and not with the hand: a button apart from the tools. */
 export interface Action {
   readonly name: string;
@@ -91,6 +96,8 @@ export interface MountedWorld {
   /** Which of the arrows lead somewhere. Without it, all of them. */
   readonly ways?: Signal<readonly Way[]>;
   readonly exit?: Exit;
+  /** The way back, while what was built is out of sight. */
+  readonly back?: Signal<WayBack | null>;
   /** What its button does now. Most worlds do not have it. */
   readonly action?: Signal<Action>;
   /**

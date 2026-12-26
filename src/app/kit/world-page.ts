@@ -76,10 +76,12 @@ export class WorldPage {
     afterNextRender(() =>
       this.mounted.set(this.world().mount(this.frame(), this.stage().nativeElement)),
     );
-    // The way out, the arrows and the variants come and go. If one had the focus, it does not go back to the beginning.
+    // The ways out and back, the arrows and the variants come and go. If one had the focus, it does not go back to the
+    // beginning.
     afterRenderEffect(() => {
       const mounted = this.mounted();
       mounted?.exit?.name();
+      mounted?.back?.();
       mounted?.ways?.();
       this.frame().current();
       const { activeElement: now, body } = document,

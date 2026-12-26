@@ -107,6 +107,25 @@ main {
 .label.bad {
   color: var(--no);
 }
+.back {
+  position: absolute;
+  top: 10px;
+  /* Beside the arrow that moves the view up. */
+  right: 64px;
+  z-index: 3;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 16px 8px 12px;
+  border-radius: 99px;
+  background: rgb(27 23 18 / 0.84);
+  font-size: 14px;
+}
+.back svg {
+  width: 20px;
+  height: 20px;
+}
 /* Beside the arrow that goes down. */
 .action {
   position: absolute;
@@ -237,6 +256,11 @@ main:has(app-drawer) {
   .notice {
     width: 92vw;
   }
+  /* Under the arrows: a notice would hide it. */
+  .back {
+    top: calc(50% + 86px);
+    right: 10px;
+  }
   /* The hint takes the bottom, and the notices take the top. */
   .action {
     top: 128px;
@@ -246,6 +270,13 @@ main:has(app-drawer) {
 /* On a short screen the arrows come up to it: beside them. */
 @media (max-width: 860px) and (max-height: 400px), (max-width: 640px) and (max-height: 640px) {
   .action {
+    right: 64px;
+  }
+}
+/* And there is no room under them for the way back: beside them too, over the variants. */
+@media (max-width: 640px) and (max-height: 640px) {
+  .back {
+    top: calc(50% - 44px);
     right: 64px;
   }
 }

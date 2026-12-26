@@ -60,6 +60,15 @@
     <app-drawer [frame]="frame()" />
   }
 
+  @if (mounted()?.back?.(); as back) {
+    <button type="button" class="back" (click)="back.go()">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M4 16L16 5l12 11M7.5 13.5V27h17V13.5" />
+      </svg>
+      {{ back.name }}
+    </button>
+  }
+
   @if (mounted()?.action?.(); as action) {
     <button type="button" class="action" (click)="action.run()">
       <svg viewBox="0 0 32 32" aria-hidden="true"><path [attr.d]="action.icon" /></svg>
