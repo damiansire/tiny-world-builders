@@ -26,6 +26,15 @@
 <main [inert]="listing()">
   <div class="stage" #stage></div>
 
+  @if (mounted()?.exit; as exit) {
+    @if (exit.name(); as name) {
+      <button type="button" class="exit" (click)="exit.leave()">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 7l-9 9 9 9" /></svg>
+        {{ name }}
+      </button>
+    }
+  }
+
   <div class="notice" role="status" [class.shown]="notice()" [class.under-dial]="mounted()?.dial">
     @if (lastNotice(); as n) {
       <p>{{ n.text }}</p>
@@ -40,12 +49,20 @@
   }
 
   @if (mounted()?.pan) {
-    <app-move-arrows (move)="mounted()?.pan?.($event.dx, $event.dy)" />
+    <app-move-arrows
+      [class.inside]="mounted()?.exit?.name()"
+      [ways]="mounted()?.ways?.()"
+      (move)="mounted()?.pan?.($event.dx, $event.dy)"
+    />
+  }
+
+  @if (frame().current()?.drawer) {
+    <app-drawer [frame]="frame()" />
   }
 
   <div class="foot">
     @if (frame().current(); as tool) {
-      @if (tool.variants) {
+      @if (tool.variants && !tool.drawer) {
         <div class="variants">
           @for (v of tool.variants; track v.id) {
             <button
@@ -67,4 +84,4 @@
 @if (mounted()?.dial; as dial) {
   <app-dial [dial]="dial" [inert]="listing()" />
 }
-<app-toolbar [frame]="frame()" [tools]="world().tools" />
+<app-toolbar [frame]="frame()" [tools]="frame().tools()" />

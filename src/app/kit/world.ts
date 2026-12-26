@@ -8,6 +8,11 @@ export interface Tool {
   readonly icon: string;
   readonly hint: string;
   readonly variants?: readonly { readonly id: string; readonly name: string }[];
+  /**
+   * Draws a variant in a box of 68 x 50. They are kept in a drawer then: nothing is chosen until one of them is
+   * tapped, or dragged out to the world. The world gets that pointer when it arrives, already pressed.
+   */
+  readonly drawer?: (ctx: CanvasRenderingContext2D, variant: string) => void;
 }
 
 /** The box where a world paints the face of its dial, and the arc that the handle follows in it. */
@@ -55,15 +60,28 @@ export interface World {
   mount(frame: Frame, stage: HTMLElement): MountedWorld;
 }
 
+/** Where the view can go. */
+export type Way = 'left' | 'right' | 'up' | 'down';
+
+/** The way out of a place that is inside the world, such as a room. */
+export interface Exit {
+  /** What its button says, or `null` when there is nothing to go out of. */
+  readonly name: Signal<string | null>;
+  leave(): void;
+}
+
 /** A world that is on the screen. After `destroy` nothing of it runs or listens. */
 export interface MountedWorld {
   readonly canUndo: Signal<boolean>;
   undo(): void;
-  /** Lets go of what the hand was doing, without leaving a trace. */
+  /** The Escape key. Lets go of what the hand was doing, without leaving a trace. */
   cancel(): void;
   /** Moves the view, in pixels. A world that is seen whole does not have it. */
   pan?(dx: number, dy: number): void;
   /** Beside the tools, when the world has something that is not one of them. */
   readonly dial?: Dial;
+  /** Which of the arrows lead somewhere. Without it, all of them. */
+  readonly ways?: Signal<readonly Way[]>;
+  readonly exit?: Exit;
   destroy(): void;
 }

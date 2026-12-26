@@ -2,8 +2,9 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { page } from 'vitest/browser';
 import { TEXTS } from './texts';
-import type { Dial, MountedWorld, World } from './world';
+import type { Dial, MountedWorld, Way, World } from './world';
 import { WorldPage } from './world-page';
 
 describe('the page of a world', () => {
@@ -13,9 +14,25 @@ describe('the page of a world', () => {
     cancel: vi.fn(),
     pan: vi.fn(),
     destroy: vi.fn(),
+    ways: signal<readonly Way[]>(['left', 'right']),
+    exit: { name: signal<string | null>(null), leave: vi.fn() },
   } satisfies MountedWorld;
+  const draw = vi.fn();
   const plain: World = {
-    tools: [{ id: 'a', name: 'A', icon: '', hint: '' }],
+    tools: [
+      { id: 'a', name: 'A', icon: '', hint: '' },
+      {
+        id: 'b',
+        name: 'B',
+        icon: '',
+        hint: '',
+        variants: [
+          { id: 'x', name: 'X' },
+          { id: 'y', name: 'Y' },
+        ],
+        drawer: draw,
+      },
+    ],
     mount: () => mounted,
   };
 
@@ -137,6 +154,91 @@ describe('the page of a world', () => {
     await toggled;
     await fixture.whenStable();
     expect(shown.inert).toBe(true);
+  });
+
+  it('has a way out only while there is something to go out of', async () => {
+    const { fixture, host } = await open(),
+      exit = () => host.querySelector<HTMLElement>('.exit');
+    expect(exit()).toBeNull();
+    mounted.exit.name.set('Go out');
+    await fixture.whenStable();
+    expect(exit()!.textContent.trim()).toBe('Go out');
+    exit()!.click();
+    expect(mounted.exit.leave).toHaveBeenCalledTimes(1);
+    mounted.exit.name.set(null);
+    await fixture.whenStable();
+    expect(exit()).toBeNull();
+  });
+
+  it('shows only the arrows that lead somewhere, and lets go of one that stops leading', async () => {
+    const { fixture, host } = await open(),
+      arrows = () => [...host.querySelectorAll<HTMLElement>('app-move-arrows button')],
+      seen = () => arrows().filter((b) => b.checkVisibility()).map((b) => b.className); // prettier-ignore
+    expect(seen()).toEqual(['left', 'right']);
+    const right = arrows()[1];
+    right.setPointerCapture = () => undefined;
+    right.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1 }));
+    mounted.ways.set(['left']);
+    await fixture.whenStable();
+    expect(seen()).toEqual(['left']);
+    const times = mounted.pan.mock.calls.length;
+    await new Promise((ok) => setTimeout(ok, 100));
+    expect(mounted.pan.mock.calls.length).toBeLessThanOrEqual(times + 1);
+    mounted.ways.set(['left', 'right']);
+  });
+
+  it('has no arrow behind the drawer, on any screen', async () => {
+    const { fixture, host } = await open(),
+      { innerWidth, innerHeight } = window;
+    mounted.ways.set(['left', 'right', 'up', 'down']);
+    mounted.exit.name.set('Go out');
+    press('2');
+    await fixture.whenStable();
+    const drawer = host.querySelector('app-drawer')!,
+      variant = drawer.querySelector('button')!;
+    // As full as the one of a world.
+    for (let k = 0; k < 14; k++) variant.after(variant.cloneNode(true));
+    const screens = [[568, 320], [390, 700], [768, 1024], [800, 600], [844, 390], [1280, 720], [1300, 900]]; // prettier-ignore
+    for (const [w, h] of screens) {
+      await page.viewport(w, h);
+      const d = drawer.getBoundingClientRect(),
+        behind = [...host.querySelectorAll('app-move-arrows button')].filter((b) => {
+          const r = b.getBoundingClientRect();
+          return r.right > d.left && r.left < d.right && r.bottom > d.top && r.top < d.bottom;
+        });
+      expect(behind, `${w}x${h}`).toEqual([]);
+    }
+    await page.viewport(innerWidth, innerHeight);
+    mounted.exit.name.set(null);
+    mounted.ways.set(['left', 'right']);
+  });
+
+  it('takes a variant out of the drawer with a tap or dragging it, and gives it back', async () => {
+    const { fixture, host } = await open(),
+      item = (id: string) => host.querySelector<HTMLElement>(`app-drawer [data-variant=${id}]`)!,
+      taken = async () => {
+        await fixture.whenStable();
+        return host.querySelector('app-drawer [aria-pressed=true]')?.textContent.trim();
+      },
+      point = (id: string, type: string) => item(id).dispatchEvent(new PointerEvent(type, { bubbles: true })), // prettier-ignore
+      goOut = () => host.querySelector('app-drawer')!.dispatchEvent(new PointerEvent('pointerleave')); // prettier-ignore
+    expect(host.querySelector('app-drawer')).toBeNull();
+    host.querySelector<HTMLElement>('[data-tool=b]')!.click();
+    expect(await taken()).toBeUndefined();
+    expect(draw.mock.calls.map(([, id]) => id)).toEqual(['x', 'y']);
+    item('x').click();
+    expect(await taken()).toBe('X');
+    item('x').click();
+    expect(await taken()).toBeUndefined();
+    // A finger that scrolls goes out of the button, and then the browser takes the pointer.
+    point('y', 'pointerdown');
+    item('y').dispatchEvent(new PointerEvent('pointerleave'));
+    point('x', 'pointercancel');
+    goOut();
+    expect(await taken()).toBeUndefined();
+    point('y', 'pointerdown');
+    goOut();
+    expect(await taken()).toBe('Y');
   });
 
   it('gives its skill, and keeps the keys away from the world meanwhile', async () => {
