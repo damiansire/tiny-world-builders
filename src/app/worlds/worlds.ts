@@ -24,4 +24,9 @@ export const WORLDS: readonly (WorldLink & { load(): Promise<World> })[] = [
     name: inLanguage({ en: 'Curved Horizon', es: 'Horizonte curvo' }),
     load: () => import('./curved-horizon/world').then((m) => m.curvedHorizon),
   },
+  {
+    id: 'one-tap-town',
+    name: inLanguage({ en: 'One Tap, One Town', es: 'Un toque, un pueblo' }),
+    load: () => import('./one-tap-town/world').then((m) => m.oneTapTown),
+  },
 ];

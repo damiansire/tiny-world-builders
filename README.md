@@ -30,6 +30,7 @@ This repository has two halves:
 | Islands by the Hour | [Open](https://damiansire.github.io/tiny-world-builders/islands-by-the-hour) | [`skills/islands-by-the-hour`](skills/islands-by-the-hour) | [`worlds/islands-by-the-hour`](src/app/worlds/islands-by-the-hour/engine) |
 | Isometric Village   | [Open](https://damiansire.github.io/tiny-world-builders/isometric-village)   | [`skills/isometric-village`](skills/isometric-village)     | [`worlds/isometric-village`](src/app/worlds/isometric-village/engine)     |
 | Curved Horizon      | [Open](https://damiansire.github.io/tiny-world-builders/curved-horizon)      | [`skills/curved-horizon`](skills/curved-horizon)           | [`worlds/curved-horizon`](src/app/worlds/curved-horizon/engine)           |
+| One Tap, One Town   | [Open](https://damiansire.github.io/tiny-world-builders/one-tap-town)        | [`skills/one-tap-town`](skills/one-tap-town)               | [`worlds/one-tap-town`](src/app/worlds/one-tap-town/engine)               |
 
 ## Take a skill
 
