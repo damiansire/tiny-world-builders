@@ -1,0 +1,29 @@
+name: Hygiene Gate
+
+# Fails when something that is only for one computer gets into the repository.
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hygiene-gate-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: No secrets, local folders or paths of somebody's computer
+        run: |
+          files=$(git ls-files | grep -E '(^|/)\.env($|\.)|^(\.claude|pruebas|feedback|tmp)/' || true)
+          paths=$(git grep -nIE '[A-Za-z]:[\\/]+Users[\\/]|/(home|Users)/[a-z]+/' -- ':!.github/workflows/hygiene-gate.yml' ':!package-lock.json' || true)
+          if [ -n "$files$paths" ]; then
+            printf 'These should not be in the repository:\n%s\n%s\n' "$files" "$paths"
+            exit 1
+          fi

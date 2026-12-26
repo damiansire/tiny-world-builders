@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Weekly, because some things break without a commit: the runner image, Node, the system packages of
+  # the headless Chromium, a dependency taken off npm.
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run per branch and event: a new push cancels the one in progress. The event is part of the group
+# because a weekly run on main would otherwise cancel the CI of a push, and deploy.yml only publishes
+# after a push whose CI ended green.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, format, tests and build
+    runs-on: ubuntu-latest
+    # A pull request cannot merge without this check, and a hung step would hold it for GitHub's default
+    # of six hours.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      # Vitest runs the specs in Playwright's headless Chromium, which npm ci does not download.
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm test
+      # The budgets of the production build are checked here, not after the merge.
+      - run: npm run build
