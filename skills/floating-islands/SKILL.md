@@ -114,8 +114,9 @@ points down on the screen. Go on a bit past the sides, or the ends of the island
 
 - Cut it to the land, a bit inside: `terrace[n] = min(terrace[n], land[n] - 26)`, or a bite leaves a piece of it
   in the air.
-- If somebody bites its middle, draw the pit, or fill it in the field too: `sweep(terrace, 3400, Infinity)`. What
-  stands there has to be at the height that is seen. Give `pieces` the same 3400, the smallest terrace.
+- If somebody bites its middle, draw the pit. What stands there has to be at the height that is seen.
+- The smallest terrace can be smaller than the smallest island. Then give the same size to both functions:
+  `sweep(terrace, 3400)` and `pieces(terrace, 3400)`.
 - It covers a strip of ground behind it, `60 / K` units deep. What stands in that strip would be drawn on top of
   the terrace: keep it empty, or cut the shape of the terrace out when you draw it.
 

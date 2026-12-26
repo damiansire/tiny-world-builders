@@ -82,12 +82,20 @@ test('an edge is only where there is ground', () => {
   assert.ok(ground.toGround(left, 130, 0)[0] > 0);
 });
 
-test('a terrace can be kept without pits, as the skill says', () => {
-  const bitten = ground.createPile()([dab(0, 0, 220), dab(0, 0, 74, -1)]);
-  assert.ok(ground.at(ground.sweep(bitten), 0, 0) < 0);
-  const full = ground.sweep(bitten, 3400, Infinity);
-  assert.ok(ground.at(full, 0, 0) > 0);
-  assert.equal(ground.pieces(full, 3400)[0].holes.length, 0);
+test('a hole that is filled near the shore is near the shore', () => {
+  const whole = landOf(dab(0, 0, 300));
+  let filled = 0;
+  for (let k = 0; k < 120; k++) {
+    const [turn, away] = [some(k, 1, 0, 6.28), some(k, 2, 230, 330)];
+    const [x, y] = [Math.cos(turn) * away, Math.sin(turn) * away];
+    const before = ground.at(whole, x, y);
+    const field = landOf(dab(0, 0, 300), dab(x, y, 18, -1));
+    // Only where the bite left a tiny hole and did not reach the shore.
+    if (before < 22 || before > 34 || ground.at(field, x, y) <= 0) continue;
+    filled++;
+    assert.ok(ground.at(field, x, y) < before + 14);
+  }
+  assert.ok(filled > 4);
 });
 
 test('piling only what is new gives the same as piling all', () => {
