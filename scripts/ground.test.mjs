@@ -58,6 +58,16 @@ test('a hole that is filled leaves no shore, and the other lines do not move', (
   }
 });
 
+test('a smooth shore, a rough one and brushes that do not melt work too', () => {
+  const smooth = createGround({ x0: -1600, y0: -1200, x1: 1600, y1: 1200, shore: 0 });
+  const strokes = [dab(0, 0, 200), dab(0, 0, 16, -1)];
+  const field = smooth.sweep(smooth.createPile({ rough: 0, join: 0 })(strokes));
+  assert.equal(smooth.contours(field).length, 1);
+  for (const [x, y] of [[0, 0], [16, 0], [0, 16], [0, -16]]) assert.ok(smooth.at(field, x, y) > 50); // prettier-ignore
+  const rough = createGround({ x0: -1600, y0: -1200, x1: 1600, y1: 1200, shore: 100 });
+  for (let x = -1600; x <= 1600; x += 16) assert.equal(rough.fits(x, -1184), false);
+});
+
 test('an edge is only where there is ground', () => {
   const gone = landOf(dab(0, 0, 80), dab(0, 0, 130, -1));
   assert.ok(gone.every((v) => v <= 0));

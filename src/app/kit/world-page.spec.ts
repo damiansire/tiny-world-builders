@@ -27,6 +27,8 @@ describe('the page of a world', () => {
   const press = (key: string) =>
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
 
+  beforeEach(() => vi.clearAllMocks());
+
   it('mounts the world once and lets it go', async () => {
     const { fixture } = await open();
     expect(mounted.destroy).not.toHaveBeenCalled();
