@@ -30,12 +30,13 @@ export function noise(x, y, seed = 0) {
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smoothMax = (a, b, k) => {
+  if (!k) return Math.max(a, b);
   const h = Math.max(k - Math.abs(a - b), 0) / k;
   return Math.max(a, b) + h * h * k * 0.25;
 };
 
 /**
- * The world goes from (x0, y0) to (x1, y1), and the land stops some 100 units before. `cell` is how fine the ground
+ * The world goes from (x0, y0) to (x1, y1), and the land stops some 100 units before, more if `shore` is big. `cell` is how fine the ground
  * is: 16 is enough for brushes with a radius of 20 or more. What is asked together (land, water, paths) uses one
  * ground, with a pile for each. `shore` is how much the noise moves the shore, and `far` how far from it the field
  * goes on counting.
@@ -45,7 +46,8 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
     ny = Math.ceil((y1 - y0) / cell) + 1,
     size = nx * ny;
   /** The most that the noise can move the shore: `wobble` never goes past it. */
-  const swing = 1.5 * shore;
+  const swing = 1.5 * shore,
+    margin = Math.max(100, swing + 3 * cell);
   /** What the shore goes in and out, so that nobody sees the circle of the brush. */
   const wobble = new Float32Array(size),
     edge = new Float32Array(size),
@@ -58,7 +60,7 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
       wobble[n] =
         (noise(x / 150, y / 170, 3) - 0.5) * 2 * shore + (noise(x / 62, y / 70, 8) - 0.5) * shore;
       // The world ends in a shore too, not in a straight cut.
-      edge[n] = Math.min(i, nx - 1 - i, j, ny - 1 - j) * cell - 100 + wobble[n];
+      edge[n] = Math.min(i, nx - 1 - i, j, ny - 1 - j) * cell - margin + wobble[n];
     }
 
   /**
@@ -260,7 +262,8 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
    * both functions the same sizes.
    */
   function sweep(field, crumb = 5200, pinhole = 900) {
-    const clean = field.slice();
+    // Not 0: a line that goes exactly through a place of the grid would leave it out when it is filled.
+    const clean = field.map((v) => v || -0.001);
     const fill = (line, value) =>
       around(line, 0, (i, j, n) => {
         if (inside(line, x0 + i * cell, y0 + j * cell)) clean[n] = value;
