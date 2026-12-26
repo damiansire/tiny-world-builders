@@ -2,7 +2,7 @@ import { CODIGO } from './avisos';
 import { FIJAS, brote } from './derivar';
 import { cortarAgua, cortarCamino } from './herramientas/borrar';
 import { crearMundo } from './mundo';
-import { ALTO, largoDe } from './suelo';
+import { ALTO, dentro, enCampo, hash, islaEn, largoDe } from './suelo';
 import type { Camino, Golpe } from './tipos';
 
 const tierra = (x: number, y: number, r: number, mas: Partial<Golpe> = {}): Golpe => ({
@@ -52,6 +52,34 @@ describe('the world', () => {
       },
     ]);
     expect(m.islas().length).toBe(2);
+  });
+
+  it('has no ground that nobody sees, however much an island is bitten', () => {
+    for (let k = 0; k < 40; k++) {
+      const donde = (n: number, r: number) => (hash(k, n, 5) - 0.5) * r;
+      const bocado = (n: number): Golpe => ({
+        puntos: [
+          [donde(n, 500), donde(n + 1, 400), 58],
+          [donde(n + 2, 500), donde(n + 3, 400), 58],
+        ],
+        signo: -1,
+        nivel: 0,
+      });
+      const isla = [tierra(0, 0, 230), bocado(1), bocado(5), bocado(9)],
+        loma = [tierra(0, 0, 420), tierra(0, 0, 200, { nivel: 1 })],
+        m = crearMundo({ ...VACIO, tierra: isla });
+      const alto = crearMundo({
+        ...VACIO,
+        tierra: [...loma, ...isla.slice(1).map((b) => ({ ...b, nivel: 1 as const }))],
+      });
+      for (let y = -290; y < 300; y += 20)
+        for (let x = -290; x < 300; x += 20) {
+          if (enCampo(m.suelo().tierra, x, y) > 6)
+            expect(islaEn(m.islas(), x, y)).toBeGreaterThanOrEqual(0);
+          if (enCampo(alto.suelo().loma, x, y) > 6)
+            expect(alto.islas()[0].lomas.some((l) => dentro(l.puntos, x, y))).toBe(true);
+        }
+    }
   });
 
   it('hangs a bridge where a path crosses the void, and leaves a pier where it ends there', () => {

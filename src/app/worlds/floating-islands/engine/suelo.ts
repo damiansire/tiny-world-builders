@@ -338,12 +338,30 @@ export const cajaDe = (l: Linea): Caja =>
     { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 },
   );
 
-const MIGA = 5200;
+/** What is smaller than `area` is not an island, or not a terrace. `paso` is how its line is drawn. */
+export const ISLA = { area: 5200, paso: 15 },
+  LOMA = { area: 3400, paso: 13 };
+/** The same field without what is too small to be drawn: nothing holds on to ground that nobody sees. */
+export function sinMigas(campo: Campo, { area, paso }: typeof ISLA): Campo {
+  const migas = contornos(campo).filter((l) => {
+    const a = areaDe(l);
+    return a > 0 && a < area * 2 && areaDe(parejo(l, paso)) <= area;
+  });
+  if (!migas.length) return campo;
+  const limpio = campo.slice();
+  for (const l of migas) {
+    const { x0, y0, x1, y1 } = cajaDe(l);
+    for (let j = Math.floor((y0 - Y0) / C); j <= Math.ceil((y1 - Y0) / C); j++)
+      for (let i = Math.floor((x0 - X0) / C); i <= Math.ceil((x1 - X0) / C); i++)
+        if (dentro(l, X0 + i * C, Y0 + j * C)) limpio[j * NX + i] = -TOPE;
+  }
+  return limpio;
+}
 /** One island for each piece of ground that does not touch another, the ones in front last. */
 export function separar({ tierra, loma }: Suelo): Isla[] {
-  const lineas = contornos(tierra).map((l) => parejo(l, 15));
+  const lineas = contornos(tierra).map((l) => parejo(l, ISLA.paso));
   const islas = lineas
-    .filter((l) => areaDe(l) > MIGA)
+    .filter((l) => areaDe(l) > ISLA.area)
     .map((puntos) => {
       const caja = cajaDe(puntos),
         area = areaDe(puntos);
@@ -366,9 +384,9 @@ export function separar({ tierra, loma }: Suelo): Isla[] {
   const deQuien = (l: Linea) =>
     islas.filter((s) => dentro(s.puntos, l[0][0], l[0][1])).sort((a, b) => a.area - b.area)[0];
   for (const l of lineas) if (areaDe(l) < -900) deQuien(l)?.hoyos.push(l);
-  for (const l of contornos(loma).map((x) => parejo(x, 13))) {
+  for (const l of contornos(loma).map((x) => parejo(x, LOMA.paso))) {
     const a = areaDe(l);
-    if (a > 3400) deQuien(l)?.lomas.push({ puntos: l, caja: cajaDe(l) });
+    if (a > LOMA.area) deQuien(l)?.lomas.push({ puntos: l, caja: cajaDe(l) });
   }
   return islas.sort((a, b) => a.caja.y1 - b.caja.y1);
 }
