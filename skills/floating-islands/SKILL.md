@@ -109,11 +109,14 @@ points down on the screen. Go on a bit past the sides, or the ends of the island
 - Stroke all the outlines first and fill afterwards, so only the silhouette keeps the ink. Then comes a strip
   of earth, and on top the grass that hangs over it. The cliff inside a hole goes before the top.
 
-**A terrace** is a second field, a step up (`z = 60`), with a straight wall. Cut it to the land, a bit inside:
-`terrace[n] = min(terrace[n], land[n] - 26)`, or a bite leaves a piece of it in the air. If somebody
-bites its middle, draw the pit, or fill it in the field too: what stands there has to be at the height that is seen. It covers a strip of ground behind
-it, `60 / K` units deep. What stands in that strip would be drawn on top of the terrace: keep it empty, or cut
-the shape of the terrace out when you draw it.
+**A terrace** is a second field, a step up (`z = 60`), with a straight wall.
+
+- Cut it to the land, a bit inside: `terrace[n] = min(terrace[n], land[n] - 26)`, or a bite leaves a piece of it
+  in the air.
+- If somebody bites its middle, draw the pit, or fill it in the field too. What stands there has to be at the
+  height that is seen.
+- It covers a strip of ground behind it, `60 / K` units deep. What stands in that strip would be drawn on top of
+  the terrace: keep it empty, or cut the shape of the terrace out when you draw it.
 
 ## 5. The order of one frame
 
