@@ -366,12 +366,11 @@ export const cajaDe = (l: Linea): Caja =>
     { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 },
   );
 
-/**
- * What is smaller than `area` is not an island, or not a terrace, and a hole smaller than `hoyo` is not drawn: a
- * terrace is always drawn full. `paso` is how their line is drawn.
- */
-export const ISLA = { area: 5200, hoyo: 900, paso: 15 },
-  LOMA = { area: 3400, hoyo: Infinity, paso: 13 };
+/** What is smaller than `area` is not an island, or not a terrace. `paso` is how its line is drawn. */
+export const ISLA = { area: 5200, paso: 15 },
+  LOMA = { area: 3400, paso: 13 };
+/** A smaller hole is not drawn. */
+const HOYO = 900;
 /**
  * The lines of a field are asked for twice, to clean it and to draw it, and most of the times it was clean. So a
  * field whose lines were asked for never changes: who cleans it works on a copy.
@@ -408,17 +407,17 @@ function alVacio(campo: Campo, i: number, j: number): number {
  * The same field without what is too small to be drawn: nothing holds on to ground, or to void, that nobody sees.
  * What is small is measured on the line that is drawn, as `separar` does. That is slow, so the raw one goes first.
  */
-export function sinMigas(campo: Campo, { area, hoyo, paso }: typeof ISLA): Campo {
+export function sinMigas(campo: Campo, { area, paso }: typeof ISLA): Campo {
   const esChica = (cruda: number, l: Linea, signo: 1 | -1, tope: number): boolean =>
     cruda > 0 && cruda < tope * 2 && areaDe(parejo(l, paso)) * signo <= tope;
   // First the holes: a crumb with a hole in it would leave a speck.
-  const hoyos = lineasDe(campo).filter((l) => esChica(-areaDe(l), l, -1, hoyo));
+  const hoyos = lineasDe(campo).filter((l) => esChica(-areaDe(l), l, -1, HOYO));
   let limpio = campo;
   if (hoyos.length) {
     limpio = campo.slice();
-    for (const l of hoyos) llenar(limpio, l, TOPE);
-    // Around them the field still says that a shore is near, so it is measured again. A place next to a real shore
-    // is one cell away from the void: with one cell less it keeps its value, and no line moves.
+    for (const l of hoyos) llenar(limpio, l, 1);
+    // It is ground now, there and around, and how far the shore is has to be measured again. A place next to a real
+    // shore is one cell away from the void: with one cell less it keeps its value, and no line moves.
     for (const l of hoyos)
       alrededor(l, Math.ceil((TOPE + VAIVEN) / C) + 1, (i, j, n) => {
         if (limpio[n] > 0 && limpio[n] < TOPE)
@@ -457,7 +456,7 @@ export function separar({ tierra, loma }: Suelo): Isla[] {
     });
   const deQuien = (l: Linea) =>
     islas.filter((s) => dentro(s.puntos, l[0][0], l[0][1])).sort((a, b) => a.area - b.area)[0];
-  for (const l of lineas) if (areaDe(l) < -ISLA.hoyo) deQuien(l)?.hoyos.push(l);
+  for (const l of lineas) if (areaDe(l) < -HOYO) deQuien(l)?.hoyos.push(l);
   for (const l of lineasDe(loma).map((x) => parejo(x, LOMA.paso))) {
     const a = areaDe(l);
     if (a > LOMA.area) deQuien(l)?.lomas.push({ puntos: l, caja: cajaDe(l) });
