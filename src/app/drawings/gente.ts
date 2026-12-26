@@ -73,21 +73,10 @@ function linea(
 
 const CASCOS = ['#c9b6ea', '#f2a58e', '#8fd0c0', '#f2c27a', '#a9c4f0'] as const;
 
-/** A small stranded ship that found a house. `cual` is the house's: the same one always comes back. */
-export function dibujarVarado(
-  ctx: Lienzo,
-  cual: number,
-  t: number,
-  { mira, fuego }: { readonly mira: number; readonly fuego: number },
-): void {
-  ctx.translate(0, -24 + Math.sin(t * 2 + cual) * 2.2);
-  if (fuego > 0) {
-    ctx.fillStyle = '#ffb45e';
-    ctx.beginPath();
-    ctx.moveTo(-7, 13);
-    ctx.quadraticCurveTo(0, 20 + 26 * fuego * (0.8 + 0.2 * Math.sin(t * 40)), 7, 13);
-    ctx.fill();
-  }
+/** The color of the ship of a house: the same one always comes back. */
+export const cascoDe = (cual: number): number => Math.floor(azar(cual) * CASCOS.length);
+/** The ship without its face and its fire: this part never changes. */
+export function dibujarCasco(ctx: Lienzo, casco: number): void {
   for (const lado of [-1, 1]) {
     ctx.beginPath();
     ctx.moveTo(lado * 14, 8);
@@ -101,10 +90,29 @@ export function dibujarVarado(
   ctx.bezierCurveTo(20, -16, 19, 6, 11, 15);
   ctx.lineTo(-11, 15);
   ctx.bezierCurveTo(-19, 6, -20, -16, 0, -27);
-  figura(ctx, CASCOS[Math.floor(azar(cual) * CASCOS.length)]);
+  figura(ctx, CASCOS[casco]);
   ctx.beginPath();
   ctx.arc(0, -4, 9.5, 0, TAU);
   figura(ctx, '#e8f7fb');
+}
+
+/** A small stranded ship that found a house. Who has many of them gives `casco`, that stamps a picture. */
+export function dibujarVarado(
+  ctx: Lienzo,
+  cual: number,
+  t: number,
+  { mira, fuego }: { readonly mira: number; readonly fuego: number },
+  casco: (ctx: Lienzo, casco: number) => void = dibujarCasco,
+): void {
+  ctx.translate(0, -24 + Math.sin(t * 2 + cual) * 2.2);
+  if (fuego > 0) {
+    ctx.fillStyle = '#ffb45e';
+    ctx.beginPath();
+    ctx.moveTo(-7, 13);
+    ctx.quadraticCurveTo(0, 20 + 26 * fuego * (0.8 + 0.2 * Math.sin(t * 40)), 7, 13);
+    ctx.fill();
+  }
+  casco(ctx, cascoDe(cual));
   ctx.fillStyle = TINTA;
   const parpadea = (t + azar(cual + 7) * 4) % 4 < 0.12 ? 0.15 : 1;
   for (const x of [-3.4, 3.4]) {
