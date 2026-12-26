@@ -9,7 +9,7 @@ import { PLANTAS } from './plantas';
 import { alturaDelPuente } from './puentes';
 import { K, hash } from './suelo';
 import { tablero } from './tablero';
-import type { CasaDePie, Lienzo, Punto } from './tipos';
+import type { CasaDePie, Lienzo, Punto, Rect } from './tipos';
 import { trazo } from './volumen';
 
 const FOCOS = ['#ffd25e', '#ff8fbd', '#8fe0d0', '#ffb07a'];
@@ -30,12 +30,91 @@ export const cajaDeCasa = (c: {
   return [-m, -altoDeCasa(c) - 30, m, 44] as const;
 };
 
-export function crearDibujante(ctx: Lienzo, estampas: Estampas) {
+/** The part of a thing that never changes. The same name is always the same picture. */
+export interface Retrato {
+  readonly clave: string;
+  readonly caja: Rect;
+  dibujar(g: Lienzo): void;
+}
+/** What picture each thing has. Remache is a file: until it arrives there is none. */
+export function crearRetratos() {
   const remache = new Image();
   remache.src = new URL('drawings/remache.svg', document.baseURI).href;
+  return {
+    completos: () => remache.naturalWidth > 0,
+    de(o: Cosa): Retrato | null {
+      switch (o.tipo) {
+        case 'obra':
+        case 'fuente': {
+          const id = o.tipo === 'obra' ? o.id : o.tipo;
+          return { clave: id, caja: OBRAS[id].caja, dibujar: OBRAS[id].d };
+        }
+        case 'remache':
+          if (!remache.naturalWidth) return null;
+          return {
+            clave: o.tipo,
+            caja: [-140, -100, 146, 64],
+            dibujar: (g) => g.drawImage(remache, REMACHE.x, REMACHE.y, REMACHE.w, REMACHE.h),
+          };
+        case 'planta': {
+          const p = PLANTAS[o.planta],
+            s = o.k % 4;
+          return { clave: o.planta + s, caja: p.caja, dibujar: (g) => p.d(g, s + 2) };
+        }
+        case 'casa': {
+          const c = o.casa;
+          return {
+            clave: [c.estilo, c.ancho, c.pisos, c.lado, c.c % 4].join(),
+            caja: cajaDeCasa(c),
+            dibujar: (g) => dibujarCasa(g, c),
+          };
+        }
+        default:
+          return null;
+      }
+    },
+  };
+}
+export type Retratos = ReturnType<typeof crearRetratos>;
 
-  /** `edad` is how long ago it appeared, in seconds. Says whether it is still arriving. */
-  return function dibujar(o: Cosa, edad: number, tocada: boolean, { t, quieto }: Momento): boolean {
+export function dibujarPoste(g: Lienzo): void {
+  g.beginPath();
+  g.rect(-2.6, -88, 5.2, 90);
+  figura(g, '#a8704a', 2.2);
+  bola(g, 0, -90, 5, TINTA);
+  bola(g, 0, -90, 3.4, '#ffd37a');
+}
+
+/** A string of lights between two posts: how it hangs, and where each bulb is. */
+export function colgarLuces(
+  { a, b, k }: Pick<Extract<Cosa, { tipo: 'luces' }>, 'a' | 'b' | 'k'>,
+  t: number,
+) {
+  const ax = a.x,
+    ay = a.y * K - 88,
+    bx = b.x,
+    by = b.y * K - 88,
+    l = Math.hypot(bx - ax, by - ay),
+    cx = (ax + bx) / 2,
+    cy = (ay + by) / 2 + 20 + l * 0.12 + Math.sin(t * 0.9 + k) * 1.5;
+  const n = Math.max(3, Math.round(l / 17)),
+    focos: { readonly x: number; readonly y: number; readonly color: string }[] = [];
+  for (let q = 1; q < n; q++) {
+    const u = q / n;
+    focos.push({
+      x: (1 - u) ** 2 * ax + 2 * u * (1 - u) * cx + u * u * bx,
+      y: (1 - u) ** 2 * ay + 2 * u * (1 - u) * cy + u * u * by + 5,
+      color: FOCOS[(q + k) % 4],
+    });
+  }
+  return { desde: [ax, ay], medio: [cx, cy], hasta: [bx, by], focos };
+}
+
+/** `edad` is how long ago it appeared, in seconds. Says whether it is still arriving. */
+export type Dibujante = (o: Cosa, edad: number, tocada: boolean, m: Momento) => boolean;
+
+export function crearDibujante(ctx: Lienzo, estampas: Estampas, retratos: Retratos): Dibujante {
+  return function dibujar(o, edad, tocada, { t, quieto }) {
     const crece =
       o.tipo === 'casa' || edad > 0.45 ? 1 : Math.max(0.01, salePasado(limitar(edad / 0.45, 0, 1)));
     let llega = crece !== 1;
@@ -57,72 +136,35 @@ export function crearDibujante(ctx: Lienzo, estampas: Estampas) {
     ctx.save();
     if (o.tipo === 'luces') {
       ctx.translate(0, -o.z);
-      luces(o.a, o.b, o.k);
+      luces(o);
       ctx.restore();
       return llega;
     }
     ctx.translate(o.x, o.y * K - o.z);
     if (llega) ctx.scale(crece, crece);
     if (tocada) ctx.globalAlpha = 0.55;
-    switch (o.tipo) {
-      case 'obra':
-        poner(ctx, estampas.de(o.id, OBRAS[o.id].caja, OBRAS[o.id].d));
-        break;
-      case 'remache':
-        if (!remache.naturalWidth) break;
-        ctx.translate(0, Math.sin(t * 1.1) * 1.2);
-        poner(
-          ctx,
-          estampas.de('remache', [-140, -100, 146, 64], (g) =>
-            g.drawImage(remache, REMACHE.x, REMACHE.y, REMACHE.w, REMACHE.h),
-          ),
-        );
-        break;
-      case 'planta':
-        planta(o);
-        break;
-      case 'casa':
-        llega = casa(o);
-        break;
-      case 'fuente':
-        fuente();
-        break;
-      case 'poste':
-        ctx.beginPath();
-        ctx.rect(-2.6, -88, 5.2, 90);
-        figura(ctx, '#a8704a', 2.2);
-        bola(ctx, 0, -90, 5, TINTA);
-        bola(ctx, 0, -90, 3.4, '#ffd37a');
+    if (o.tipo === 'casa' && edad < 9 && edad < loQueTarda(o.casa)) {
+      dibujarCasa(ctx, o.casa, edad);
+      llega = true;
+    } else {
+      mecer();
+      const r = retratos.de(o);
+      if (r) poner(ctx, estampas.de(r.clave, r.caja, r.dibujar, o.x));
+      if (o.tipo === 'poste') dibujarPoste(ctx);
+      else if (o.tipo === 'fuente') chorros();
+      else if (o.tipo === 'casa' && o.humo) sahumar(chimenea(o.casa), o.casa.c);
     }
     ctx.restore();
     return llega;
 
-    function planta({ planta: tipo, x, y, k }: Extract<Cosa, { tipo: 'planta' }>): void {
-      const p = PLANTAS[tipo],
-        s = k % 4;
-      if (!quieto) {
-        const v = Math.sin(t * 1.25 + x * 0.012 + y * 0.006) * 0.55 + Math.sin(t * 2.3 + k) * 0.25;
-        if (tipo === 'nenufar') ctx.translate(0, v * 1.4);
-        else ctx.transform(1, 0, v * (p.caja[1] < -100 ? 0.016 : 0.045), 1, 0, 0);
-      }
-      poner(
-        ctx,
-        estampas.de(tipo + s, p.caja, (g) => p.d(g, s + 2)),
-      );
-    }
-    function casa({ casa: c, humo }: Extract<Cosa, { tipo: 'casa' }>): boolean {
-      if (edad < 9 && edad < loQueTarda(c)) {
-        dibujarCasa(ctx, c, edad);
-        return true;
-      }
-      poner(
-        ctx,
-        estampas.de([c.estilo, c.ancho, c.pisos, c.lado, c.c % 4].join(), cajaDeCasa(c), (g) =>
-          dibujarCasa(g, c),
-        ),
-      );
-      if (humo) sahumar(chimenea(c), c.c);
-      return false;
+    /** What is alive never stays still: Remache breathes, a lily goes up and down, and the rest sways. */
+    function mecer(): void {
+      if (o.tipo === 'remache') ctx.translate(0, Math.sin(t * 1.1) * 1.2);
+      if (o.tipo !== 'planta' || quieto) return;
+      const v =
+        Math.sin(t * 1.25 + o.x * 0.012 + o.y * 0.006) * 0.55 + Math.sin(t * 2.3 + o.k) * 0.25;
+      if (o.planta === 'nenufar') ctx.translate(0, v * 1.4);
+      else ctx.transform(1, 0, v * (PLANTAS[o.planta].caja[1] < -100 ? 0.016 : 0.045), 1, 0, 0);
     }
     function sahumar([x, y]: Punto, s: number): void {
       for (let k = 0; k < 5; k++) {
@@ -131,8 +173,7 @@ export function crearDibujante(ctx: Lienzo, estampas: Estampas) {
         bola(ctx, x + Math.sin(u * 4 + k) * 5 + u * 26, y - u * 74, 4 + u * 11, '#fff6ee');
       }
     }
-    function fuente(): void {
-      poner(ctx, estampas.de('fuente', OBRAS.fuente.caja, OBRAS.fuente.d));
+    function chorros(): void {
       ctx.lineCap = 'round';
       ctx.lineWidth = 3;
       ctx.setLineDash([10, 7]);
@@ -148,25 +189,15 @@ export function crearDibujante(ctx: Lienzo, estampas: Estampas) {
         ctx.stroke();
       }
     }
-    function luces(a: { x: number; y: number }, b: { x: number; y: number }, k: number): void {
-      const ax = a.x,
-        ay = a.y * K - 88,
-        bx = b.x,
-        by = b.y * K - 88,
-        l = Math.hypot(bx - ax, by - ay),
-        cx = (ax + bx) / 2,
-        cy = (ay + by) / 2 + 20 + l * 0.12 + Math.sin(t * 0.9 + k) * 1.5;
+    function luces(cuelga: Extract<Cosa, { tipo: 'luces' }>): void {
+      const { desde, medio, hasta, focos } = colgarLuces(cuelga, t);
       trazo(ctx, TINTA, 2, () => {
-        ctx.moveTo(ax, ay);
-        ctx.quadraticCurveTo(cx, cy, bx, by);
+        ctx.moveTo(desde[0], desde[1]);
+        ctx.quadraticCurveTo(medio[0], medio[1], hasta[0], hasta[1]);
       });
-      const n = Math.max(3, Math.round(l / 17));
-      for (let q = 1; q < n; q++) {
-        const u = q / n,
-          x = (1 - u) ** 2 * ax + 2 * u * (1 - u) * cx + u * u * bx,
-          y = (1 - u) ** 2 * ay + 2 * u * (1 - u) * cy + u * u * by + 5;
+      for (const { x, y, color } of focos) {
         bola(ctx, x, y, 5, TINTA);
-        bola(ctx, x, y, 3.7, FOCOS[(q + k) % 4]);
+        bola(ctx, x, y, 3.7, color);
         bola(ctx, x - 1, y - 1.2, 1.2, '#fff');
       }
     }

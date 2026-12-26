@@ -1,7 +1,12 @@
 /* Who walks: Angie, and a small ship for each house that a path reaches. */
 import { computed } from '@angular/core';
 import { limitar } from '../../../drawings/azar';
-import { dibujarAngie, dibujarVarado, llegadaDelVarado } from '../../../drawings/gente';
+import {
+  dibujarAngie,
+  dibujarVarado,
+  llegadaDelVarado,
+  type PoseDeAngie,
+} from '../../../drawings/gente';
 import { TAU } from '../../../drawings/pincel';
 import { onChange } from '../../../kit/on-change';
 import { conFuente } from './derivar';
@@ -47,6 +52,26 @@ export interface Alguien {
   salto: number;
   nudos: Nudo[] | null;
 }
+
+/** What the light changes of somebody: the shadow, and Angie, who is made of pictures. */
+export interface Aspecto {
+  /** `salto` is how high the feet are now. */
+  sombra(c: Lienzo, g: Alguien, salto: number): void;
+  angie(c: Lienzo, g: Alguien, pose: PoseDeAngie): void;
+}
+export const TALLA_DE_ANGIE = 1.12;
+const DE_SIEMPRE: Aspecto = {
+  sombra(c, _, salto) {
+    c.fillStyle = SOMBRA;
+    c.beginPath();
+    c.ellipse(5, 1, 19 - salto * 0.3, 7 - salto * 0.1, 0, 0, TAU);
+    c.fill();
+  },
+  angie(c, _, pose) {
+    c.scale(TALLA_DE_ANGIE, TALLA_DE_ANGIE);
+    dibujarAngie(c, pose);
+  },
+};
 
 /** The net of paths, with the height of each place. */
 function tejer(mundo: Mundo): Nudo[] {
@@ -303,17 +328,16 @@ export function crearGente(mundo: Mundo, reloj: () => number, empezo: () => bool
       for (const g of gente) if (dt || !g.nudos) andar(g, dt);
     },
     /** Stands on (0, 0). `quieto` when the person asked for no movement. */
-    dibujar(g: Alguien, c: Lienzo, t: number, quieto: boolean): void {
+    dibujar(g: Alguien, c: Lienzo, t: number, quieto: boolean, como = DE_SIEMPRE): void {
       c.save();
       const salto = Math.max(0, Math.sin(limitar((t - g.salto) / 0.45, 0, 1) * Math.PI)) * 26;
-      c.fillStyle = SOMBRA;
-      c.beginPath();
-      c.ellipse(5, 1, 19 - salto * 0.3, 7 - salto * 0.1, 0, 0, TAU);
-      c.fill();
+      como.sombra(c, g, salto);
       c.translate(0, (g.casa ? -7 : 0) - salto);
       if (!g.casa) {
-        c.scale(1.12, 1.12);
-        dibujarAngie(c, { yaw: g.ruta ? g.mira : g.mira * 0.4, paso: g.ruta ? g.anda * 0.13 : 0 });
+        como.angie(c, g, {
+          yaw: g.ruta ? g.mira : g.mira * 0.4,
+          paso: g.ruta ? g.anda * 0.13 : 0,
+        });
       } else {
         const l = llegadaDelVarado(quieto ? 1 : limitar((t - g.llega) / 1.8, 0, 1));
         c.translate(l.lejos * 260, -l.lejos * 420);
