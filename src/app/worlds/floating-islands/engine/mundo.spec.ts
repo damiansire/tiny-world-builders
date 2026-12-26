@@ -97,7 +97,7 @@ describe('the world', () => {
     }
   });
 
-  it('hangs no bridge over a hole that nobody sees, nor lowers a terrace that is drawn full', () => {
+  it('hangs no bridge over a hole that nobody sees', () => {
     const camino: Camino[] = [{ puntos: [[-280, -100], [0, -100]] }]; // prettier-ignore
     for (let r = 10; r < 40; r += 2) {
       const m = crearMundo({
@@ -110,16 +110,48 @@ describe('the world', () => {
       // Under 34 the hand would find an edge to pull there.
       expect(enCampo(m.suelo().tierra, -130, -100)).toBeGreaterThan(34);
     }
-    const alto = crearMundo({
+  });
+
+  it('knows how far the shore is where a hole was filled', () => {
+    const entera = crearMundo({ ...VACIO, tierra: [tierra(0, 0, 300)] });
+    let rellenos = 0;
+    for (let k = 0; k < 120; k++) {
+      const giro = hash(k, 1, 31) * 6.28,
+        lejos = 240 + 50 * hash(k, 2, 31),
+        x = Math.cos(giro) * lejos,
+        y = Math.sin(giro) * lejos,
+        antes = enCampo(entera.suelo().tierra, x, y),
+        mordida = tierra(x, y, 18, { signo: -1 }),
+        campo = crearMundo({ ...VACIO, tierra: [tierra(0, 0, 300), mordida] }).suelo().tierra;
+      // Only where the bite left a tiny hole and did not reach the shore.
+      if (antes < 22 || antes > 34 || enCampo(campo, x, y) <= 0) continue;
+      rellenos++;
+      expect(enCampo(campo, x, y)).toBeLessThan(antes + 14);
+    }
+    expect(rellenos).toBeGreaterThan(4);
+  });
+
+  it('keeps the ground of an island that is inside the hole of another', () => {
+    const m = crearMundo({
       ...VACIO,
       tierra: [
         tierra(0, 0, 420),
-        tierra(0, 0, 220, { nivel: 1 }),
-        tierra(0, 0, 74, { nivel: 1, signo: -1 }),
+        tierra(0, 0, 260, { signo: -1 }),
+        tierra(0, 0, 110),
+        {
+          puntos: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((a) => [
+            Math.cos(a * 0.785) * 340,
+            Math.sin(a * 0.785) * 340,
+            90,
+          ]),
+          signo: 1,
+          nivel: 1,
+        },
       ],
     });
-    expect(enCampo(alto.suelo().loma, 0, 0)).toBeGreaterThan(0);
-    expect(alto.islas()[0].lomas.length).toBe(1);
+    expect(m.islas().length).toBe(2);
+    expect(enCampo(m.suelo().tierra, 0, 0)).toBeGreaterThan(0);
+    expect(enCampo(m.suelo().loma, 0, 0)).toBeLessThan(0);
   });
 
   it('has an edge only where there is ground', () => {
