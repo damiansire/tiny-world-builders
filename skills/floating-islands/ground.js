@@ -3,7 +3,7 @@
  * Plain functions, no dependencies and no drawing. Copy it, or read it and write your own.
  *
  * A stroke is { points: [[x, y, radius], …], sign: 1 | -1 }. With sign -1 it takes ground away. Every point needs
- * its radius, the ones of a path too. One with `follows: true` goes on from the stroke before it, as if both were one.
+ * its radius, the ones of a path too. One with `follows: true` goes on from the stroke before it, and the ground is the same as with both in one.
  */
 
 /** The same number from 0 to 1 for the same place, always. Use it instead of Math.random(). */
@@ -58,11 +58,11 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
       edge[n] = Math.min(i, nx - 1 - i, j, ny - 1 - j) * cell - 100 + wobble[n];
     }
 
-  /** Piles one stroke on a field, only where it reaches. */
-  function pileOne(field, { points, sign = 1, follows = false }, rough, join) {
-    // A smooth union makes a lump where two strokes overlap: the one that goes on from another has none.
-    const soft = follows ? 1 : join,
-      softBite = follows ? 1 : 18;
+  /**
+   * Piles one stroke on a field, only where it reaches. `base` is what was there before the first of the strokes
+   * that follow each other: each one melts with that and not with its brothers, which would leave a lump.
+   */
+  function pileOne(field, base, { points, sign = 1 }, rough, join) {
     // Past this it changes nothing. With less, the box where it stops would be seen as a straight cut.
     const reach = far + 1.5 * shore * rough + Math.max(join, 18);
     const parts =
@@ -102,11 +102,10 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
       for (let i = i0; i <= i1; i++) {
         const n = j * nx + i,
           v = own[n] + wobble[n] * rough;
-        field[n] = clamp(
-          sign < 0 ? -smoothMax(-field[n], v, softBite) : smoothMax(field[n], v, soft),
-          -far,
-          far,
-        );
+        field[n] =
+          sign < 0
+            ? Math.min(field[n], clamp(-smoothMax(-base[n], v, 18), -far, far))
+            : Math.max(field[n], clamp(smoothMax(base[n], v, join), -far, far));
       }
   }
 
@@ -129,11 +128,13 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
       for (const k of done.keys()) if (k >= same) done.delete(k);
       let from = same - 1;
       while (from >= 0 && !done.has(from)) from--;
-      let field = done.get(from) ?? empty;
+      let { field, base } = done.get(from) ?? { field: empty, base: empty };
       for (let k = from + 1; k < strokes.length; k++) {
+        const { follows, sign = 1 } = strokes[k];
+        if (!follows || !k || (strokes[k - 1].sign ?? 1) !== sign) base = field;
         field = field.slice();
-        pileOne(field, strokes[k], rough, join);
-        if (k % every === every - 1 || k >= strokes.length - 4) done.set(k, field);
+        pileOne(field, base, strokes[k], rough, join);
+        if (k % every === every - 1 || k >= strokes.length - 4) done.set(k, { field, base });
       }
       for (const k of done.keys())
         if (k % every !== every - 1 && k < strokes.length - 4) done.delete(k);
@@ -236,18 +237,42 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
    */
   function sweep(field, crumb = 5200, pinhole = 900) {
     const clean = field.slice();
-    const fill = (value, tooSmall) => {
-      for (const line of contours(clean).filter((l) => tooSmall(area(asDrawn(l))))) {
-        const b = box(line);
-        for (let j = Math.floor((b.y0 - y0) / cell); j <= Math.ceil((b.y1 - y0) / cell); j++)
-          for (let i = Math.floor((b.x0 - x0) / cell); i <= Math.ceil((b.x1 - x0) / cell); i++)
-            if (inside(line, x0 + i * cell, y0 + j * cell)) clean[j * nx + i] = value;
-      }
-    };
     // First the holes: a crumb with a hole in it would leave a speck.
-    fill(far, (a) => a < 0 && a >= -pinhole);
-    fill(-far, (a) => a > 0 && a <= crumb);
+    replace(clean, 1, (a) => a < 0 && a >= -pinhole);
+    replace(clean, -1, (a) => a > 0 && a <= crumb);
     return clean;
+  }
+  /** What is inside of the lines that are too small becomes ground (side 1) or void (side -1). */
+  function replace(field, side, tooSmall) {
+    const span = Math.ceil(far / cell) + 1,
+      lines = contours(field).filter((l) => tooSmall(area(asDrawn(l))));
+    const around = (line, more, each) => {
+      const b = box(line);
+      const i1 = Math.min(nx - 1, Math.ceil((b.x1 - x0) / cell) + more),
+        j1 = Math.min(ny - 1, Math.ceil((b.y1 - y0) / cell) + more);
+      for (let j = Math.max(0, Math.floor((b.y0 - y0) / cell) - more); j <= j1; j++)
+        for (let i = Math.max(0, Math.floor((b.x0 - x0) / cell) - more); i <= i1; i++)
+          each(i, j, j * nx + i);
+    };
+    for (const line of lines)
+      around(line, 0, (i, j, n) => {
+        if (inside(line, x0 + i * cell, y0 + j * cell)) field[n] = side * far;
+      });
+    /** From a place to the nearest one of the other side. */
+    const across = (i, j) => {
+      let d2 = Infinity;
+      for (let b = Math.max(0, j - span); b <= Math.min(ny - 1, j + span); b++)
+        for (let a = Math.max(0, i - span); a <= Math.min(nx - 1, i + span); a++)
+          if (field[b * nx + a] > 0 !== side > 0) d2 = Math.min(d2, (a - i) ** 2 + (b - j) ** 2);
+      return Math.sqrt(d2) * cell;
+    };
+    // Around what is gone, `at` would still say that a shore is near. One cell less, and no other line moves.
+    for (const line of lines)
+      around(line, span + Math.ceil((1.5 * shore) / cell), (i, j, n) => {
+        const v = field[n] * side;
+        if (field[n] > 0 === side > 0 && v < far)
+          field[n] = side * Math.max(v, Math.min(far, across(i, j) - cell));
+      });
   }
 
   /** One piece for each ground that does not touch another, the ones in front last. */
