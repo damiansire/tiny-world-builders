@@ -32,7 +32,7 @@ export const cajaDeCasa = (c: {
 
 export function crearDibujante(ctx: Lienzo, estampas: Estampas) {
   const remache = new Image();
-  remache.src = new URL('floating-islands/remache.svg', document.baseURI).href;
+  remache.src = new URL('drawings/remache.svg', document.baseURI).href;
 
   /** `edad` is how long ago it appeared, in seconds. Says whether it is still arriving. */
   return function dibujar(o: Cosa, edad: number, tocada: boolean, { t, quieto }: Momento): boolean {

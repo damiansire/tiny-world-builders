@@ -32,3 +32,9 @@ export function bola(ctx: Lienzo, x: number, y: number, r: number, relleno: stri
   ctx.arc(x, y, r, 0, TAU);
   ctx.fill();
 }
+
+export function poligono(ctx: Lienzo, puntos: readonly (readonly [number, number])[]): void {
+  ctx.beginPath();
+  for (const [x, y] of puntos) ctx.lineTo(x, y);
+  ctx.closePath();
+}
