@@ -18,10 +18,11 @@ world to build by hand, and the skills that teach how to make one.
 - **The kit does not know any world, and a world does not know the page.** They only meet in `World` and
   `Frame` (`src/app/kit/world.ts` and `frame.ts`).
 - **A world leaves nothing behind.** After `destroy()` there is no animation frame, listener, timer or
-  canvas of it. `world.spec.ts` checks it.
+  canvas of it. `worlds.spec.ts` checks all of it in every world, except the timers.
 - **The hand writes signals and the rest is `computed()`.** If something has to appear by itself, it is a
   pure function in `derivar.ts` and one line in `mundo.ts`, never something that a tool adds.
-- **A notice shows a real line of code.** `npm run lint` fails when it is not in `mundo.ts`.
+- **A notice shows a real line of code.** They are in `engine/avisos.ts`, and `npm run lint` fails when one of
+  them is not in `engine/mundo.ts`.
 - **2D canvas only.** No WebGL and no 3D library. What does not change is kept as a picture and stamped.
 - **Measure it full.** A world is tried with hundreds of things in it before it is called done.
 - What the page says goes in `texts.ts`, in English and in Spanish.

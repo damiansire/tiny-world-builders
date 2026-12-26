@@ -6,7 +6,7 @@ import { crearMundo } from './engine/mundo';
 import { crearVista } from './engine/vista';
 import { TEXTS } from './texts';
 
-const IDS = Object.keys(ICONS) as (keyof typeof ICONS)[];
+const IDS = Object.keys(TEXTS.tools) as (keyof typeof TEXTS.tools)[];
 
 export const floatingIslands: World = {
   handHint: TEXTS.hand,

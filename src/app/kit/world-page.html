@@ -1,5 +1,10 @@
 <header>
-  <app-world-list [worlds]="worlds()" [id]="id()" [built]="!!mounted()?.canUndo()" />
+  <app-world-list
+    [worlds]="worlds()"
+    [id]="id()"
+    [built]="!!mounted()?.canUndo()"
+    (opened)="listing.set($event)"
+  />
   <app-take-skill [id]="id()" />
   <!-- In another tab: nobody loses the world they are building. -->
   <a [href]="source()" [title]="texts.codeTitle" target="_blank" rel="noopener">{{ texts.code }}</a>
@@ -17,7 +22,8 @@
   </button>
 </header>
 
-<main>
+<!-- The click that closes the list is not for the world behind it. -->
+<main [inert]="listing()">
   <div class="stage" #stage></div>
 
   <div class="notice" role="status" [class.shown]="notice()">

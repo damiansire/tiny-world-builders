@@ -51,6 +51,8 @@ export class WorldPage {
   protected readonly source = computed(
     () => `${REPOSITORY}/tree/main/src/app/worlds/${this.id()}/engine`,
   );
+  /** The list of worlds is open. */
+  protected readonly listing = signal(false);
   protected readonly notice = computed(() => this.frame().notice());
   /** What it said stays written while it fades away. */
   protected readonly lastNotice = linkedSignal<Notice | null, Notice | null>({
@@ -74,7 +76,7 @@ export class WorldPage {
       arrow = ARROWS[e.key],
       tool = this.world().tools[+e.key - 1];
     // While a dialog or a list is open the keys are for it, not for the world behind.
-    if (!mounted || e.altKey || document.querySelector('dialog[open], :popover-open')) return;
+    if (!mounted || e.altKey || this.listing() || document.querySelector('dialog[open]')) return;
     if (e.ctrlKey || e.metaKey) {
       if (e.key.toLowerCase() !== 'z' || e.shiftKey) return;
       mounted.undo();
