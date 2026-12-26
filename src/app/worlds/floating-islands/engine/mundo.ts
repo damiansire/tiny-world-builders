@@ -20,7 +20,7 @@ import {
   subidas,
 } from './derivar';
 import { INICIO } from './inicio';
-import { capas, hastaElBorde, separar, type Pincelada } from './suelo';
+import { ISLA, LOMA, capas, hastaElBorde, separar, sinMigas, type Pincelada } from './suelo';
 import type { Camino, CasaDePie, Entorno, Escrito, Golpe, Suelo, Toque } from './tipos';
 
 export type Mundo = ReturnType<typeof crearMundo>;
@@ -115,9 +115,10 @@ function pilaDeTierra(): (golpes: readonly Golpe[]) => Suelo {
   const apilarTierra = capas(1, 46),
     apilarLoma = capas(0.8, 40);
   return (golpes) => {
-    const tierra = hastaElBorde(apilarTierra(golpes.filter((g) => g.nivel === 0)));
-    const loma = apilarLoma(golpes.filter((g) => g.nivel === 1)).map((v, k) =>
-      Math.min(v, tierra[k] - 26),
+    const tierra = sinMigas(hastaElBorde(apilarTierra(golpes.filter((g) => g.nivel === 0))), ISLA);
+    const loma = sinMigas(
+      apilarLoma(golpes.filter((g) => g.nivel === 1)).map((v, k) => Math.min(v, tierra[k] - 26)),
+      LOMA,
     );
     return { tierra, loma };
   };
