@@ -305,9 +305,11 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
 
   /**
    * Where the nearest ground is from a place, as a direction, or null when there is none at `r` or less. The field
-   * cannot say it: around what a bite took away, `at` still tells of the shore that was there. A place where `at`
-   * says -40 can have its shore that far and what the noise moves it, so `r` is both, and one cell more because only
-   * the places of the grid are looked at.
+   * cannot say it: around what a bite took away, `at` still tells of the shore that was there.
+   *
+   * `r` is for an edge of 30 units, as far as `at` says -30. It is measured in many random worlds and not proved:
+   * the 30, what the noise moves the shore, and some more, because only the places of the grid are looked at. For a
+   * wider edge give a bigger one, but not much: too big, it finds again the shores that are gone.
    */
   function toGround(field, x, y, r = 40 + swing + cell) {
     const found = [];
