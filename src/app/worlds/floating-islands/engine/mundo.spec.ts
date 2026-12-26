@@ -300,6 +300,17 @@ describe('the eraser', () => {
     expect(cortarCamino(c, aqui, 30).length).toBe(2);
     expect(cortarCamino(c, { ...aqui, y: 90 }, 30)).toEqual([c]);
   });
+  it('does not move what it leaves, however many times it goes by', () => {
+    const waves = Array.from({ length: 40 }, (_, k): [number, number] => [
+      k * 15,
+      k % 4 < 2 ? 30 : -30,
+    ]);
+    let left: Camino[] = [{ puntos: waves }];
+    for (let x = 0; x < 200; x += 4)
+      left = left.flatMap((c) => cortarCamino(c, { ...aqui, x }, 34));
+    expect(left.length).toBe(1);
+    expect(left[0].puntos.slice(1)).toEqual(waves.slice(1 - left[0].puntos.length));
+  });
   it('keeps the width of a river', () => {
     const rio = cortarAgua(
       {

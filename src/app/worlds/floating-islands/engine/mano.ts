@@ -152,6 +152,7 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
     dedos.set(e.pointerId, [x, y]);
     lienzo.setPointerCapture(e.pointerId);
     Object.assign(puntero, { x, y, dentro: true, dedo: e.pointerType !== 'mouse' });
+    camara.parar();
     if (dedos.size === 2) {
       cancelar();
       arrastre = { ...entreDos(), dos: true, movido: true };
@@ -219,6 +220,8 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
     if (!dedos.delete(e.pointerId)) return;
     if (arrastre) {
       if (!arrastre.movido && !deja) saludar(arrastre.x, arrastre.y);
+      // When one more than two goes up, the first two that stay may be another pair.
+      if (arrastre.dos && dedos.size >= 2) Object.assign(arrastre, entreDos());
       if (!dedos.size) {
         arrastre = null;
         lienzo.style.cursor = '';
@@ -272,6 +275,8 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
       camara.acercar(
         Math.exp(-limitar(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * 0.0016),
         ...local(e),
+        // What the hand holds does not wait for the view to arrive.
+        !!(arrastre ?? gesto),
       );
       vista.despierta(0.5);
     },
