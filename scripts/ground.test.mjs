@@ -35,6 +35,11 @@ test('pieces join, split and have holes', () => {
 });
 
 test('nobody finds ground that is not drawn, nor void on solid ground', () => {
+  // Between the size of the raw line and the size of the drawn one.
+  for (const crumb of [dab(-800, 0, 35), dab(-700, 0, 31)]) {
+    assert.equal(ground.pieces(landOf(crumb)).length, 0);
+    assert.equal(ground.at(landOf(crumb), crumb.points[0][0], 0), -60);
+  }
   for (let k = 0; k < 25; k++) {
     assert.equal(disagreements(landOf(dab(some(k, 1, -900, 900), 0, some(k, 2, 30, 62)))), 0);
     const bite = dab(some(k, 3, -150, 150), some(k, 4, -150, 150), some(k, 5, 20, 60), -1);
@@ -49,6 +54,26 @@ test('piling only what is new gives the same as piling all', () => {
   const pile = ground.createPile();
   for (const n of [60, 20, 59, 5, 60])
     assert.deepEqual(pile(strokes.slice(0, n)), ground.createPile()(strokes.slice(0, n)));
+});
+
+test('a brush is not cut where its reach ends', () => {
+  const rough = createGround({ x0: -1600, y0: -1200, x1: 1600, y1: 1200, shore: 80 });
+  for (let k = 0; k < 40; k++) {
+    const field = rough.createPile()([dab(some(k, 1, -900, 900), some(k, 2, -600, 600), 60)]);
+    const row = Math.ceil(3200 / 16) + 1;
+    field.forEach((v, n) => {
+      if (v > 0) assert.ok(field[n + 1] > -60 && field[n + row] > -60 && field[n - row] > -60);
+    });
+  }
+});
+
+test('a stroke that follows another is one stroke with it', () => {
+  const points = Array.from({ length: 41 }, (_, k) => [k * 20 - 400, 0, 20]);
+  const pile = (strokes) => ground.createPile({ rough: 0.35, join: 26 })(strokes);
+  const one = pile([{ points }]);
+  const two = pile([{ points: points.slice(0, 21) }, { points: points.slice(20), follows: true }]);
+  for (let y = -60; y <= 60; y += 4)
+    assert.ok(Math.abs(ground.at(one, 0, y) - ground.at(two, 0, y)) < 1);
 });
 
 test('a thin brush gives one river, and the world has an end', () => {

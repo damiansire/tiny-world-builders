@@ -67,8 +67,8 @@ ground.fits(x, y); // false near the end of the world
 - The world has an end. The land that gets there finds a shore, and the tool asks `fits` to say why it stops.
 - `sweep` takes out the crumbs and the pinholes that a bite leaves. Without it, a house can stand on ground
   that nobody sees, and a bridge can hang over solid grass.
-- Keep strokes short: every 40 points or so, end one and begin another from its last point. The one that the
-  hand is drawing is piled whole in each frame.
+- The stroke that the hand is drawing is piled whole in each frame. When it has some 100 points, begin another
+  from its last point, with `follows: true`: without that, the smooth union leaves a lump where they meet.
 - Nothing random at draw time. Every variation comes from `hash(place, seed)`. **Take the place, not the
   index in the list:** with the index, all the rocks change each time an island grows a little. The points of
   the shore slide with each stroke, so round their place first: `hash(floor(x / 33), floor(y / 40), seed)`.

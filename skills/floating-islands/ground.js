@@ -3,7 +3,7 @@
  * Plain functions, no dependencies and no drawing. Copy it, or read it and write your own.
  *
  * A stroke is { points: [[x, y, radius], …], sign: 1 | -1 }. With sign -1 it takes ground away. Every point needs
- * its radius, the ones of a path too.
+ * its radius, the ones of a path too. One with `follows: true` goes on from the stroke before it, as if both were one.
  */
 
 /** The same number from 0 to 1 for the same place, always. Use it instead of Math.random(). */
@@ -59,7 +59,10 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
     }
 
   /** Piles one stroke on a field, only where it reaches. */
-  function pileOne(field, { points, sign = 1 }, rough, join) {
+  function pileOne(field, { points, sign = 1, follows = false }, rough, join) {
+    // A smooth union makes a lump where two strokes overlap: the one that goes on from another has none.
+    const soft = follows ? 1 : join,
+      softBite = follows ? 1 : 18;
     // Past this it changes nothing. With less, the box where it stops would be seen as a straight cut.
     const reach = far + 1.5 * shore * rough + Math.max(join, 18);
     const parts =
@@ -100,7 +103,7 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
         const n = j * nx + i,
           v = own[n] + wobble[n] * rough;
         field[n] = clamp(
-          sign < 0 ? -smoothMax(-field[n], v, 18) : smoothMax(field[n], v, join),
+          sign < 0 ? -smoothMax(-field[n], v, softBite) : smoothMax(field[n], v, soft),
           -far,
           far,
         );
