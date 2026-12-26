@@ -1,8 +1,8 @@
 /* The eraser: it takes the house or the plant that is seen, and a piece of a path or of a river. */
 import { TEXTS } from '../../texts';
 import { PLANTAS } from '../plantas';
-import { K, enCampo, largoDe, recorrer } from '../suelo';
-import type { Agua, Camino, CasaDePie, Planta, Punto, Toque } from '../tipos';
+import { K, enCampo, recorrer } from '../suelo';
+import type { Agua, Camino, CasaDePie, Planta } from '../tipos';
 import { casaEn } from './casa';
 import {
   GOTAS,
@@ -16,6 +16,9 @@ import {
   type Taller,
 } from './herramienta';
 
+/** How far the hand trembles, in pixels, without wanting to go anywhere. */
+const TEMBLOR = { raton: 6, dedo: 12 };
+
 type Cual =
   | { readonly que: 'casa'; readonly casa: CasaDePie }
   | { readonly que: 'planta'; readonly planta: Planta }
@@ -24,6 +27,8 @@ type Cual =
 export function crearBorrar({ mundo, vista, puntero }: Taller): Herramienta {
   /** A house goes only when the finger is lifted from it: a drag never takes one by accident. */
   let g: { hecho: boolean; readonly casa: number | null } | null = null;
+  /** Where it last took something: a hand that trembles there does not want what was behind. */
+  let ida: { readonly x: number; readonly y: number } | null = null;
 
   function plantaEn(x: number, sy: number): Planta | undefined {
     let r: Planta | undefined;
@@ -66,6 +71,7 @@ export function crearBorrar({ mundo, vista, puntero }: Taller): Herramienta {
   function quita(c: Cual, p: Lugar): void {
     if (!g || c.que === 'casa') return;
     g.hecho = true;
+    ida = { x: puntero.x, y: puntero.y };
     if (c.que === 'planta') {
       const { x, y, z, k } = c.planta;
       mundo.semillas.update((l) => l.filter((s) => s.k !== k));
@@ -101,6 +107,9 @@ export function crearBorrar({ mundo, vista, puntero }: Taller): Herramienta {
       return true;
     },
     sigue(p) {
+      const quieta = puntero.dedo ? TEMBLOR.dedo : TEMBLOR.raton;
+      if (ida && Math.hypot(puntero.x - ida.x, puntero.y - ida.y) < quieta) return;
+      ida = null;
       const c = g?.casa === null ? cual(p) : null;
       if (c) quita(c, p);
     },
@@ -122,7 +131,7 @@ export function crearBorrar({ mundo, vista, puntero }: Taller): Herramienta {
       return true;
     },
     olvida() {
-      g = null;
+      g = ida = null;
       vista.marcar(null);
     },
     quita: () => true,
@@ -139,43 +148,44 @@ export function crearBorrar({ mundo, vista, puntero }: Taller): Herramienta {
   };
 }
 
-/** The runs of a stroke that the eraser did not touch. A bit too short to be seen goes too. */
-function trozos(puntos: readonly (readonly number[])[], p: Lugar, radio: number) {
+/** The piece of a stroke between two distances from where it starts, with its own points. */
+function tramo<P extends readonly number[]>(puntos: readonly P[], desde: number, hasta: number) {
+  const r: P[] = [],
+    entre = (a: P, b: P, u: number) => a.map((v, i) => v + (b[i] - v) * u) as unknown as P;
+  let s = 0;
+  puntos.forEach((b, k) => {
+    const a = puntos[k - 1] ?? b,
+      l = Math.hypot(b[0] - a[0], b[1] - a[1]),
+      fin = s + l;
+    if (s < desde && desde < fin) r.push(entre(a, b, (desde - s) / l));
+    if (fin >= desde && fin <= hasta) r.push(b);
+    else if (s < hasta && hasta < fin) r.push(entre(a, b, (hasta - s) / l));
+    s = fin;
+  });
+  return r;
+}
+/** The runs of a stroke that the eraser did not touch: they do not move. A bit too short to be seen goes too. */
+function trozos<P extends readonly number[]>(puntos: readonly P[], p: Lugar, radio: number) {
   const pasos = recorrer(puntos, 12),
     toca = pasos.map((q) => Math.hypot(q.x - p.x, q.y - p.y) < radio);
   if (!toca.some(Boolean)) return null;
-  const r: (typeof pasos)[] = [];
-  pasos.forEach((q, k) => {
-    if (toca[k]) return;
-    if (!k || toca[k - 1]) r.push([]);
-    r[r.length - 1].push(q);
-  });
-  return r.filter((t) => t.length > 3);
+  const r: P[][] = [];
+  for (let a = 0; a < pasos.length; a++) {
+    if (toca[a]) continue;
+    let b = a;
+    while (b + 1 < pasos.length && !toca[b + 1]) b++;
+    if (b - a > 2) r.push(tramo(puntos, pasos[a].s, b + 1 < pasos.length ? pasos[b].s : Infinity));
+    a = b;
+  }
+  return r;
 }
 export function cortarCamino(c: Camino, p: Lugar, radio: number): Camino[] {
-  return (
-    trozos(c.puntos, p, radio)?.map((t) => ({ puntos: t.map((q): Punto => [q.x, q.y]) })) ?? [c]
-  );
+  return trozos(c.puntos, p, radio)?.map((t) => ({ puntos: t })) ?? [c];
 }
 export function cortarAgua(a: Agua, p: Lugar): Agua[] {
   if (a.puntos.length === 1) {
     const [x, y, r] = a.puntos[0];
     return Math.hypot(x - p.x, y - p.y) < r ? [] : [a];
   }
-  return (
-    trozos(a.puntos, p, 52)?.map((t) => ({
-      puntos: t.map((q): Toque => [q.x, q.y, radioEn(a.puntos, q.s)]),
-    })) ?? [a]
-  );
-}
-/** How wide a river is at that distance from where it starts. */
-function radioEn(puntos: readonly Toque[], s: number): number {
-  let l = 0;
-  for (let k = 1; k < puntos.length; k++) {
-    const d = largoDe([puntos[k - 1], puntos[k]]);
-    if (l + d >= s)
-      return puntos[k - 1][2] + (puntos[k][2] - puntos[k - 1][2]) * ((s - l) / (d || 1));
-    l += d;
-  }
-  return puntos[puntos.length - 1][2];
+  return trozos(a.puntos, p, 52)?.map((t) => ({ puntos: t })) ?? [a];
 }

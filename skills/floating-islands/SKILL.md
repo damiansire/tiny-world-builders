@@ -178,11 +178,13 @@ Take a path, walk it every 8 units and ask the fields:
 - What the hand draws trembles. Smooth a path when you write it, but keep its real last point, or it stops
   short of the other island.
 - Something has to erase, and undo is not enough: a tool that cuts a path or a river in two where it touches,
-  and takes a house or a plant away.
+  and takes a house or a plant away. Cut the points that the path has: sampling and smoothing on each step
+  moves what nobody touched. After it takes something, nothing more until the hand goes some pixels away, or
+  a click that trembles takes the tree and the path behind it too.
 - One gesture is `begin`, `move`, `end`, and it belongs to the tool that began it. Take the snapshot at
   `begin`. If `end` says that nothing was made, or the gesture is cancelled, go back to it.
 - Cancel with Escape, with another tool, with `pointercancel`, and with a **second finger**: it was a pinch,
-  not a stroke.
+  not a stroke. When one of three fingers goes up, the two that stay are another pair: measure them again.
 - A fast hand sends few points. Walk the straight line between one and the next, some pixels at a time.
 - On an edge (some 30 units to each side of the shore), the direction of the drag decides: outwards grows,
   inwards bites. Wait for some 12 units of drag to know. The brush goes behind the pointer, by a third of its

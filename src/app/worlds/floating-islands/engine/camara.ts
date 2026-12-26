@@ -35,6 +35,10 @@ export function crearCamara() {
       sy: (py - h / 2) / cam.e + cam.y,
     }),
     mover,
+    /** It stays where it is: what the hand grabs does not go on sliding under it. */
+    parar(): void {
+      Object.assign(va, cam);
+    },
     acercar(f: number, px: number, py: number, ya = false): void {
       const e = limitar(va.e * f, lejos * 0.62, 2.1),
         antes = va.e;
