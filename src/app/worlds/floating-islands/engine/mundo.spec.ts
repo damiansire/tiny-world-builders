@@ -2,7 +2,7 @@ import { CODIGO } from './avisos';
 import { FIJAS, brote } from './derivar';
 import { cortarAgua, cortarCamino } from './herramientas/borrar';
 import { crearMundo } from './mundo';
-import { ALTO, dentro, enCampo, hash, hayCerca, islaEn, largoDe } from './suelo';
+import { ALTO, dentro, enCampo, haciaTierra, hash, islaEn, largoDe } from './suelo';
 import type { Camino, Golpe } from './tipos';
 
 const tierra = (x: number, y: number, r: number, mas: Partial<Golpe> = {}): Golpe => ({
@@ -128,8 +128,17 @@ describe('the world', () => {
       nada = crearMundo({ ...VACIO, tierra: [isla, tierra(0, 0, 130, { signo: -1 })] });
     expect(nada.islas()).toEqual([]);
     expect(enCampo(nada.suelo().tierra, 0, 105)).toBeGreaterThan(-44);
-    expect(hayCerca(nada.suelo().tierra, 0, 105)).toBe(false);
-    expect(hayCerca(queda, 0, 105)).toBe(true);
+    expect(haciaTierra(nada.suelo().tierra, 0, 105)).toBeNull();
+    const [dx, dy] = haciaTierra(queda, 0, 105)!;
+    expect(dy).toBeLessThan(-4 * Math.abs(dx));
+
+    // The land that was at the left is gone, and the field still slopes up to it.
+    const f = crearMundo({
+      ...VACIO,
+      tierra: [isla, tierra(250, 0, 120), tierra(0, 0, 110, { signo: -1 })],
+    }).suelo().tierra;
+    expect(enCampo(f, 75, 0)).toBeGreaterThan(enCampo(f, 99, 0));
+    expect(haciaTierra(f, 87, 0)![0]).toBeGreaterThan(0);
   });
 
   it('hangs a bridge where a path crosses the void, and leaves a pier where it ends there', () => {

@@ -186,17 +186,28 @@ export const enCampo = (f: Campo, x: number, y: number): number => {
 };
 
 /**
- * Whether there is ground that close. A place is an edge only with ground near it: when a bite takes a whole
- * island, the field still says around it that a shore is near.
+ * Where the nearest ground is from a place, as a direction, or null when there is none at `r` or less. The field
+ * cannot say it: around what a bite took away it still slopes up to the shore that was there.
+ *
+ * `r` is as far as a shore can be where the field says -44, the edge for the hand: 44 and `VAIVEN`.
  */
-export function hayCerca(f: Campo, x: number, y: number, r = 80): boolean {
+export function haciaTierra(f: Campo, x: number, y: number, r = 44 + VAIVEN): Punto | null {
   const celdas = Math.ceil(r / C),
     i = Math.round((x - X0) / C),
     j = Math.round((y - Y0) / C);
+  const hay: { dx: number; dy: number; d: number }[] = [];
   for (let b = Math.max(0, j - celdas); b <= Math.min(NY - 1, j + celdas); b++)
-    for (let a = Math.max(0, i - celdas); a <= Math.min(NX - 1, i + celdas); a++)
-      if (f[b * NX + a] > 0 && Math.hypot(X0 + a * C - x, Y0 + b * C - y) <= r) return true;
-  return false;
+    for (let a = Math.max(0, i - celdas); a <= Math.min(NX - 1, i + celdas); a++) {
+      const dx = X0 + a * C - x,
+        dy = Y0 + b * C - y,
+        d = Math.hypot(dx, dy);
+      if (f[b * NX + a] > 0 && d <= r) hay.push({ dx, dy, d });
+    }
+  if (!hay.length) return null;
+  // The grid is coarse, so one place would give a crooked direction: the closest ones give it together.
+  const cerca = Math.min(...hay.map((p) => p.d)) + C * 1.5,
+    juntas = hay.filter((p) => p.d <= cerca);
+  return [juntas.reduce((s, p) => s + p.dx, 0), juntas.reduce((s, p) => s + p.dy, 0)];
 }
 
 const SIGUE: (string[] | null)[] = [
