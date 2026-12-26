@@ -39,7 +39,10 @@ export class NoticeQueue<What extends string> {
 
   /** What was going to be told was undone. */
   forget(which: (w: { readonly since: number }) => boolean = () => true): void {
-    for (const w of this.waiting) if (which(w)) this.told.delete(w.what);
-    this.waiting = this.waiting.filter((w) => !which(w));
+    this.waiting = this.waiting.filter((w) => {
+      const goes = which(w);
+      if (goes) this.told.delete(w.what);
+      return !goes;
+    });
   }
 }

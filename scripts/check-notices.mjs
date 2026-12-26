@@ -11,13 +11,16 @@ for (const id of worlds) {
   const read = (file) =>
     readFileSync(new URL(`${id}/engine/${file}`, root), 'utf8').replace(/\s+/g, ' ');
   const world = read('mundo.ts');
-  const lines = [...read('avisos.ts').matchAll(/'(\w+ = computed\([^']*\))'/g)].map((m) => m[1]);
+  const notices = read('avisos.ts');
+  const lines = [...notices.matchAll(/'(\w+ = computed\([^']*\))'/g)].map((m) => m[1]);
   const missing = lines.filter((line) => !world.includes(`const ${line};`));
-  if (lines.length && !missing.length) continue;
+  // One that is written in another way would go by without being looked at.
+  const all = lines.length === notices.split('= computed').length - 1;
+  if (lines.length && all && !missing.length) continue;
   wrong = true;
   console.error(
     `Lines of ${id}/engine/avisos.ts that are not in mundo.ts:`,
-    lines.length ? missing : 'none found',
+    missing.length ? missing : "some of them are not between ' and '",
   );
 }
 if (wrong) process.exit(1);

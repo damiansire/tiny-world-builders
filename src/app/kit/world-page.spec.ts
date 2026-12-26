@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { TEXTS } from './texts';
 import type { MountedWorld, World } from './world';
 import { WorldPage } from './world-page';
 
@@ -73,7 +74,7 @@ describe('the page of a world', () => {
     mounted.canUndo.set(true);
     await fixture.whenStable();
     expect(links.map((a) => a.target)).toEqual(['_blank', '_blank']);
-    expect(list.textContent).toContain('another tab');
+    expect(list.textContent).toContain(TEXTS.worlds.stays);
     toggle = toggled();
     list.hidePopover();
     await toggle;
