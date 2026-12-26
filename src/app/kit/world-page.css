@@ -106,6 +106,25 @@ main {
 .label.bad {
   color: var(--no);
 }
+/* Beside the arrow that goes down. */
+.action {
+  position: absolute;
+  right: 64px;
+  bottom: 14px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 16px 6px 12px;
+  border-radius: 12px;
+  background: var(--amber);
+  color: var(--bar);
+}
+.action svg {
+  width: 24px;
+  height: 24px;
+}
 .foot {
   position: absolute;
   inset: auto 0 calc(var(--at-the-bottom, 0px) + 14px);
@@ -188,12 +207,30 @@ main:has(app-drawer) {
     --at-the-bottom: 90px;
   }
 }
+/* The hint reaches it: over the arrow, and not beside it. */
+@media (max-width: 860px) {
+  .action {
+    right: 10px;
+    bottom: 66px;
+  }
+}
 @media (max-width: 640px) {
   header {
     padding: 4px 10px;
   }
   .notice {
     width: 92vw;
+  }
+  /* The hint takes the bottom, and the notices take the top. */
+  .action {
+    top: 128px;
+    bottom: auto;
+  }
+}
+/* On a short screen the arrows come up to it: beside them. */
+@media (max-width: 860px) and (max-height: 400px), (max-width: 640px) and (max-height: 640px) {
+  .action {
+    right: 64px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

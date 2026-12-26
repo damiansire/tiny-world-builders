@@ -5,7 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { page } from 'vitest/browser';
 import type { Frame } from './frame';
 import { TEXTS } from './texts';
-import type { Dial, MountedWorld, Way, World } from './world';
+import type { Action, Dial, MountedWorld, Way, World } from './world';
 import { WorldPage } from './world-page';
 
 describe('the page of a world', () => {
@@ -41,10 +41,10 @@ describe('the page of a world', () => {
     },
   };
 
-  async function open(world = plain) {
+  async function open(shown = plain) {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(WorldPage);
-    fixture.componentRef.setInput('world', world);
+    fixture.componentRef.setInput('world', shown);
     fixture.componentRef.setInput('id', 'some-world');
     fixture.componentRef.setInput('worlds', [
       { id: 'some-world', name: 'Some world' },
@@ -299,6 +299,21 @@ describe('the page of a world', () => {
     expect(await taken()).toBe('Y');
     item('y').click();
     expect(await taken()).toBeUndefined();
+  });
+
+  it('shows the button of a world that has one, with what it does now', async () => {
+    expect((await open()).host.querySelector('.action')).toBeNull();
+    TestBed.resetTestingModule();
+    const run = vi.fn(),
+      action = signal<Action>({ name: 'Close', icon: 'M0 0', run });
+    const { fixture, host } = await open({ ...plain, mount: () => ({ ...mounted, action }) }),
+      button = host.querySelector<HTMLElement>('.action')!;
+    expect(button.textContent.trim()).toBe('Close');
+    button.click();
+    expect(run).toHaveBeenCalledTimes(1);
+    action.set({ name: 'Open', icon: 'M1 1', run });
+    await fixture.whenStable();
+    expect(button.textContent.trim()).toBe('Open');
   });
 
   it('gives its skill, and keeps the keys away from the world meanwhile', async () => {
