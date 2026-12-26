@@ -1,0 +1,76 @@
+/* Canvases to work on. They grow to the biggest thing that was made in them, and are used again and again. */
+import type { Lienzo } from '../../floating-islands/engine/tipos';
+
+export type Talleres = ReturnType<typeof crearTalleres>;
+/**
+ * The ones of small and of big things are apart: some layers take all of their canvas, used or not. And there are
+ * only two for an island, `luz` and `sombras`, because at its size each one is a lot of memory.
+ */
+type Taller = 'filo' | 'luz' | 'sombras' | 'rayos' | 'copia';
+
+export function nuevoLienzo(w: number, h: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.ceil(w));
+  c.height = Math.max(1, Math.ceil(h));
+  return c;
+}
+/** How the next thing is put over what there is, and how strong. */
+export function modo(g: Lienzo, como: GlobalCompositeOperation, a = 1): void {
+  g.globalCompositeOperation = como;
+  g.globalAlpha = a;
+}
+
+export function crearTalleres() {
+  const hechos = new Map<Taller, HTMLCanvasElement>();
+  return {
+    /** Clean, and at least this big. */
+    de(cual: Taller, w: number, h: number): Lienzo {
+      let c = hechos.get(cual);
+      if (!c || c.width < w || c.height < h) {
+        c = nuevoLienzo(Math.max(w, c?.width ?? 0), Math.max(h, c?.height ?? 0));
+        hechos.set(cual, c);
+      }
+      const g = c.getContext('2d')!;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      modo(g, 'source-over');
+      // The color stays in a canvas, and a shape that says none would take the one of the work before.
+      g.fillStyle = g.strokeStyle = '#000';
+      g.clearRect(0, 0, c.width, c.height);
+      return g;
+    },
+    vaciar(): void {
+      for (const c of hechos.values()) c.width = c.height = 0;
+      hechos.clear();
+    },
+  };
+}
+
+/** A picture, and how much of its canvas it takes. */
+export interface Cuadro {
+  readonly c: HTMLCanvasElement;
+  readonly cw: number;
+  readonly ch: number;
+}
+/**
+ * The edge that looks at the light: the shape, without the same shape a little further from the light. In the
+ * corner of its workshop, `w` by `h`.
+ */
+export function filo(
+  talleres: Talleres,
+  cual: 'filo' | 'luz',
+  { c, cw, ch }: Cuadro,
+  w: number,
+  h: number,
+  [hx, hy]: readonly [number, number],
+  grueso: number,
+  color: string,
+): HTMLCanvasElement {
+  const g = talleres.de(cual, w, h);
+  g.drawImage(c, 0, 0, cw, ch, 0, 0, w, h);
+  modo(g, 'destination-out');
+  g.drawImage(c, 0, 0, cw, ch, -hx * grueso, -hy * grueso, w, h);
+  modo(g, 'source-in');
+  g.fillStyle = color;
+  g.fillRect(0, 0, w, h);
+  return g.canvas;
+}

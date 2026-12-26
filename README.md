@@ -24,9 +24,10 @@ This repository has two halves:
 
 ## Worlds
 
-| World            | Play                                                                      | Skill                                                | Code                                                                |
-| ---------------- | ------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------- |
-| Floating Islands | [Open](https://damiansire.github.io/tiny-world-builders/floating-islands) | [`skills/floating-islands`](skills/floating-islands) | [`worlds/floating-islands`](src/app/worlds/floating-islands/engine) |
+| World               | Play                                                                         | Skill                                                      | Code                                                                      |
+| ------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Floating Islands    | [Open](https://damiansire.github.io/tiny-world-builders/floating-islands)    | [`skills/floating-islands`](skills/floating-islands)       | [`worlds/floating-islands`](src/app/worlds/floating-islands/engine)       |
+| Islands by the Hour | [Open](https://damiansire.github.io/tiny-world-builders/islands-by-the-hour) | [`skills/islands-by-the-hour`](skills/islands-by-the-hour) | [`worlds/islands-by-the-hour`](src/app/worlds/islands-by-the-hour/engine) |
 
 ## Take a skill
 

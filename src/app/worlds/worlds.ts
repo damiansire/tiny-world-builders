@@ -9,4 +9,9 @@ export const WORLDS: readonly (WorldLink & { load(): Promise<World> })[] = [
     name: inLanguage({ en: 'Floating Islands', es: 'Islas flotantes' }),
     load: () => import('./floating-islands/world').then((m) => m.floatingIslands),
   },
+  {
+    id: 'islands-by-the-hour',
+    name: inLanguage({ en: 'Islands by the Hour', es: 'Islas con hora del día' }),
+    load: () => import('./islands-by-the-hour/world').then((m) => m.islandsByTheHour),
+  },
 ];
