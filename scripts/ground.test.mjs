@@ -47,6 +47,18 @@ test('nobody finds ground that is not drawn, nor void on solid ground', () => {
   }
 });
 
+test('no shore is left around what was taken out, and the others do not move', () => {
+  assert.equal(Math.max(...landOf(dab(-800, 0, 35))), -60);
+  assert.ok(ground.at(landOf(dab(0, 0, 330), dab(-150, -100, 18, -1)), -130, -100) > 34);
+  for (let k = 0; k < 25; k++) {
+    const bites = [1, 2, 3, 4].map((n) =>
+      dab(some(k, n * 3, -300, 300), some(k, n * 3 + 1, -260, 260), some(k, n * 3 + 2, 16, 66), -1),
+    );
+    const field = ground.createPile()([dab(0, 0, 300), ...bites]);
+    assert.deepEqual(ground.pieces(ground.sweep(field)), ground.pieces(field));
+  }
+});
+
 test('piling only what is new gives the same as piling all', () => {
   const strokes = Array.from({ length: 60 }, (_, k) =>
     dab(some(k, 1, -1200, 1200), some(k, 2, -800, 800), some(k, 3, 50, 130), k % 5 ? 1 : -1),
@@ -67,13 +79,24 @@ test('a brush is not cut where its reach ends', () => {
   }
 });
 
-test('a stroke that follows another is one stroke with it', () => {
-  const points = Array.from({ length: 41 }, (_, k) => [k * 20 - 400, 0, 20]);
-  const pile = (strokes) => ground.createPile({ rough: 0.35, join: 26 })(strokes);
-  const one = pile([{ points }]);
-  const two = pile([{ points: points.slice(0, 21) }, { points: points.slice(20), follows: true }]);
-  for (let y = -60; y <= 60; y += 4)
-    assert.ok(Math.abs(ground.at(one, 0, y) - ground.at(two, 0, y)) < 1);
+test('strokes that follow each other give the same ground as one', () => {
+  const points = Array.from({ length: 61 }, (_, k) => [k * 14 - 420, 40 * Math.sin(k / 9), 50]);
+  const near = [dab(400, 150, 140), dab(-300, -160, 120)];
+  for (const sign of [1, -1]) {
+    const first = sign > 0 ? near : [dab(0, 0, 380)];
+    const parts = [0, 20, 40].map((from) => ({
+      points: points.slice(from, from + 21),
+      sign,
+      follows: from > 0,
+    }));
+    const one = ground.createPile()([...first, { points, sign }]);
+    const three = ground.createPile()([...first, ...parts]);
+    assert.ok(one.every((v, n) => Math.abs(v - three[n]) < 1e-3));
+    // And also while the hand draws, when only the last one is piled.
+    const pile = ground.createPile();
+    for (const n of [1, 2, 3]) pile([...first, ...parts.slice(0, n)]);
+    assert.deepEqual(pile([...first, ...parts]), three);
+  }
 });
 
 test('a thin brush gives one river, and the world has an end', () => {
