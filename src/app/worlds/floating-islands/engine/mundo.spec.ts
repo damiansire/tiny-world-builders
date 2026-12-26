@@ -82,6 +82,24 @@ describe('the world', () => {
     }
   });
 
+  it('has no hole that nobody sees, and no shore where nothing is left', () => {
+    for (let k = 0; k < 40; k++) {
+      const hoyo: Golpe = {
+        puntos: [[hash(k, 1, 8) * 300 - 150, hash(k, 2, 8) * 300 - 150, 20 + 40 * hash(k, 3, 8)]],
+        signo: -1,
+        nivel: 0,
+      };
+      const m = crearMundo({ ...VACIO, tierra: [tierra(0, 0, 300), hoyo] });
+      for (let y = -200; y <= 200; y += 10)
+        for (let x = -200; x <= 200; x += 10)
+          // Near the shore they may differ: the line that is drawn is softer.
+          if (enCampo(m.suelo().tierra, x, y) < -9) expect(islaEn(m.islas(), x, y)).toBeLessThan(0);
+    }
+    const miga = crearMundo({ ...VACIO, tierra: [tierra(-1200, 0, 28)] });
+    expect(miga.islas().length).toBe(0);
+    expect(Math.max(...miga.suelo().tierra)).toBe(-60);
+  });
+
   it('hangs a bridge where a path crosses the void, and leaves a pier where it ends there', () => {
     const m = crearMundo({ ...VACIO, tierra: [tierra(-300, 0, 160), tierra(300, 0, 160)] });
     m.camino.set([

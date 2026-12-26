@@ -341,25 +341,63 @@ export const cajaDe = (l: Linea): Caja =>
 /** What is smaller than `area` is not an island, or not a terrace. `paso` is how its line is drawn. */
 export const ISLA = { area: 5200, paso: 15 },
   LOMA = { area: 3400, paso: 13 };
-/** The same field without what is too small to be drawn: nothing holds on to ground that nobody sees. */
+/** A smaller hole is not drawn. */
+const HOYO = 900;
+/** The lines of a field are asked for twice, to clean it and to draw it, and most of the times it was clean. */
+const yaHechas = new WeakMap<Campo, Linea[]>();
+const lineasDe = (campo: Campo): Linea[] => {
+  const l = yaHechas.get(campo) ?? contornos(campo);
+  yaHechas.set(campo, l);
+  return l;
+};
+/** Writes the same number in what a line has inside. */
+function llenar(campo: Campo, l: Linea, v: number): void {
+  const { x0, y0, x1, y1 } = cajaDe(l);
+  for (let j = Math.floor((y0 - Y0) / C); j <= Math.ceil((y1 - Y0) / C); j++)
+    for (let i = Math.floor((x0 - X0) / C); i <= Math.ceil((x1 - X0) / C); i++)
+      if (dentro(l, X0 + i * C, Y0 + j * C)) campo[j * NX + i] = v;
+}
+/** Around a crumb that is gone there is no shore to pull, unless it is the one of something else. */
+function sinOrilla(campo: Campo, l: Linea): void {
+  const { x0, y0, x1, y1 } = cajaDe(l),
+    lejos = Math.ceil(TOPE / C) + 1;
+  const i0 = Math.max(0, Math.floor((x0 - X0) / C) - lejos),
+    i1 = Math.min(NX - 1, Math.ceil((x1 - X0) / C) + lejos),
+    j0 = Math.max(0, Math.floor((y0 - Y0) / C) - lejos),
+    j1 = Math.min(NY - 1, Math.ceil((y1 - Y0) / C) + lejos);
+  const hayTierra = (i: number, j: number): boolean => {
+    for (let b = Math.max(0, j - lejos); b <= Math.min(NY - 1, j + lejos); b++)
+      for (let a = Math.max(0, i - lejos); a <= Math.min(NX - 1, i + lejos); a++)
+        if (campo[b * NX + a] > 0) return true;
+    return false;
+  };
+  for (let j = j0; j <= j1; j++)
+    for (let i = i0; i <= i1; i++) if (!hayTierra(i, j)) campo[j * NX + i] = -TOPE;
+}
+/** The same field without what is too small to be drawn: nothing holds on to ground, or to void, that nobody sees. */
 export function sinMigas(campo: Campo, { area, paso }: typeof ISLA): Campo {
-  const migas = contornos(campo).filter((l) => {
-    const a = areaDe(l);
-    return a > 0 && a < area * 2 && areaDe(parejo(l, paso)) <= area;
-  });
-  if (!migas.length) return campo;
-  const limpio = campo.slice();
-  for (const l of migas) {
-    const { x0, y0, x1, y1 } = cajaDe(l);
-    for (let j = Math.floor((y0 - Y0) / C); j <= Math.ceil((y1 - Y0) / C); j++)
-      for (let i = Math.floor((x0 - X0) / C); i <= Math.ceil((x1 - X0) / C); i++)
-        if (dentro(l, X0 + i * C, Y0 + j * C)) limpio[j * NX + i] = -TOPE;
+  const chicas = (f: Campo, signo: 1 | -1, tope: number): Linea[] =>
+    lineasDe(f).filter((l) => {
+      const a = areaDe(l) * signo;
+      return a > 0 && a < tope * 2 && areaDe(parejo(l, paso)) * signo <= tope;
+    });
+  // First the holes: a crumb with a hole in it would leave a speck.
+  const hoyos = chicas(campo, -1, HOYO);
+  let limpio = campo;
+  if (hoyos.length) {
+    limpio = campo.slice();
+    for (const l of hoyos) llenar(limpio, l, TOPE);
   }
+  const migas = chicas(limpio, 1, area);
+  if (!migas.length) return limpio;
+  limpio = limpio.slice();
+  for (const l of migas) llenar(limpio, l, -TOPE);
+  for (const l of migas) sinOrilla(limpio, l);
   return limpio;
 }
 /** One island for each piece of ground that does not touch another, the ones in front last. */
 export function separar({ tierra, loma }: Suelo): Isla[] {
-  const lineas = contornos(tierra).map((l) => parejo(l, ISLA.paso));
+  const lineas = lineasDe(tierra).map((l) => parejo(l, ISLA.paso));
   const islas = lineas
     .filter((l) => areaDe(l) > ISLA.area)
     .map((puntos) => {
@@ -383,8 +421,8 @@ export function separar({ tierra, loma }: Suelo): Isla[] {
     });
   const deQuien = (l: Linea) =>
     islas.filter((s) => dentro(s.puntos, l[0][0], l[0][1])).sort((a, b) => a.area - b.area)[0];
-  for (const l of lineas) if (areaDe(l) < -900) deQuien(l)?.hoyos.push(l);
-  for (const l of contornos(loma).map((x) => parejo(x, LOMA.paso))) {
+  for (const l of lineas) if (areaDe(l) < -HOYO) deQuien(l)?.hoyos.push(l);
+  for (const l of lineasDe(loma).map((x) => parejo(x, LOMA.paso))) {
     const a = areaDe(l);
     if (a > LOMA.area) deQuien(l)?.lomas.push({ puntos: l, caja: cajaDe(l) });
   }
