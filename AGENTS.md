@@ -37,6 +37,7 @@ world to build by hand, and the skills that teach how to make one.
   - `isometric-village/iso.js`: `iso.ts` and `contorno.ts`
   - `one-tap-town/board.js`: `reja.ts`, `tablero.ts` and `contorno.ts`
   - `pop-up-book/paper.js`: `campo.ts`, `camara.ts` and `giro.ts`
+  - `painted-garden/meadow.js`: `suelo.ts`, `contornos.ts` and the numbers of `pasto/`
 - No number that nobody regenerates goes in the documentation.
 
 ## Adding a world
