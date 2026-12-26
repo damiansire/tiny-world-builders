@@ -119,4 +119,23 @@ describe('the queue of notices', () => {
     q.advance(false);
     expect(heard).toEqual(['bridge', 'plant']);
   });
+
+  it('tells again what nobody could read', () => {
+    const q = queue();
+    q.add('bridge');
+    q.advance(false);
+    q.again('bridge');
+    now = 5;
+    q.advance(false);
+    expect(heard).toEqual(['bridge', 'bridge']);
+  });
+
+  it('forgets only what is not true any more', () => {
+    const q = queue();
+    q.add('bridge');
+    q.add('plant');
+    q.forget(({ what }) => what === 'bridge');
+    q.advance(false);
+    expect(heard).toEqual(['plant']);
+  });
 });
