@@ -2,7 +2,7 @@
 import { TINTA } from '../../../../drawings/pincel';
 import { TEXTS } from '../../texts';
 import { FIJAS, conFuente } from '../derivar';
-import { ALTO, K, cabeEnElMundo, enCampo, hash, ultimo } from '../suelo';
+import { ALTO, K, cabeEnElMundo, enCampo, hash, hayCerca, ultimo } from '../suelo';
 import type { Campo, Golpe, Lienzo, Punto, Toque } from '../tipos';
 import {
   CREMA,
@@ -47,9 +47,10 @@ export function crearTierra({ mundo, vista, frame, puntero, no, despues }: Talle
     const s = mundo.suelo(),
       t = enCampo(s.tierra, p.x, p.y),
       l = enCampo(s.loma, p.x, p.y);
-    if (t < -44) return { que: 'isla', nivel: 0, signo: 1, r: 88 };
+    if (t < -44 || !hayCerca(s.tierra, p.x, p.y)) return { que: 'isla', nivel: 0, signo: 1, r: 88 };
     if (t < 34) return { que: 'borde', nivel: 0, campo: s.tierra };
-    if (Math.abs(l) < 24) return { que: 'borde', nivel: 1, campo: s.loma };
+    if (Math.abs(l) < 24 && hayCerca(s.loma, p.x, p.y))
+      return { que: 'borde', nivel: 1, campo: s.loma };
     return l > 0
       ? { que: 'baja', nivel: 1, signo: -1, r: 74 }
       : { que: 'sube', nivel: 1, signo: 1, r: 96 };

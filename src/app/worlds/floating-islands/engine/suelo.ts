@@ -64,6 +64,9 @@ for (let j = 0; j < NY; j++)
       (ruido(x / 150, y / 170, 3) - 0.5) * 52 + (ruido(x / 62, y / 70, 8) - 0.5) * 24;
   }
 
+/** The most that `ORILLA` can move a shore: half of 52 and half of 24. */
+const VAIVEN = 38;
+
 const suyo = new Float32Array(N);
 /** What a stroke covers: inside it is more than 0. Its points are [x, y, radius]. */
 function cubre(
@@ -181,6 +184,20 @@ export const enCampo = (f: Campo, x: number, y: number): number => {
     n = j * NX + i;
   return (f[n] * (1 - u) + f[n + 1] * u) * (1 - v) + (f[n + NX] * (1 - u) + f[n + NX + 1] * u) * v;
 };
+
+/**
+ * Whether there is ground that close. A place is an edge only with ground near it: when a bite takes a whole
+ * island, the field still says around it that a shore is near.
+ */
+export function hayCerca(f: Campo, x: number, y: number, r = 80): boolean {
+  const celdas = Math.ceil(r / C),
+    i = Math.round((x - X0) / C),
+    j = Math.round((y - Y0) / C);
+  for (let b = Math.max(0, j - celdas); b <= Math.min(NY - 1, j + celdas); b++)
+    for (let a = Math.max(0, i - celdas); a <= Math.min(NX - 1, i + celdas); a++)
+      if (f[b * NX + a] > 0 && Math.hypot(X0 + a * C - x, Y0 + b * C - y) <= r) return true;
+  return false;
+}
 
 const SIGUE: (string[] | null)[] = [
   [],
@@ -344,64 +361,63 @@ export const cajaDe = (l: Linea): Caja =>
  */
 export const ISLA = { area: 5200, hoyo: 900, paso: 15 },
   LOMA = { area: 3400, hoyo: Infinity, paso: 13 };
-/** The lines of a field are asked for twice, to clean it and to draw it, and most of the times it was clean. */
+/**
+ * The lines of a field are asked for twice, to clean it and to draw it, and most of the times it was clean. So a
+ * field whose lines were asked for never changes: who cleans it works on a copy.
+ */
 const yaHechas = new WeakMap<Campo, Linea[]>();
 const lineasDe = (campo: Campo): Linea[] => {
   const l = yaHechas.get(campo) ?? contornos(campo);
   yaHechas.set(campo, l);
   return l;
 };
-/** Writes the same number in what a line has inside. */
-function llenar(campo: Campo, l: Linea, v: number): void {
-  const { x0, y0, x1, y1 } = cajaDe(l);
-  for (let j = Math.floor((y0 - Y0) / C); j <= Math.ceil((y1 - Y0) / C); j++)
-    for (let i = Math.floor((x0 - X0) / C); i <= Math.ceil((x1 - X0) / C); i++)
-      if (dentro(l, X0 + i * C, Y0 + j * C)) campo[j * NX + i] = v;
-}
-/** Around what is gone, how far the shore is has to be told again: the one that was near is not there. */
-function otraOrilla(campo: Campo, l: Linea, signo: 1 | -1): void {
+/** Every place of the grid in the box of a line, and `mas` cells around it. */
+function alrededor(l: Linea, mas: number, cada: (i: number, j: number, n: number) => void): void {
   const { x0, y0, x1, y1 } = cajaDe(l),
-    lejos = Math.ceil(TOPE / C) + 1;
-  const i0 = Math.max(0, Math.floor((x0 - X0) / C) - lejos),
-    i1 = Math.min(NX - 1, Math.ceil((x1 - X0) / C) + lejos),
-    j0 = Math.max(0, Math.floor((y0 - Y0) / C) - lejos),
-    j1 = Math.min(NY - 1, Math.ceil((y1 - Y0) / C) + lejos);
-  const otroLado = (i: number, j: number): number => {
-    let d2 = Infinity;
-    for (let b = Math.max(0, j - lejos); b <= Math.min(NY - 1, j + lejos); b++)
-      for (let a = Math.max(0, i - lejos); a <= Math.min(NX - 1, i + lejos); a++)
-        if (campo[b * NX + a] > 0 !== signo > 0)
-          d2 = Math.min(d2, (a - i) * (a - i) + (b - j) * (b - j));
-    return Math.sqrt(d2) * C;
-  };
-  for (let j = j0; j <= j1; j++)
-    for (let i = i0; i <= i1; i++) {
-      const v = campo[j * NX + i] * signo;
-      // One cell less, so that no line of what is left moves.
-      if (campo[j * NX + i] > 0 === signo > 0 && v < TOPE)
-        campo[j * NX + i] = signo * Math.max(v, Math.min(TOPE, otroLado(i, j) - C));
-    }
+    i1 = Math.min(NX - 1, Math.ceil((x1 - X0) / C) + mas),
+    j1 = Math.min(NY - 1, Math.ceil((y1 - Y0) / C) + mas);
+  for (let j = Math.max(0, Math.floor((y0 - Y0) / C) - mas); j <= j1; j++)
+    for (let i = Math.max(0, Math.floor((x0 - X0) / C) - mas); i <= i1; i++) cada(i, j, j * NX + i);
 }
-/** The same field without what is too small to be drawn: nothing holds on to ground, or to void, that nobody sees. */
+/** Writes the same number in what a line has inside. */
+const llenar = (campo: Campo, l: Linea, v: number): void =>
+  alrededor(l, 0, (i, j, n) => {
+    if (dentro(l, X0 + i * C, Y0 + j * C)) campo[n] = v;
+  });
+/** How far the nearest void is from a place of the grid, or Infinity when it is further than `TOPE`. */
+function alVacio(campo: Campo, i: number, j: number): number {
+  const celdas = Math.ceil(TOPE / C) + 1;
+  let d2 = Infinity;
+  for (let b = Math.max(0, j - celdas); b <= Math.min(NY - 1, j + celdas); b++)
+    for (let a = Math.max(0, i - celdas); a <= Math.min(NX - 1, i + celdas); a++)
+      if (campo[b * NX + a] <= 0) d2 = Math.min(d2, (a - i) * (a - i) + (b - j) * (b - j));
+  return Math.sqrt(d2) * C;
+}
+/**
+ * The same field without what is too small to be drawn: nothing holds on to ground, or to void, that nobody sees.
+ * What is small is measured on the line that is drawn, as `separar` does. That is slow, so the raw one goes first.
+ */
 export function sinMigas(campo: Campo, { area, hoyo, paso }: typeof ISLA): Campo {
-  const chicas = (f: Campo, signo: 1 | -1, tope: number): Linea[] =>
-    lineasDe(f).filter((l) => {
-      const a = areaDe(l) * signo;
-      return a > 0 && a < tope * 2 && areaDe(parejo(l, paso)) * signo <= tope;
-    });
+  const esChica = (cruda: number, l: Linea, signo: 1 | -1, tope: number): boolean =>
+    cruda > 0 && cruda < tope * 2 && areaDe(parejo(l, paso)) * signo <= tope;
   // First the holes: a crumb with a hole in it would leave a speck.
-  const hoyos = chicas(campo, -1, hoyo);
+  const hoyos = lineasDe(campo).filter((l) => esChica(-areaDe(l), l, -1, hoyo));
   let limpio = campo;
   if (hoyos.length) {
     limpio = campo.slice();
     for (const l of hoyos) llenar(limpio, l, TOPE);
-    for (const l of hoyos) otraOrilla(limpio, l, 1);
+    // Around them the field still says that a shore is near, so it is measured again. A place next to a real shore
+    // is one cell away from the void: with one cell less it keeps its value, and no line moves.
+    for (const l of hoyos)
+      alrededor(l, Math.ceil((TOPE + VAIVEN) / C) + 1, (i, j, n) => {
+        if (limpio[n] > 0 && limpio[n] < TOPE)
+          limpio[n] = Math.max(limpio[n], Math.min(TOPE, alVacio(limpio, i, j) - C));
+      });
   }
-  const migas = chicas(limpio, 1, area);
+  const migas = lineasDe(limpio).filter((l) => esChica(areaDe(l), l, 1, area));
   if (!migas.length) return limpio;
   limpio = limpio.slice();
   for (const l of migas) llenar(limpio, l, -TOPE);
-  for (const l of migas) otraOrilla(limpio, l, -1);
   return limpio;
 }
 /** One island for each piece of ground that does not touch another, the ones in front last. */
