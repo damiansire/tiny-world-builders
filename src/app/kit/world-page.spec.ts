@@ -5,7 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { page } from 'vitest/browser';
 import type { Frame } from './frame';
 import { TEXTS } from './texts';
-import type { Action, Dial, MountedWorld, Way, World } from './world';
+import type { Action, Dial, MountedWorld, Way, WayBack, World } from './world';
 import { WorldPage } from './world-page';
 
 describe('the page of a world', () => {
@@ -14,6 +14,7 @@ describe('the page of a world', () => {
     undo: vi.fn(),
     cancel: vi.fn(),
     pan: vi.fn(),
+    back: signal<WayBack | null>(null),
     destroy: vi.fn(),
     ways: signal<readonly Way[]>(['left', 'right']),
     exit: { name: signal<string | null>(null), leave: vi.fn() },
@@ -59,6 +60,7 @@ describe('the page of a world', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mounted.canUndo.set(false);
+    mounted.back.set(null);
   });
 
   it('mounts the world once and lets it go', async () => {
@@ -184,6 +186,13 @@ describe('the page of a world', () => {
     await fixture.whenStable();
     host.querySelector<HTMLElement>('.exit')!.focus();
     mounted.exit.name.set(null);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(stage);
+    mounted.back.set({ name: 'Back home', go: () => mounted.back.set(null) });
+    await fixture.whenStable();
+    const back = host.querySelector<HTMLElement>('.back')!;
+    back.focus();
+    back.click();
     await fixture.whenStable();
     expect(document.activeElement).toBe(stage);
     right.focus();
@@ -391,5 +400,20 @@ describe('the page of a world', () => {
     dialog.close();
     press('ArrowLeft');
     expect(mounted.pan).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers the way back only while the world is out of sight', async () => {
+    const { fixture, host } = await open(),
+      go = vi.fn();
+    expect(host.querySelector('.back')).toBeNull();
+    mounted.back.set({ name: 'Back home', go });
+    await fixture.whenStable();
+    const button = host.querySelector<HTMLElement>('.back')!;
+    expect(button.textContent.trim()).toBe('Back home');
+    button.click();
+    expect(go).toHaveBeenCalledTimes(1);
+    mounted.back.set(null);
+    await fixture.whenStable();
+    expect(host.querySelector('.back')).toBeNull();
   });
 });
