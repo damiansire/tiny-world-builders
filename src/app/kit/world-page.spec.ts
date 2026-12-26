@@ -354,6 +354,28 @@ describe('the page of a world', () => {
     expect(button.textContent.trim()).toBe('Open');
   });
 
+  it('tells which arrows are down to a world that asks for it', async () => {
+    const hold = vi.fn(),
+      release = (key: string) =>
+        document.body.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
+    Object.assign(mounted, { hold });
+    await open();
+    press('ArrowUp');
+    press('ArrowLeft');
+    expect(hold).toHaveBeenLastCalledWith(-1, -1);
+    release('ArrowUp');
+    expect(hold).toHaveBeenLastCalledWith(-1, 0);
+    // The key will go up in another window.
+    window.dispatchEvent(new Event('blur'));
+    expect(hold).toHaveBeenLastCalledWith(0, 0);
+    // A Mac says nothing of the arrow that goes up while the command key is down.
+    press('ArrowRight');
+    release('Meta');
+    expect(hold).toHaveBeenLastCalledWith(0, 0);
+    expect(mounted.pan).not.toHaveBeenCalled();
+    Reflect.deleteProperty(mounted, 'hold');
+  });
+
   it('gives its skill, and keeps the keys away from the world meanwhile', async () => {
     const { host } = await open(),
       dialog = host.querySelector('dialog')!;
