@@ -8,6 +8,10 @@ export const TEXTS = inLanguage({
     code: 'Code',
     codeTitle: 'The code of this page, on GitHub',
     tools: 'Tools',
+    worlds: {
+      title: 'All the worlds',
+      stays: 'It opens in another tab. What you made stays here.',
+    },
     skill: {
       open: 'Skill',
       openTitle: 'Make your own world with an agent',
@@ -29,6 +33,10 @@ export const TEXTS = inLanguage({
     code: 'Código',
     codeTitle: 'El código de esta página, en GitHub',
     tools: 'Herramientas',
+    worlds: {
+      title: 'Todos los mundos',
+      stays: 'Se abre en otra pestaña. Lo que hiciste te espera aquí.',
+    },
     skill: {
       open: 'Skill',
       openTitle: 'Haz tu propio mundo con un agente',

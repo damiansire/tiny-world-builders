@@ -1,5 +1,5 @@
 <header>
-  <h1>{{ world().name }}</h1>
+  <app-world-list [worlds]="worlds()" [id]="id()" [built]="!!mounted()?.canUndo()" />
   <app-take-skill [id]="id()" />
   <!-- In another tab: nobody loses the world they are building. -->
   <a [href]="source()" [title]="texts.codeTitle" target="_blank" rel="noopener">{{ texts.code }}</a>

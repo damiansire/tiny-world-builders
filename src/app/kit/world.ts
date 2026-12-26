@@ -12,7 +12,6 @@ export interface Tool {
 
 /** What a world gives to the page that shows it. Adding a world is writing one of these. */
 export interface World {
-  readonly name: string;
   readonly tools: readonly Tool[];
   /** The hint with no tool chosen. Without it, some tool is always chosen. */
   readonly handHint?: string;

@@ -5,12 +5,12 @@ import { WORLDS } from './worlds/worlds';
 export const NAME = 'Tiny World Builders';
 
 export const routes: Routes = [
-  ...WORLDS.map(({ id, load }) => ({
+  ...WORLDS.map(({ id, name, load }) => ({
     path: id,
     component: WorldPage,
-    data: { id },
+    data: { id, worlds: WORLDS },
     resolve: { world: load },
-    title: async () => `${(await load()).name} · ${NAME}`,
+    title: `${name} · ${NAME}`,
   })),
   { path: '**', redirectTo: WORLDS[0].id },
 ];

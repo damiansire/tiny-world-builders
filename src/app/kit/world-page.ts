@@ -19,6 +19,7 @@ import { TakeSkill } from './take-skill';
 import { TEXTS } from './texts';
 import { Toolbar } from './toolbar';
 import type { MountedWorld, World } from './world';
+import { WorldList, type WorldLink } from './world-list';
 
 const KEY_STEP = 90;
 const ARROWS: Readonly<Record<string, readonly [dx: number, dy: number]>> = {
@@ -31,7 +32,7 @@ const ARROWS: Readonly<Record<string, readonly [dx: number, dy: number]>> = {
 /** Any world, with its bars around. It mounts the world when it is shown and unmounts it when it goes. */
 @Component({
   selector: 'app-world-page',
-  imports: [CodeLine, MoveArrows, TakeSkill, Toolbar],
+  imports: [CodeLine, MoveArrows, TakeSkill, Toolbar, WorldList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'key($event)' },
   templateUrl: './world-page.html',
@@ -41,6 +42,8 @@ export class WorldPage {
   readonly world = input.required<World>();
   /** Its folder. */
   readonly id = input.required<string>();
+  /** All that can be opened. */
+  readonly worlds = input.required<readonly WorldLink[]>();
 
   protected readonly texts = TEXTS;
   protected readonly frame = computed(() => new Frame(this.world()));
@@ -70,8 +73,8 @@ export class WorldPage {
     const mounted = this.mounted(),
       arrow = ARROWS[e.key],
       tool = this.world().tools[+e.key - 1];
-    // While a dialog is open the keys are for it, not for the world behind.
-    if (!mounted || e.altKey || document.querySelector('dialog[open]')) return;
+    // While a dialog or a list is open the keys are for it, not for the world behind.
+    if (!mounted || e.altKey || document.querySelector('dialog[open], :popover-open')) return;
     if (e.ctrlKey || e.metaKey) {
       if (e.key.toLowerCase() !== 'z' || e.shiftKey) return;
       mounted.undo();
