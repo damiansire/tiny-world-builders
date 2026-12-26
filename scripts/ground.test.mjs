@@ -66,7 +66,7 @@ test('an edge is only where there is ground', () => {
   const [dx, dy] = ground.toGround(landOf(dab(0, 0, 80)), 0, 105);
   assert.ok(dy < -4 * Math.abs(dx));
   // A rougher shore can be further from where the field says -30.
-  for (const shore of [26, 60]) {
+  for (const shore of [0, 26, 60]) {
     const other = createGround({ x0: -1600, y0: -1200, x1: 1600, y1: 1200, shore });
     for (let k = 0; k < 30; k++) {
       const [cx, cy, r] = [some(k, 1, -900, 900), some(k, 2, -600, 600), some(k, 3, 60, 200)];
