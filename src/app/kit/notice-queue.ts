@@ -28,6 +28,12 @@ export class NoticeQueue<What extends string> {
     this.waiting.sort((a, b) => this.order.indexOf(a.what) - this.order.indexOf(b.what));
   }
 
+  /** It was taken off the screen before anybody could read it. */
+  again(what: What): void {
+    this.told.delete(what);
+    this.add(what);
+  }
+
   /** Once in each frame. */
   advance(busy: boolean): void {
     // What waited too long is no longer about what is seen: it will be told the next time.
@@ -37,8 +43,10 @@ export class NoticeQueue<What extends string> {
     this.frame.tell(this.notices[this.waiting.shift()!.what], LASTS * 1000);
   }
 
-  /** What was going to be told was undone. */
-  forget(which: (w: { readonly since: number }) => boolean = () => true): void {
+  /** What was going to be told was undone, or is not true any more. */
+  forget(
+    which: (w: { readonly what: What; readonly since: number }) => boolean = () => true,
+  ): void {
     this.waiting = this.waiting.filter((w) => {
       const goes = which(w);
       if (goes) this.told.delete(w.what);
