@@ -270,9 +270,9 @@ export function createGround({ x0, y0, x1, y1, cell = 16, shore = 26, far = 60 }
       const size = -area(asDrawn(l));
       return size > 0 && size <= pinhole;
     });
-    for (const hole of holes) fill(hole, far);
-    // Around them the field still says that a shore is near, so it is measured again. A place next to a real shore
-    // is one cell away from the void: with one cell less it keeps its value, and no line moves.
+    for (const hole of holes) fill(hole, 1);
+    // It is ground now, there and around, and how far the shore is has to be measured again. A place next to a real
+    // shore is one cell away from the void: with one cell less it keeps its value, and no line moves.
     for (const hole of holes)
       around(hole, Math.ceil((far + swing) / cell) + 1, (i, j, n) => {
         if (clean[n] > 0 && clean[n] < far)
