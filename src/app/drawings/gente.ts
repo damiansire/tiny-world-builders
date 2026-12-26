@@ -42,10 +42,13 @@ export interface PoseDeAngie {
 
 /** Every pose is one of these many degrees apart. */
 const CADA_YAW = 5;
+const poseDe = (yaw: number): number => Math.round(yaw / CADA_YAW) * CADA_YAW;
+/** Asks for the picture of that pose, and says whether it is here: until then she is drawn with the nearest one. */
+export const angieLista = (yaw: number): boolean => retratoDeAngie(poseDe(yaw)) !== null;
 
 /** On her feet at (0, 0), about 62 units tall. */
 export function dibujarAngie(ctx: Lienzo, { yaw, paso }: PoseDeAngie): void {
-  const retrato = retratoListo(Math.round(yaw / CADA_YAW) * CADA_YAW);
+  const retrato = retratoListo(poseDe(yaw));
   if (!retrato) return;
   const bote = Math.abs(Math.sin(paso)) * 2.4;
   const lado = Math.sign(yaw) || 1;
