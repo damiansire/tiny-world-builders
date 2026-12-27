@@ -30,6 +30,8 @@ export class NoticeQueue<What extends string> {
 
   /** It was taken off the screen before anybody could read it. */
   again(what: What): void {
+    // If it was already waiting, it is told only once.
+    this.forget((w) => w.what === what);
     this.told.delete(what);
     this.add(what);
   }

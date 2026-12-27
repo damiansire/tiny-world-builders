@@ -130,6 +130,15 @@ describe('the queue of notices', () => {
     expect(heard).toEqual(['bridge', 'bridge']);
   });
 
+  it('waits only once for its turn, however many times it was covered', () => {
+    const q = queue();
+    q.add('bridge');
+    q.again('bridge');
+    q.again('bridge');
+    for (now = 0; now < 11; now += 5) q.advance(false);
+    expect(heard).toEqual(['bridge']);
+  });
+
   it('forgets only what is not true any more', () => {
     const q = queue();
     q.add('bridge');
