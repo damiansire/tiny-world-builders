@@ -82,7 +82,7 @@ layer, it is two rules. Split it.
 - **A closed place** is a flood: begin at the empty piece, go through empty ones, and stop with a no at the edge of
   the board, or after some four pieces, or a ring of houses turns half of the town into a courtyard.
 - **Free means free.** A door or a balcony needs a side with nobody there **and** ground that is not higher, or it
-  opens inside of a hill.
+  opens inside of a hill. A side seen nearly as a line has room for neither: ask `facing`, not `fronts`.
 - **The drawing adds no rule.** That a wall is too narrow for a balcony is for the rule to say, not for the pencil.
   Otherwise its door opens to nothing, and the notice tells of a balcony that nobody sees.
 - **Steps go on the lower piece,** and only there.
@@ -104,7 +104,7 @@ goes over.
 ```js
 // wobble: how rough the shore is. With more than 0.1, some seeds fold the cells of the edge, and it throws.
 const board = createBoard({ rx: 1060, ry: 565, step: 200, seed: 1, wobble: 0.02 });
-board.cells; // [{ id, line, x, y, corners, sides, onEdge, fronts, backs, turn, width(k) }]
+board.cells; // [{ id, line, x, y, corners, sides, onEdge, fronts, backs, facing, turn, width(k) }]
 board.cells[7].sides[2]; // the piece at that side, or -1 where the board ends
 board.opposite(cell, 2); // which side of the neighbour touches mine
 board.points[corner]; // where that corner is, and board.around[corner], the pieces there: three, four, five…
