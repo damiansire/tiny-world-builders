@@ -54,7 +54,7 @@ export const lagos = (terreno: Campo): Agua => ({
 const DE_UN_PASO = 22,
   /** Two bridges whose ends are this close are the same one. */
   JUNTOS = 34;
-const sonElMismo = (p: Puente, q: Puente): boolean => {
+export const sonElMismo = (p: Puente, q: Puente): boolean => {
   const entre = (ax: number, ay: number, bx: number, by: number) => lejos(ax, ay, bx, by) < JUNTOS;
   return (
     (entre(p.ax, p.ay, q.ax, q.ay) && entre(p.bx, p.by, q.bx, q.by)) ||

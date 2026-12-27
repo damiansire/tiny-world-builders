@@ -216,6 +216,8 @@ shadow reaches.
 - A seed that is covered by a path is not deleted: it waits. When the path goes away, the plant comes back.
 - Two paths that go together share a bridge: compare **their two ends**, not the middle, or a crossing path has none.
 - Give each derived thing a **key made from what it comes from** (`path 3, bridge 1`): it says which one is new.
+  That number changes when the path is cut or when water comes in before the bridge, and then the ones that nobody
+  touched are born again. Know a bridge by its place, and move how much it had grown to its new key.
 - The first time that a rule happens, say it in one short line, when the hand lets go: half a path is a pier.
 
 ## 9. The hand

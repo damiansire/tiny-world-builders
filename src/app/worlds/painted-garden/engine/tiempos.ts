@@ -45,6 +45,14 @@ export function crearTiempos() {
       return Math.sin(t * 17) * Math.exp(-t * 4.2) * g.fuerza;
     },
     sacudiendo: () => golpes.size > 0,
+    /** Only these stay, with another key. Before any is born, and all at once: a key may pass from one to another. */
+    mudar(claves: readonly (readonly [de: string, a: string])[]): void {
+      for (const suyos of [nacidas, golpes] as Map<string, unknown>[]) {
+        const quedan = claves.map(([de, a]) => [a, suyos.get(de)] as const);
+        suyos.clear();
+        for (const [a, suyo] of quedan) if (suyo) suyos.set(a, suyo);
+      }
+    },
     olvidar(clave: string): void {
       nacidas.delete(clave);
       golpes.delete(clave);
