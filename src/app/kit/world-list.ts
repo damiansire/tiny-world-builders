@@ -2,34 +2,36 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  afterNextRender,
   computed,
   inject,
   input,
   output,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TEXTS } from './texts';
 
-/** What a link to a world needs. */
+/** What a link to a world needs. Its picture is `public/worlds/<id>.webp`. */
 export interface WorldLink {
   readonly id: string;
   readonly name: string;
 }
 
-/** The name of the world, that opens the list of all of them. */
+/** The button of all the worlds, with their pictures, and the name of the one that is open. */
 @Component({
   selector: 'app-world-list',
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:pointerdown)': 'outside($event)' },
   template: `
-    <h1>
-      <button type="button" popovertarget="world-list" [title]="texts.title">
-        <span>{{ name() }}</span>
-        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 13l8 8 8-8" /></svg>
-      </button>
-    </h1>
+    <button type="button" class="open" popovertarget="world-list" [title]="texts.title">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M5 5h8v8H5zM19 5h8v8h-8zM5 19h8v8H5zM19 19h8v8h-8z" />
+      </svg>
+      {{ texts.open }}
+    </button>
+    <h1>{{ name() }}</h1>
     <nav
       popover
       id="world-list"
@@ -37,74 +39,122 @@ export interface WorldLink {
       [attr.aria-label]="texts.title"
       (toggle)="opened.emit($event.newState === 'open')"
     >
-      @for (w of worlds(); track w.id) {
-        <a
-          [routerLink]="['/', w.id]"
-          [target]="built() ? '_blank' : undefined"
-          [attr.aria-current]="w.id === id() ? 'page' : null"
-          (click)="list.hidePopover()"
-          >{{ w.name }}</a
-        >
-      }
-      @if (built()) {
-        <p>{{ texts.stays }}</p>
-      }
+      <p>{{ built() ? texts.stays : texts.choose }}</p>
+      <div>
+        @for (w of worlds(); track w.id) {
+          <a
+            [routerLink]="['/', w.id]"
+            [target]="built() && w.id !== id() ? '_blank' : undefined"
+            [attr.aria-current]="w.id === id() ? 'page' : null"
+            (click)="list.hidePopover()"
+          >
+            <img
+              [src]="'worlds/' + w.id + '.webp'"
+              alt=""
+              width="480"
+              height="300"
+              loading="lazy"
+            />
+            {{ w.name }}
+            @if (w.id === id()) {
+              <small>{{ texts.here }}</small>
+            }
+          </a>
+        }
+      </div>
     </nav>
   `,
   styles: `
     :host {
+      display: flex;
       flex: 1;
+      align-items: center;
+      gap: 14px;
       min-width: 0;
     }
     h1 {
       margin: 0;
-      font-size: 15px;
-    }
-    button {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      max-width: 100%;
-      min-height: 44px;
-      padding: 0;
-    }
-    span {
       overflow: hidden;
+      font-size: 15px;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    svg {
+    .open {
+      display: flex;
       flex: none;
-      width: 18px;
+      align-items: center;
+      gap: 9px;
+      min-height: 44px;
+      padding: 0 16px 0 12px;
+      border-radius: 12px;
+      background: var(--amber);
+      color: var(--bar);
+    }
+    svg {
+      width: 20px;
     }
     nav {
-      inset: 60px auto auto 12px;
-      max-height: calc(100vh - 76px);
-      margin: 0;
-      padding: 8px;
+      inset: 64px 0 auto;
+      width: min(max(1240px, 56vw), 100vw - 24px);
+      max-height: calc(100dvh - 76px);
+      margin: 0 auto;
+      padding: 14px 18px 18px;
+      overflow-y: auto;
       border: 0;
-      border-radius: 16px;
+      border-radius: 20px;
       background: var(--bar);
       color: var(--cream);
     }
+    /* The world behind goes dark: it is still there. */
+    nav::backdrop {
+      background: rgb(12 10 24 / 0.6);
+    }
+    p {
+      margin: 0 0 12px;
+    }
+    div {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(max(210px, 10vw), 44%), 1fr));
+      gap: 14px;
+    }
     a {
-      display: block;
-      padding: 11px 16px;
-      border-radius: 10px;
+      position: relative;
+      padding-bottom: 10px;
+      overflow: hidden;
+      border-radius: 14px;
+      background: rgb(255 246 230 / 0.08);
       color: inherit;
+      text-align: center;
       text-decoration: none;
     }
     a:hover {
-      background: rgb(255 246 230 / 0.1);
+      background: rgb(255 246 230 / 0.2);
     }
     a[aria-current] {
-      color: var(--amber);
+      background: var(--amber);
+      color: var(--bar);
     }
-    p {
-      max-width: 230px;
-      margin: 6px 16px 8px;
-      font-size: 13px;
-      font-weight: 400;
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      margin-bottom: 9px;
+    }
+    small {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      padding: 3px 10px;
+      border-radius: 99px;
+      background: var(--amber);
+      font-size: 12px;
+    }
+    @media (max-width: 480px) {
+      /* There is no room for the name: the list marks the world that is open. */
+      h1 {
+        position: absolute;
+        clip-path: inset(50%);
+      }
     }
   `,
 })
@@ -121,6 +171,13 @@ export class WorldList {
   protected readonly name = computed(() => this.worlds().find((w) => w.id === this.id())?.name);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly list = viewChild.required<ElementRef<HTMLElement>>('list');
+
+  constructor() {
+    // Whoever comes to the site, and not to one of its worlds, sees all of them first.
+    const visit = inject(Router).currentNavigation(),
+      sent = visit?.finalUrl && visit.finalUrl.toString() !== visit.initialUrl.toString();
+    if (sent) afterNextRender(() => this.list().nativeElement.showPopover());
+  }
 
   /** Some versions of Safari for phones do not close a list that is touched outside. */
   protected outside(e: Event): void {

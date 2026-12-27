@@ -24,13 +24,13 @@ This repository has two halves:
 
 ## Worlds
 
-| World               | Play                                                                         | Skill                                                      | Code                                                                      |
-| ------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Floating Islands    | [Open](https://damiansire.github.io/tiny-world-builders/floating-islands)    | [`skills/floating-islands`](skills/floating-islands)       | [`worlds/floating-islands`](src/app/worlds/floating-islands/engine)       |
-| Islands by the Hour | [Open](https://damiansire.github.io/tiny-world-builders/islands-by-the-hour) | [`skills/islands-by-the-hour`](skills/islands-by-the-hour) | [`worlds/islands-by-the-hour`](src/app/worlds/islands-by-the-hour/engine) |
-| Isometric Village   | [Open](https://damiansire.github.io/tiny-world-builders/isometric-village)   | [`skills/isometric-village`](skills/isometric-village)     | [`worlds/isometric-village`](src/app/worlds/isometric-village/engine)     |
-| Curved Horizon      | [Open](https://damiansire.github.io/tiny-world-builders/curved-horizon)      | [`skills/curved-horizon`](skills/curved-horizon)           | [`worlds/curved-horizon`](src/app/worlds/curved-horizon/engine)           |
-| One Tap, One Town   | [Open](https://damiansire.github.io/tiny-world-builders/one-tap-town)        | [`skills/one-tap-town`](skills/one-tap-town)               | [`worlds/one-tap-town`](src/app/worlds/one-tap-town/engine)               |
+| Play                                                                                                                                                                  | World               | Skill                                                      | Code                                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [<img src="public/worlds/floating-islands.webp" width="220" alt="Play Floating Islands">](https://damiansire.github.io/tiny-world-builders/floating-islands)          | Floating Islands    | [`skills/floating-islands`](skills/floating-islands)       | [`worlds/floating-islands`](src/app/worlds/floating-islands/engine)       |
+| [<img src="public/worlds/islands-by-the-hour.webp" width="220" alt="Play Islands by the Hour">](https://damiansire.github.io/tiny-world-builders/islands-by-the-hour) | Islands by the Hour | [`skills/islands-by-the-hour`](skills/islands-by-the-hour) | [`worlds/islands-by-the-hour`](src/app/worlds/islands-by-the-hour/engine) |
+| [<img src="public/worlds/isometric-village.webp" width="220" alt="Play Isometric Village">](https://damiansire.github.io/tiny-world-builders/isometric-village)       | Isometric Village   | [`skills/isometric-village`](skills/isometric-village)     | [`worlds/isometric-village`](src/app/worlds/isometric-village/engine)     |
+| [<img src="public/worlds/curved-horizon.webp" width="220" alt="Play Curved Horizon">](https://damiansire.github.io/tiny-world-builders/curved-horizon)                | Curved Horizon      | [`skills/curved-horizon`](skills/curved-horizon)           | [`worlds/curved-horizon`](src/app/worlds/curved-horizon/engine)           |
+| [<img src="public/worlds/one-tap-town.webp" width="220" alt="Play One Tap, One Town">](https://damiansire.github.io/tiny-world-builders/one-tap-town)                 | One Tap, One Town   | [`skills/one-tap-town`](skills/one-tap-town)               | [`worlds/one-tap-town`](src/app/worlds/one-tap-town/engine)               |
 
 ## Take a skill
 

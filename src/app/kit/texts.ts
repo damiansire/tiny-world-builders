@@ -9,7 +9,10 @@ export const TEXTS = inLanguage({
     codeTitle: 'The code of this page, on GitHub',
     tools: 'Tools',
     worlds: {
+      open: 'Worlds',
       title: 'All the worlds',
+      choose: 'Each one is built in its own way. Which one do you open?',
+      here: 'You are here',
       stays: 'It opens in another tab. What you made stays here.',
     },
     skill: {
@@ -34,7 +37,10 @@ export const TEXTS = inLanguage({
     codeTitle: 'El código de esta página, en GitHub',
     tools: 'Herramientas',
     worlds: {
+      open: 'Mundos',
       title: 'Todos los mundos',
+      choose: 'Cada uno se construye a su manera. ¿Cuál abres?',
+      here: 'Estás aquí',
       stays: 'Se abre en otra pestaña. Lo que hiciste te espera aquí.',
     },
     skill: {

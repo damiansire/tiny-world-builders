@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { TEXTS } from './texts';
 import type { Dial, MountedWorld, World } from './world';
 import { WorldPage } from './world-page';
@@ -54,16 +55,17 @@ describe('the page of a world', () => {
 
   it('goes to another world, and leaves this one open when something was made', async () => {
     const { fixture, host } = await open(),
-      name = host.querySelector<HTMLElement>('h1 button')!,
+      button = host.querySelector<HTMLElement>('.open')!,
       list = host.querySelector<HTMLElement>('nav')!,
       links = [...list.querySelectorAll('a')];
-    expect(name.textContent.trim()).toBe('Some world');
+    expect(host.querySelector('h1')!.textContent).toBe('Some world');
+    expect(list.matches(':popover-open')).toBe(false);
     expect(links.map((a) => a.getAttribute('href'))).toEqual(['/some-world', '/another']);
     expect(links.map((a) => a.target)).toEqual(['', '']);
     const main = host.querySelector('main')!,
       toggled = () => new Promise((ok) => list.addEventListener('toggle', ok, { once: true }));
     let toggle = toggled();
-    name.click();
+    button.click();
     await toggle;
     await fixture.whenStable();
     expect(list.matches(':popover-open')).toBe(true);
@@ -73,13 +75,37 @@ describe('the page of a world', () => {
     expect(main.inert).toBe(true);
     mounted.canUndo.set(true);
     await fixture.whenStable();
-    expect(links.map((a) => a.target)).toEqual(['_blank', '_blank']);
+    // The one that is already open is not opened again.
+    expect(links.map((a) => a.target)).toEqual(['', '_blank']);
     expect(list.textContent).toContain(TEXTS.worlds.stays);
     toggle = toggled();
     document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     await toggle;
     await fixture.whenStable();
     expect(main.inert).toBe(false);
+  });
+
+  it('shows all the worlds first to whoever comes to the site, and not to one of them', async () => {
+    const data = { id: 'some-world', world: plain, worlds: [{ id: 'some-world', name: 'Some' }] },
+      shown = async (url: string) => {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+          providers: [
+            provideRouter(
+              [
+                { path: 'some-world', component: WorldPage, data },
+                { path: '**', redirectTo: 'some-world' },
+              ],
+              withComponentInputBinding(),
+            ),
+          ],
+        });
+        const { fixture } = await RouterTestingHarness.create(url);
+        await fixture.whenStable();
+        return fixture.nativeElement.querySelector('nav').matches(':popover-open');
+      };
+    expect(await shown('/')).toBe(true);
+    expect(await shown('/some-world')).toBe(false);
   });
 
   it('has a dial only when the world brings one', async () => {
@@ -107,7 +133,7 @@ describe('the page of a world', () => {
       list = host.querySelector<HTMLElement>('nav')!;
     expect(shown.inert).toBe(false);
     const toggled = new Promise((ok) => list.addEventListener('toggle', ok, { once: true }));
-    host.querySelector<HTMLElement>('h1 button')!.click();
+    host.querySelector<HTMLElement>('.open')!.click();
     await toggled;
     await fixture.whenStable();
     expect(shown.inert).toBe(true);
