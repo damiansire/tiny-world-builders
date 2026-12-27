@@ -6,8 +6,8 @@ describe('what is told', () => {
   function oyente() {
     const m = crearMundo(),
       oido: Suceso[] = [],
-      { comparar, sigue } = crearNovedades(m, (que) => oido.push(que));
-    return { m, oido, comparar, sigue };
+      { comparar } = crearNovedades(m, (que) => !!oido.push(que));
+    return { m, oido, comparar };
   }
   it('is that a street gets longer when it does, and not when it is cut', () => {
     const { m, oido, comparar } = oyente(),
@@ -31,16 +31,20 @@ describe('what is told', () => {
     expect(oido).toContain('farola');
   });
   it('is still there when only the last one of two is taken away', () => {
-    const { m, comparar, sigue } = oyente(),
+    const m = crearMundo(),
+      cola = new Set<Suceso>(),
+      { comparar, sigue } = crearNovedades(m, (que) => !cola.has(que) && !!cola.add(que)),
       [una, otra] = [celda(-13, 2), celda(14, -3)],
       habia = [...m.semillas()].filter((c) => c !== una && c !== otra),
       son = (...mas: readonly number[]): boolean => {
         m.semillas.set(new Set([...habia, ...mas]));
         comparar();
-        return sigue('planta');
+        if (!sigue('planta')) cola.delete('planta');
+        return cola.has('planta');
       },
       vuelve = (...mas: readonly number[]): void => {
         m.semillas.set(new Set([...habia, ...mas]));
+        cola.clear();
         comparar(true);
       };
     son();
@@ -53,6 +57,11 @@ describe('what is told', () => {
     ]);
     // Going back to one, it is counted from there.
     vuelve(una);
+    expect([son(una, otra), son(una)]).toEqual([true, false]);
+    // Also when the notice waited too long, and nobody heard it.
+    vuelve();
+    son(una);
+    cola.clear();
     expect([son(una, otra), son(una)]).toEqual([true, false]);
   });
   it('is nothing when the world goes back', () => {

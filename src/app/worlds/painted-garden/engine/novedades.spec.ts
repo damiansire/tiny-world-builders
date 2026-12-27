@@ -6,7 +6,7 @@ import { casaNueva } from './sitio';
 function dice(cambia: (m: Mundo) => void): readonly string[] {
   const m = crearMundo(),
     dicho: string[] = [],
-    { comparar } = crearNovedades(m, (que) => dicho.push(que));
+    { comparar } = crearNovedades(m, (que) => !!dicho.push(que));
   cambia(m);
   comparar();
   return dicho;
@@ -25,14 +25,17 @@ describe('what the garden says', () => {
 
   it('has it there still when only the last one of two is taken away', () => {
     const m = crearMundo(),
-      { comparar, sigue } = crearNovedades(m, () => undefined),
+      cola = new Set<string>(),
+      { comparar, sigue } = crearNovedades(m, (que) => !cola.has(que) && !!cola.add(que)),
       habia = m.tierra(),
       son = (...mas: readonly number[]): boolean => {
         m.tierra.set([...habia, ...mas.map((x) => ({ x, y: 130, alto: -78 }))]);
         comparar();
-        return sigue('agua');
+        if (!sigue('agua')) cola.delete('agua');
+        return cola.has('agua');
       },
       vuelve = (): void => {
+        cola.clear();
         m.tierra.set([...habia, { x: -250, y: 130, alto: -78 }]);
         comparar(true);
       };
@@ -45,6 +48,11 @@ describe('what the garden says', () => {
     ]);
     // Going back to one, it is counted from there.
     vuelve();
+    expect([son(-250, 330), son(-250)]).toEqual([true, false]);
+    // Also when the notice waited too long, and nobody heard it.
+    son();
+    son(-250);
+    cola.clear();
     expect([son(-250, 330), son(-250)]).toEqual([true, false]);
   });
 
