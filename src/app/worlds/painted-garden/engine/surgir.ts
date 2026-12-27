@@ -3,16 +3,56 @@ import type { Signal } from '@angular/core';
 import type { Motas } from './aire/motas';
 import type { Angie } from './angie';
 import type { Cosa } from './cosas';
+import { sonElMismo } from './derivar';
 import type { crearCasas } from './dibujos/casa';
 import { RAMPAS } from './dibujos/copa';
+import { lejos } from './suelo';
 import type { Tiempos } from './tiempos';
 
 /** How long what goes away is still seen, and how many at the same time. */
 const SE_VA_S = 0.22,
   CUANTAS = 40;
+/** How far the middle of a bridge goes when it gets longer or shorter. */
+const SE_MUEVE = 80;
 export const POLVO = '#f7e8c9';
 export const hojasDe = (o: Cosa): readonly string[] =>
   (o.tipo === 'planta' && RAMPAS[o.que]?.slice(2)) || ['#83c486', '#419270'];
+
+/**
+ * What each thing was a moment ago. A bridge is known by its place: its number is the one that it has in its path, and it
+ * gets another when the path is cut or when water comes in before it.
+ */
+function quienEra(
+  nueva: readonly Cosa[],
+  antes: ReadonlyMap<string, Cosa>,
+): ReadonlyMap<Cosa, Cosa> {
+  const era = new Map<Cosa, Cosa>(),
+    libres = new Map(antes),
+    puentes = [...antes.values()].filter((v) => v.tipo === 'puente');
+  const es = (o: Cosa, vieja: Cosa | undefined): void => {
+    if (!vieja) return;
+    era.set(o, vieja);
+    libres.delete(vieja.clave);
+  };
+  for (const o of nueva)
+    if (o.tipo === 'puente')
+      es(
+        o,
+        puentes.find(
+          (v) => v.parte === o.parte && libres.has(v.clave) && sonElMismo(v.puente, o.puente),
+        ),
+      );
+  for (const o of nueva)
+    if (o.tipo !== 'puente') es(o, libres.get(o.clave));
+    else if (!era.has(o))
+      es(
+        o,
+        puentes.find(
+          (v) => v.parte === o.parte && libres.has(v.clave) && lejos(v.x, v.y, o.x, o.y) < SE_MUEVE,
+        ),
+      );
+  return era;
+}
 
 export function crearSurgir(
   cosas: Signal<readonly Cosa[]>,
@@ -50,18 +90,19 @@ export function crearSurgir(
       const antes = porClave;
       lista = nueva;
       porClave = new Map(nueva.map((o) => [o.clave, o]));
+      const era = quienEra(nueva, antes),
+        siguen = new Set(era.values()),
+        plantas = new Set(nueva.filter((o) => o.tipo === 'planta').map(({ x, y }) => `${x},${y}`));
+      for (const o of antes.values()) if (!siguen.has(o)) seVa(o, plantas);
+      tiempos.mudar([...era].map(([o, vieja]) => [vieja.clave, o.clave]));
       for (const o of nueva) {
-        const vieja = antes.get(o.clave);
+        const vieja = era.get(o);
         if (!vieja) llega(o);
         else if (o.tipo === 'casa' && vieja.tipo === 'casa' && vieja.casa.pisos < o.casa.pisos) {
           tiempos.sacudir(o.clave);
           motas.polvo(o.x, o.sy + 40, 9, POLVO);
         }
       }
-      const plantas = new Set(
-        nueva.filter((o) => o.tipo === 'planta').map(({ x, y }) => `${x},${y}`),
-      );
-      for (const [clave, o] of antes) if (!porClave.has(clave)) seVa(o, plantas);
       return true;
     },
     /** What is going away, and how much of it has gone, from 0 to 1. */
