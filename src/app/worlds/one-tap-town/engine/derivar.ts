@@ -18,7 +18,10 @@ const ALCANCE = 640,
 /** Where the feet are: on the water, on the boards that go over it. */
 export const pieDe = (nivel: number): number => altura(Math.max(1, nivel));
 
-/** How `a` takes what is beside it. Both sides of a wall ask, and their answers have to match. */
+/**
+ * How `a` takes what is beside it. Both sides of a wall ask, and their answers have to match. Two floors and three
+ * levels are 4 apart: each house keeps its roof, because in one for both that step would be seen as a crack.
+ */
 export function trato(a: Volumen | null, b: Volumen | null | undefined): Trato {
   if (!a || !b) return 0;
   if (tope(b) > tope(a) + 4) return 2;
