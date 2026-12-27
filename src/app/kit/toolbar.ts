@@ -52,8 +52,10 @@ import type { Tool } from './world';
         padding-inline: 6px;
       }
       button {
-        min-width: 56px;
-        padding: 5px;
+        /* They get narrower before one goes out of the screen, but never more than their name. */
+        flex: 0 1 56px;
+        min-width: min-content;
+        padding: 5px 2px;
         font-size: 12px;
       }
     }
