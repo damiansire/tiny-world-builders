@@ -49,4 +49,9 @@ export const WORLDS: readonly (WorldLink & { load(): Promise<World> })[] = [
     name: inLanguage({ en: 'Curved Sea', es: 'Mar que se curva' }),
     load: () => import('./curved-sea/world').then((m) => m.curvedSea),
   },
+  {
+    id: 'spinning-planet',
+    name: inLanguage({ en: 'Spinning Planet', es: 'Planetita que gira' }),
+    load: () => import('./spinning-planet/world').then((m) => m.spinningPlanet),
+  },
 ];
