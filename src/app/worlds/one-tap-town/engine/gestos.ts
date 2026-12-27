@@ -76,8 +76,18 @@ export function crearGestos(lienzo: HTMLElement, camara: Camara, al: AlGesto) {
     duda = null;
   }
 
+  /** The mouse was let go where the page could not hear it: it ends where it was seen, not where it is now. */
+  function perdido(): void {
+    if (!dedos.size && (arrastre || al.hayTrazo())) soltar(false, aqui);
+  }
+
+  /** While there is a finger, the mouse is not heard: what is being done is not of its own. */
+  const calla = (e: PointerEvent): boolean => e.pointerType === 'mouse' && dedos.size > 0;
+
   function baja(e: PointerEvent): void {
     e.preventDefault();
+    if (calla(e)) return;
+    perdido();
     const q = local(e),
       [x, y] = q;
     lienzo.setPointerCapture(e.pointerId);
@@ -100,12 +110,12 @@ export function crearGestos(lienzo: HTMLElement, camara: Camara, al: AlGesto) {
     }
   }
   function mueve(e: PointerEvent): void {
+    if (calla(e)) return;
     const q = local(e),
       [x, y] = q;
     if (e.pointerType === 'mouse') {
       dedo = false;
-      // It was let go where the page could not hear it: the stroke ended where it was seen, not here.
-      if (!e.buttons && (al.hayTrazo() || arrastre)) sube(e, false, aqui);
+      if (!e.buttons) perdido();
       aqui = q;
       if (arrastre) arrastrar({ x, y, d: 1 });
       else al.apuntar(q);
@@ -120,7 +130,8 @@ export function crearGestos(lienzo: HTMLElement, camara: Camara, al: AlGesto) {
     // After two fingers, the one that stays does nothing.
     else if (arrastre.d === 1 && dedos.size === 1) arrastrar({ x, y, d: 1 });
   }
-  function sube(e: PointerEvent, deja: boolean, donde = local(e)): void {
+  function sube(e: PointerEvent, deja: boolean): void {
+    if (calla(e)) return;
     if (e.pointerType !== 'mouse') {
       if (!dedos.delete(e.pointerId)) return;
       // Of three, two stay, and they may be another pair: the view goes on from where they are.
@@ -129,6 +140,9 @@ export function crearGestos(lienzo: HTMLElement, camara: Camara, al: AlGesto) {
       if (deja) olvidar();
       decidir();
     }
+    soltar(deja, local(e));
+  }
+  function soltar(deja: boolean, donde: Pixel): void {
     if (arrastre) {
       arrastre = null;
       cursor();
