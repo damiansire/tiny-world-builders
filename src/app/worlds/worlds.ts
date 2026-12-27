@@ -34,4 +34,9 @@ export const WORLDS: readonly (WorldLink & { load(): Promise<World> })[] = [
     name: inLanguage({ en: 'Inside the House', es: 'La casa por dentro' }),
     load: () => import('./inside-the-house/world').then((m) => m.insideTheHouse),
   },
+  {
+    id: 'pop-up-book',
+    name: inLanguage({ en: 'Pop-up Book', es: 'Libro desplegable' }),
+    load: () => import('./pop-up-book/world').then((m) => m.popUpBook),
+  },
 ];
