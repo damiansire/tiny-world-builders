@@ -36,6 +36,7 @@ world to build by hand, and the skills that teach how to make one.
   - `floating-islands/ground.js`: `suelo.ts`
   - `isometric-village/iso.js`: `iso.ts` and `contorno.ts`
   - `one-tap-town/board.js`: `reja.ts`, `tablero.ts` and `contorno.ts`
+  - `pop-up-book/paper.js`: `campo.ts`, `camara.ts` and `giro.ts`
 - No number that nobody regenerates goes in the documentation.
 
 ## Adding a world
