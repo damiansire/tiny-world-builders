@@ -95,9 +95,12 @@ export function crearVecinos(mundo: Mundo, vistas: readonly PiezaVista[], quieto
     n.fuego = Math.sin(Math.min(1, u * 1.1) * Math.PI);
     if (u < 1) return;
     n.vuelo = null;
+    descansar(n);
+  }
+  function descansar(n: Vecino): void {
     n.espera = 5 + Math.random() * 7;
   }
-  /** From home to some path that is near, and back. */
+  /** From home to some path that is near, and back. With no path, it stays. */
   function salir(n: Vecino, t: number): void {
     const [x, y] = n.sitio,
       cerca = vistas.filter(
@@ -108,6 +111,9 @@ export function crearVecinos(mundo: Mundo, vistas: readonly PiezaVista[], quieto
     else if (cerca.length) {
       const { c, d } = cerca[Math.floor(Math.random() * cerca.length)];
       n.paseo = [c.x + 20, c.y - 10, altura(d.nivel)];
+    } else {
+      descansar(n);
+      return;
     }
     n.vuelo = { t, dura: 2, de: n.sitio };
   }
@@ -123,8 +129,8 @@ export function crearVecinos(mundo: Mundo, vistas: readonly PiezaVista[], quieto
           n.sitio = a;
           n.fuego = 0;
           n.mira = quieto() ? 0 : Math.sin(t * 0.8 + n.quien) * 0.8;
-          if (!quieto()) n.espera -= dt;
-          if (n.espera < 0) salir(n, t);
+          // In a still world nobody goes out, not even the one that was in the air when it got still.
+          if (!quieto() && (n.espera -= dt) < 0) salir(n, t);
         }
         n.en = n.vuelo ? -1 : (celdaEn(n.sitio[0], n.sitio[1])?.id ?? -1);
       }
