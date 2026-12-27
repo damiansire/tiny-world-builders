@@ -3,7 +3,7 @@ import { TEXTS } from '../texts';
 import { oneTapTown } from '../world';
 import { INICIO } from './inicio';
 import { crearMano } from './mano';
-import { ver } from './mapa';
+import { altura, ver } from './mapa';
 import { crearMundo } from './mundo';
 import { follaje } from './plantas';
 import { celdas, orden } from './tablero';
@@ -200,6 +200,60 @@ describe('the hand of the town', () => {
     await cuadros(2);
     const cambian = mundo.foto().flatMap((m, i) => (m === antes[i] ? [] : [i]));
     expect(cambian.filter((i) => i !== bajo)).toEqual([]);
+  });
+
+  it('ends a lost stroke before it begins another one', async () => {
+    const { frame, mundo, vista, mano, camara, evento } = await montar(),
+      cambian = () => mundo.foto().flatMap((m, i) => (m === antes[i] ? [] : [i])),
+      antes = mundo.foto(),
+      // Two meadows, far from each other.
+      prados = celdas
+        .filter(({ id }) => antes[id].que === '' && antes[id].nivel === 1 && !antes[id].semilla)
+        .map(({ id, x, y }) => ({ id, p: camara.aPantalla(ver(x, y, altura(1))) }))
+        .filter(({ id, p }) => vista.piezaEn(...p) === id),
+      [{ id: bajoUna, p: una }, { id: bajoOtra, p: otra }] = [prados[0], prados.at(-1)!];
+    // The button goes up where the page cannot hear it, and the next thing that is heard is another touch.
+    for (const dedo of [0, 1]) {
+      frame.choose('plantar');
+      await cuadros(2);
+      evento('down', una);
+      evento('down', otra, dedo);
+      evento('up', otra, dedo, 0);
+      expect(cambian()).toEqual([bajoUna, bajoOtra].sort((a, b) => a - b));
+      mano.undo();
+      expect(cambian()).toEqual([bajoUna]);
+      mano.undo();
+
+      frame.choose('mover');
+      await cuadros(2);
+      evento('down', una);
+      frame.choose('plantar');
+      await cuadros(2);
+      evento('down', otra, dedo);
+      evento('up', otra, dedo, 0);
+      expect(cambian()).toEqual([bajoOtra]);
+      mano.undo();
+    }
+  });
+
+  it('does not hear the mouse while there is a finger', async () => {
+    const { frame, mundo, vista, camara, evento } = await montar(),
+      antes = mundo.foto(),
+      bajo = vista.piezaEn(600, 420);
+    for (const que of ['plantar', 'mover']) {
+      frame.choose(que);
+      await cuadros(2);
+      const { x, z } = camara.cam;
+      evento('down', [600, 420], 1);
+      evento('move', [610, 420], 1);
+      evento('move', [200, 300], 0, 0);
+      evento('down', [200, 300]);
+      evento('up', [200, 300], 0, 0);
+      evento('move', [612, 420], 1);
+      evento('up', [612, 420], 1, 0);
+      expect((x - camara.cam.x) * z).toBeCloseTo(que === 'mover' ? 12 : 0);
+    }
+    expect(mundo.foto().flatMap((m, i) => (m === antes[i] ? [] : [i]))).toEqual([bajo]);
   });
 
   it('keeps the view still under a hand that is writing', async () => {

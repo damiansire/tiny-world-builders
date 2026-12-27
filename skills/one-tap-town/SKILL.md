@@ -205,7 +205,7 @@ tenths later, the farther the later. Keep `seen[i]`, the sheet that is on the sc
 - Cancel with Escape, with another tool, with `pointercancel` and with a second finger, which was a pinch: the first
   one waits some 90 ms before writing, and to cancel stops that wait too. When one of three fingers goes up, grab the
   view again from there. If `pointerup` was never heard, end the stroke at its last point, not where the mouse comes
-  back.
+  back. It may come back with a move without buttons, or with another `pointerdown`.
 - The view moves with a tool of its own, with the other buttons of the mouse, with the arrows and with two fingers.
   The wheel comes closer to what is under it. While the hand writes, nothing moves the view.
 - **Every no says why,** next to the piece, and the piece shakes. On a touch screen the words stay a moment.
