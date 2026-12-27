@@ -58,7 +58,7 @@ function grupos<T>(todos: readonly T[], junta: (a: T, b: T) => boolean): T[][] {
 const contarEntre = (antes: readonly Mano[], despues: Readonly<Record<number, Escribe>>) => {
   const m = crearMundo(antes),
     oidos: Suceso[] = [],
-    { comparar } = crearNovedades(m, (que) => oidos.push(que));
+    { comparar } = crearNovedades(m, (que) => !!oidos.push(que));
   for (const [id, que] of Object.entries(despues)) m.manos[+id].update((x) => ({ ...x, ...que }));
   comparar();
   return oidos;
@@ -475,7 +475,7 @@ describe('the notices', () => {
     expect(contarEntre(nada, { [yo]: casa(1, agua) })).toContain('palafito');
     const m = crearMundo(nada),
       oidos: Suceso[] = [],
-      { comparar } = crearNovedades(m, (que) => oidos.push(que));
+      { comparar } = crearNovedades(m, (que) => !!oidos.push(que));
     m.manos[yo].set({ ...NADA, ...casa(3) });
     comparar(true);
     comparar();

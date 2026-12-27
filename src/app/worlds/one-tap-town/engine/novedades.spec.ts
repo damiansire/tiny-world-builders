@@ -23,7 +23,7 @@ describe('what is told of the town', () => {
   it('is not told any more when it was erased before its turn', () => {
     const mundo = vacio(),
       oido: Suceso[] = [],
-      { comparar, sigue } = crearNovedades(mundo, (que) => oido.push(que)),
+      { comparar, sigue } = crearNovedades(mundo, (que) => !!oido.push(que)),
       [i] = sueltas(1);
     mundo.manos[i].set({ ...CASA, pisos: 3 });
     comparar();
@@ -34,10 +34,52 @@ describe('what is told of the town', () => {
     expect(sigue('torre')).toBe(false);
   });
 
+  /** Something is built only in some of those pieces: is it told still? */
+  function contarEn(que: Suceso, donde: readonly number[], obra: Mano) {
+    const mundo = vacio(),
+      cola = new Set<Suceso>(),
+      { comparar, sigue } = crearNovedades(mundo, (q) => !cola.has(q) && !!cola.add(q));
+    return {
+      mundo,
+      cola,
+      hay: (...son: readonly number[]): boolean => {
+        for (const k of donde) mundo.manos[k].set(son.includes(k) ? obra : PRADO);
+        comparar();
+        return sigue(que);
+      },
+    };
+  }
+
+  it('is told still when only the last one of two was erased', () => {
+    const [i, j] = sueltas(2),
+      { hay } = contarEn('torre', [i, j], { ...CASA, pisos: 3 });
+    expect([hay(i), hay(i, j), hay(i), hay()]).toEqual([true, true, true, false]);
+  });
+
+  it('speaks of a garland while one of the new ones is there', () => {
+    const [i, j, k] = sueltas(3),
+      { mundo, cola, hay } = contarEn('guirnalda', [i, j, k], { ...CASA, pisos: 3 });
+    expect([hay(i, j, k), hay(j, k), hay(k)]).toEqual([true, true, false]);
+    hay(i, j);
+    cola.clear();
+    expect([hay(i, j, k), hay(i, j)]).toEqual([true, false]);
+    expect(mundo.guirnaldas()).toEqual([[i, j]]);
+  });
+
+  it('does not speak of a stair for the one that was there before', () => {
+    const [i] = sueltas(1),
+      [a, b] = celdas[i].lados,
+      { mundo, cola, hay } = contarEn('escalera', [a, b], { ...PRADO, nivel: 2, que: 'camino' });
+    mundo.manos[i].set({ ...PRADO, que: 'camino' });
+    hay(a);
+    cola.clear();
+    expect([hay(a, b), hay(a), hay(a, b)]).toEqual([true, false, true]);
+  });
+
   it('speaks of the seed only if there was one: a courtyard has its garden without it', () => {
     const mundo = vacio(),
       oido: Suceso[] = [],
-      { comparar } = crearNovedades(mundo, (que) => oido.push(que)),
+      { comparar } = crearNovedades(mundo, (que) => !!oido.push(que)),
       [i, j] = sueltas(2);
     for (const k of celdas[i].lados) mundo.manos[k].set(CASA);
     comparar();
@@ -52,7 +94,7 @@ describe('what is told of the town', () => {
   it('says that a door moved only when it did, and it looks now at a path', () => {
     const mundo = vacio(),
       oido: Suceso[] = [],
-      { comparar } = crearNovedades(mundo, (que) => oido.push(que)),
+      { comparar } = crearNovedades(mundo, (que) => !!oido.push(que)),
       [i] = sueltas(1);
     mundo.manos[i].set(CASA);
     comparar();
