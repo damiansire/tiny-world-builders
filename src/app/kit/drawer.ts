@@ -30,7 +30,7 @@ const SHARP = 2;
         [attr.data-variant]="v.id"
         [attr.aria-pressed]="chosen() === v.id"
         (pointerdown)="press($event, v.id)"
-        (click)="choose(chosen() === v.id ? '' : v.id)"
+        (click)="tap($event, v.id)"
       >
         <canvas #picture width="136" height="100"></canvas>
         {{ v.name }}
@@ -101,6 +101,8 @@ export class Drawer {
   readonly frame = input.required<Frame>();
   /** The one that the pointer pressed and did not take out yet. */
   protected pressed = '';
+  /** What was pressed already went out: when the pointer comes back, letting go is not another tap. */
+  private wentOut = false;
   private readonly pictures = viewChildren<ElementRef<HTMLCanvasElement>>('picture');
 
   constructor() {
@@ -118,17 +120,25 @@ export class Drawer {
   protected chosen(): string {
     return this.frame().variant(this.frame().tool());
   }
-  protected choose(id: string): void {
+  private choose(id: string): void {
     this.frame().chooseVariant(this.frame().tool(), id);
   }
   protected press(e: PointerEvent, id: string): void {
     const button = e.currentTarget as Element;
     this.pressed = e.button ? '' : id;
+    this.wentOut = false;
     // A finger belongs to what it touched first: let go, it can go on over the world.
     if (button.hasPointerCapture(e.pointerId)) button.releasePointerCapture(e.pointerId);
   }
   protected dragOut(id: string): void {
-    if (id) this.choose(id);
+    if (!id) return;
+    this.choose(id);
+    this.wentOut = true;
     this.pressed = '';
+  }
+  protected tap(e: MouseEvent, id: string): void {
+    // A click without `detail` comes from the keyboard.
+    if (this.wentOut && e.detail) return;
+    this.choose(this.chosen() === id ? '' : id);
   }
 }
