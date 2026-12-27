@@ -47,13 +47,24 @@ function contar(m: Mundo): Readonly<Record<Suceso, number>> {
 /** With less than this it is not worth telling: the ground moved a little. */
 const DESDE: Readonly<Partial<Record<Suceso, number>>> = { agua: 5, escalones: 3 };
 
-/** With `callado`, nobody hears about it: going back is not a discovery. */
 export function crearNovedades(mundo: Mundo, decir: (que: Suceso) => void) {
   let habia = contar(mundo);
-  return (callado = false): void => {
+  /** How many there were before what is told. */
+  const antes = new Map<Suceso, number>();
+  /** Whether there are still more: they could be erased before their turn to be told. */
+  const sigue = (que: Suceso): boolean =>
+    habia[que] - (antes.get(que) ?? Infinity) >= (DESDE[que] ?? 1);
+  /** With `callado`, nobody hears about it: going back is not a discovery. */
+  function comparar(callado = false): void {
+    if (callado) antes.clear();
     const hay = contar(mundo);
     if (!callado)
-      for (const que of SUCESOS) if (hay[que] - habia[que] >= (DESDE[que] ?? 1)) decir(que);
+      for (const que of SUCESOS)
+        if (hay[que] - habia[que] >= (DESDE[que] ?? 1)) {
+          if (!sigue(que)) antes.set(que, habia[que]);
+          decir(que);
+        }
     habia = hay;
-  };
+  }
+  return { comparar, sigue };
 }

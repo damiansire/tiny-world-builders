@@ -6,7 +6,7 @@ import { casaNueva } from './sitio';
 function dice(cambia: (m: Mundo) => void): readonly string[] {
   const m = crearMundo(),
     dicho: string[] = [],
-    comparar = crearNovedades(m, (que) => dicho.push(que));
+    { comparar } = crearNovedades(m, (que) => dicho.push(que));
   cambia(m);
   comparar();
   return dicho;
@@ -21,6 +21,31 @@ describe('what the garden says', () => {
     expect(tirar(325, 390, -78)).toContain('agua');
     expect(tirar(325, 500, 120)).not.toContain('agua');
     expect(tirar(90, -222, 60)).not.toContain('agua');
+  });
+
+  it('has it there still when only the last one of two is taken away', () => {
+    const m = crearMundo(),
+      { comparar, sigue } = crearNovedades(m, () => undefined),
+      habia = m.tierra(),
+      son = (...mas: readonly number[]): boolean => {
+        m.tierra.set([...habia, ...mas.map((x) => ({ x, y: 130, alto: -78 }))]);
+        comparar();
+        return sigue('agua');
+      },
+      vuelve = (): void => {
+        m.tierra.set([...habia, { x: -250, y: 130, alto: -78 }]);
+        comparar(true);
+      };
+    expect([son(-250), son(-250, 330), son(-250), son(), son(330)]).toEqual([
+      true,
+      true,
+      true,
+      false,
+      true,
+    ]);
+    // Going back to one, it is counted from there.
+    vuelve();
+    expect([son(-250, 330), son(-250)]).toEqual([true, false]);
   });
 
   it('does not say it for a house, wherever it is', () => {

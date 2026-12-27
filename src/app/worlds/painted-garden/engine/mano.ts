@@ -34,7 +34,7 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
     oido = new AbortController(),
     pila = signal<readonly Escrito[]>([]),
     avisos = new NoticeQueue(frame, AVISOS, tiempos.ahora),
-    comparar = crearNovedades(mundo, (que) => avisos.add(que));
+    { comparar, sigue } = crearNovedades(mundo, (que) => avisos.add(que));
   const taller: Taller = { mundo, vista, frame },
     abierta = crearManoAbierta(taller),
     arrastre = crearArrastre(camara);
@@ -105,6 +105,7 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
     if (hizo) {
       pila.update((p) => [...p.slice(1 - MEMORIA), antes]);
       comparar();
+      avisos.forget(({ what }) => !sigue(what));
       if (cual === 'casa' || cual === 'plantar') callado = q;
     }
     // A finger has no hover: when nothing came of it, why stays a moment.
