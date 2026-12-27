@@ -1,5 +1,6 @@
-// The page of a world offers its skill: the folder has to be there, with the same name.
-import { readFileSync, readdirSync } from 'node:fs';
+// The page of a world offers its skill: the folder has to be there, with the same name. And the list of worlds shows
+// its picture.
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const worlds = readdirSync(new URL('src/app/worlds/', root), { withFileTypes: true })
@@ -20,5 +21,11 @@ if (!worlds.length || wrong.length) {
     'Each world needs skills/<world>/SKILL.md, which starts with its name and a description:',
     wrong,
   );
+  process.exit(1);
+}
+
+const unseen = worlds.filter((world) => !existsSync(new URL(`public/worlds/${world}.webp`, root)));
+if (unseen.length) {
+  console.error('Without a picture for the list of worlds (scripts/picture.mjs makes it):', unseen);
   process.exit(1);
 }
