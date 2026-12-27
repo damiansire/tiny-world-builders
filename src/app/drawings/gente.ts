@@ -21,6 +21,17 @@ function retratoDeAngie(yaw: number): HTMLCanvasElement | null {
   img.src = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
   return null;
 }
+/** The nearest angle that is ready: a new one takes some frames, and she is never seen without her body. */
+function retratoListo(yaw: number): HTMLCanvasElement | null {
+  let listo = retratoDeAngie(yaw),
+    lejos = 360;
+  if (listo) return listo;
+  for (const [otro, retrato] of retratos) {
+    const d = Math.abs(((((otro - yaw) % 360) + 540) % 360) - 180);
+    if (retrato && d < lejos) [listo, lejos] = [retrato, d];
+  }
+  return listo;
+}
 
 export interface PoseDeAngie {
   /** In degrees: where she looks. */
@@ -34,6 +45,8 @@ const CADA_YAW = 5;
 
 /** On her feet at (0, 0), about 62 units tall. */
 export function dibujarAngie(ctx: Lienzo, { yaw, paso }: PoseDeAngie): void {
+  const retrato = retratoListo(Math.round(yaw / CADA_YAW) * CADA_YAW);
+  if (!retrato) return;
   const bote = Math.abs(Math.sin(paso)) * 2.4;
   const lado = Math.sign(yaw) || 1;
   ctx.lineCap = 'round';
@@ -47,8 +60,7 @@ export function dibujarAngie(ctx: Lienzo, { yaw, paso }: PoseDeAngie): void {
     ctx.ellipse(x + 1.5 * lado, y - 2, 4.6, 2.8, 0, 0, TAU);
     ctx.fill();
   }
-  const retrato = retratoDeAngie(Math.round(yaw / CADA_YAW) * CADA_YAW);
-  if (retrato) ctx.drawImage(retrato, -30, -67 - bote, 60, 60);
+  ctx.drawImage(retrato, -30, -67 - bote, 60, 60);
   for (const p of [-1, 1]) {
     const hombro = p * (p === lado ? 27 : 23) * (1 - 0.1 * Math.abs(yaw / 60));
     const manoX = hombro + p * 6;
