@@ -4,6 +4,7 @@ import { popUpBook } from '../world';
 import { fino } from './lineas';
 import { crearMano } from './mano';
 import { crearMundo } from './mundo';
+import type { Trazo } from './tipos';
 import { crearVista } from './vista';
 
 describe('the hand on the book', () => {
@@ -225,6 +226,103 @@ describe('the hand on the book', () => {
     await wait(5500);
     expect(told).toHaveBeenCalledTimes(1);
   }, 25000);
+
+  it('does not tell what the land took away', async () => {
+    const { frame, mundo, vista, send } = await open('tierra'),
+      told = vi.spyOn(frame, 'tell'),
+      stroke = async (how: string, middle = 0) => {
+        frame.chooseVariant('tierra', how);
+        send('down', ...vista.camara.pr(middle - 100, 400, 0));
+        for (let x = -100; x <= 100; x += 20) send('move', ...vista.camara.pr(middle + x, 400, 0));
+        send('up', ...vista.camara.pr(middle + 100, 400, 0));
+        await wait(150);
+      };
+    mundo.volver({
+      terreno: [],
+      camino: [{ puntos: [200, 300, 400, 500, 600].map((z) => [0, z] as const) }],
+      casas: [],
+      semillas: [],
+    });
+    await wait(100);
+    const peaks = () => mundo.papel().piezas.filter((p) => p.tipo === 'cima').length;
+    // The stairs are told first, and the peak waits.
+    for (let k = 0; k < 3; k++) await stroke('sube');
+    expect(peaks()).toBe(1);
+    expect(told).toHaveBeenCalledTimes(1);
+    for (let k = 0; k < 3; k++) await stroke('baja');
+    expect(peaks()).toBe(0);
+    const later = async () => {
+      const now = vista.ahora();
+      await vi.waitFor(() => expect(vista.ahora()).toBeGreaterThan(now + 5), { timeout: 20000 });
+    };
+    await later();
+    expect(told).toHaveBeenCalledTimes(1);
+    // Another one says something first, and of two peaks only the last one is taken away.
+    frame.choose('plantar');
+    await wait(50);
+    send('down', ...vista.camara.pr(-500, 300, 0));
+    send('up', ...vista.camara.pr(-500, 300, 0));
+    await wait(150);
+    expect(told).toHaveBeenCalledTimes(2);
+    frame.choose('tierra');
+    await wait(50);
+    for (const x of [0, 500]) for (let k = 0; k < 3; k++) await stroke('sube', x);
+    expect(peaks()).toBe(2);
+    for (let k = 0; k < 3; k++) await stroke('baja', 500);
+    expect(peaks()).toBe(1);
+    await later();
+    expect(told).toHaveBeenCalledTimes(3);
+  }, 60000);
+
+  it('counts what is told from where it goes back to', async () => {
+    const { frame, mano, mundo, vista, send } = await open('plantar'),
+      told = vi.spyOn(frame, 'tell'),
+      peak = (x: number): readonly Trazo[] =>
+        Array.from({ length: 3 }, () => ({
+          sube: 1,
+          r: 110,
+          puntos: [
+            [x - 100, 400],
+            [x + 100, 400],
+          ],
+        })),
+      /** The book saw what changed until now. */
+      drawn = async (): Promise<void> => {
+        const now = vista.ahora();
+        await vi.waitFor(() => expect(vista.ahora()).toBeGreaterThan(now), { timeout: 5000 });
+      },
+      /** The land with peaks there, and how many come out. */
+      land = async (...places: readonly number[]): Promise<number> => {
+        mundo.volver({ ...mundo.foto(), terreno: places.flatMap(peak) });
+        await drawn();
+        return mundo.papel().piezas.filter((p) => p.tipo === 'cima').length;
+      },
+      /** What appears after this is because of the land. */
+      stroke = async (): Promise<void> => {
+        send('down', ...vista.camara.pr(-600, 300, 0));
+        send('move', ...vista.camara.pr(-560, 300, 0));
+        send('up', ...vista.camara.pr(-560, 300, 0));
+        await drawn();
+      };
+    mundo.volver({ terreno: peak(0), camino: [], casas: [], semillas: [] });
+    await drawn();
+    // The plant is told first, and the peaks wait.
+    await stroke();
+    expect(told).toHaveBeenCalledTimes(1);
+    frame.choose('tierra');
+    await drawn();
+    await stroke();
+    const one = await land(0);
+    expect(one).toBeGreaterThan(0);
+    expect([await land(), await land(500)]).toEqual([0, one]);
+    mano.undo();
+    await drawn();
+    await stroke();
+    expect([await land(0), await land(0, 500), await land(0)]).toEqual([one, 2 * one, one]);
+    const now = vista.ahora();
+    await vi.waitFor(() => expect(vista.ahora()).toBeGreaterThan(now + 5), { timeout: 20000 });
+    expect(told).toHaveBeenCalledTimes(1);
+  }, 30000);
 
   it('undoes nothing while the book moves', async () => {
     const { mano, mundo, vista, send } = await open('tierra');

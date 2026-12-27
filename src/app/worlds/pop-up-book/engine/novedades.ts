@@ -26,7 +26,13 @@ const CON: Readonly<Record<Suceso, readonly string[]>> = {
 };
 
 /** How many there are of each. A pier is not a bridge. */
-function cuantos({ piezas, puentes, plazas, fachadas, agua }: Papel): Record<Suceso, number> {
+export function cuantos({
+  piezas,
+  puentes,
+  plazas,
+  fachadas,
+  agua,
+}: Papel): Record<Suceso, number> {
   const de = (tipo: Pieza['tipo']): number => piezas.filter((p) => p.tipo === tipo).length,
     muelle = puentes.filter((b) => b.muelle).length;
   return {

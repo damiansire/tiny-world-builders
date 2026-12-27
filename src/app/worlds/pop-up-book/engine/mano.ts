@@ -14,7 +14,7 @@ import type { Dicho, Herramienta, Punta, Taller } from './herramientas/herramien
 import { crearPlantar } from './herramientas/plantar';
 import { crearTierra } from './herramientas/tierra';
 import type { Mundo } from './mundo';
-import { novedades } from './novedades';
+import { cuantos, novedades, type Suceso } from './novedades';
 import type { Escrito, Papel } from './tipos';
 import type { Vista } from './vista';
 
@@ -46,6 +46,8 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
     pila = signal<readonly Escrito[]>([]),
     avisos = new NoticeQueue(frame, AVISOS, vista.ahora);
   let ultimo = 0;
+  /** How many there were of each thing before its notice began to wait. */
+  const habia = new Map<Suceso, number>();
   const siguiente = (): number =>
     1 + Math.max(ultimo, ...[...mundo.casas(), ...mundo.semillas()].map((o) => o.id));
   const taller: Taller = {
@@ -157,7 +159,11 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
       const ahora = mundo.levantado();
       if (ahora !== visto) {
         if (ahora && visto && causa)
-          for (const que of novedades(visto, ahora, causa)) avisos.add(que);
+          for (const que of novedades(visto, ahora, causa))
+            if (avisos.add(que)) habia.set(que, cuantos(visto)[que]);
+        // The land can take away what was waiting for its turn to be told.
+        const hay = ahora && cuantos(ahora);
+        if (hay) avisos.forget(({ what }) => hay[what] <= habia.get(what)!);
         visto = ahora;
       }
       avisos.advance(trazo !== null || vista.enMarcha() || !ahora);
