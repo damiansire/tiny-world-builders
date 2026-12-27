@@ -42,6 +42,10 @@ world to build by hand, and the skills that teach how to make one.
     `estampas.ts`, `encendidas.ts`, `isla.ts` and `aire.ts`
   - `curved-horizon/barrel.js`: `mapa.ts` and `camara.ts`
   - `inside-the-house/dollhouse.js`: `proyeccion.ts`, `derivar.ts`, `cabe.ts` and `fachada/abrir.ts`
+  - `curved-sea/ball.js`: `esfera.ts`, `camara.ts`, `trazos.ts`, `orden.ts`, `red.ts`, `contornos.ts`, `levantar.ts` and
+    `suelo.ts`
+  - `spinning-planet/globe.js`: `vector.ts`, `malla.ts`, `region.ts`, `camara.ts`, `giro.ts`, `apuntar.ts`, `trazo.ts`,
+    `volumen.ts`, `orden.ts` and `fotos.ts`
 - No number that nobody regenerates goes in the documentation.
 
 ## Adding a world
