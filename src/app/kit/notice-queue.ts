@@ -21,11 +21,13 @@ export class NoticeQueue<What extends string> {
     this.order = Object.keys(notices);
   }
 
-  add(what: What): void {
-    if (this.told.has(what)) return;
+  /** Whether it begins to wait with this: who has to know if it is still true counts from here. */
+  add(what: What): boolean {
+    if (this.told.has(what)) return false;
     this.told.add(what);
     this.waiting.push({ what, since: this.now() });
     this.waiting.sort((a, b) => this.order.indexOf(a.what) - this.order.indexOf(b.what));
+    return true;
   }
 
   /** It was taken off the screen before anybody could read it. */
