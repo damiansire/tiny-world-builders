@@ -211,6 +211,18 @@ main:has(app-drawer) {
     --at-the-bottom: 90px;
   }
 }
+/* Up to this width a long hint does not fit in the middle: it goes beside the drawer. */
+@media (max-width: 1160px) {
+  main:has(app-drawer) .foot {
+    inset-inline: 10px var(--at-the-right);
+  }
+}
+/* And beside the arrow that goes down. */
+@media (min-width: 641px) and (max-width: 1160px) {
+  main:has(app-drawer) .foot {
+    inset-inline: 54px calc(var(--at-the-right) + 54px);
+  }
+}
 /* The hint reaches it: over the arrow, and not beside it. */
 @media (max-width: 860px) {
   .action {

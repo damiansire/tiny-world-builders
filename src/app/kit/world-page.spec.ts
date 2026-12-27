@@ -241,26 +241,29 @@ describe('the page of a world', () => {
     mounted.ways.set(['left', 'right']);
   });
 
-  it('has no arrow behind the drawer, on any screen', async () => {
+  it('has no arrow behind the drawer, and no hint over any of them, on any screen', async () => {
     const { fixture, host } = await open(),
-      { innerWidth, innerHeight } = window;
+      { innerWidth, innerHeight } = window,
+      over = (a: Element, b: Element) => {
+        const [r, d] = [a, b].map((e) => e.getBoundingClientRect());
+        return r.right > d.left && r.left < d.right && r.bottom > d.top && r.top < d.bottom;
+      };
     mounted.ways.set(['left', 'right', 'up', 'down']);
     mounted.exit.name.set('Go out');
     press('2');
     await fixture.whenStable();
     const drawer = host.querySelector('app-drawer')!,
+      hint = host.querySelector('.hint')!,
       variant = drawer.querySelector('button')!;
-    // As full as the one of a world.
+    // As full as the one of a world, and with a hint as long.
     for (let k = 0; k < 14; k++) variant.after(variant.cloneNode(true));
-    const screens = [[568, 320], [390, 700], [768, 1024], [800, 600], [844, 390], [1280, 720], [1300, 900]]; // prettier-ignore
+    hint.textContent = 'Drag a piece into the house, or move the ones there are';
+    const screens = [[568, 320], [390, 700], [667, 375], [768, 1024], [800, 600], [844, 390], [900, 600], [915, 412], [1024, 768], [1161, 700], [1280, 720], [1300, 900]]; // prettier-ignore
     for (const [w, h] of screens) {
       await page.viewport(w, h);
-      const d = drawer.getBoundingClientRect(),
-        behind = [...host.querySelectorAll('app-move-arrows button')].filter((b) => {
-          const r = b.getBoundingClientRect();
-          return r.right > d.left && r.left < d.right && r.bottom > d.top && r.top < d.bottom;
-        });
-      expect(behind, `${w}x${h}`).toEqual([]);
+      const arrows = [...host.querySelectorAll('app-move-arrows button')];
+      expect(arrows.filter((b) => over(b, drawer)), `${w}x${h}`).toEqual([]); // prettier-ignore
+      expect([drawer, ...arrows].filter((b) => over(b, hint)), `${w}x${h}`).toEqual([]); // prettier-ignore
     }
     await page.viewport(innerWidth, innerHeight);
     mounted.exit.name.set(null);
