@@ -58,8 +58,18 @@ export function contar(mundo: Mundo): Cuenta {
 export function crearAvisos(mundo: Mundo, frame: Frame) {
   const dichos = new Set<Suceso>(),
     cola: Suceso[] = [];
+  /** For each one that waits, whether what was new is still there: it could be undone or erased before its turn. */
+  const sigue = new Map<Suceso, (hoy: Cuenta) => boolean>();
   let hablando = 0;
+  /** The next time that there is one, it is told. */
+  function olvidar(hoy: Cuenta): void {
+    for (const k of cola.filter((q) => !sigue.get(q)!(hoy))) {
+      cola.splice(cola.indexOf(k), 1);
+      dichos.delete(k);
+    }
+  }
   function decir(): void {
+    olvidar(contar(mundo));
     const k = cola.shift();
     if (!k) {
       hablando = 0;
@@ -72,15 +82,25 @@ export function crearAvisos(mundo: Mundo, frame: Frame) {
     /** `quita` when the gesture took something away. */
     comparar(antes: Cuenta, quita: boolean): void {
       const ahora = contar(mundo),
-        nuevos: Suceso[] = [];
-      if (ahora.islas > antes.islas) nuevos.push(quita ? 'parte' : 'nace');
-      if (ahora.islas < antes.islas && !quita) nuevos.push('une');
-      for (const k of Object.keys(CODIGO) as Suceso[])
-        if ([...(ahora.de.get(k) ?? [])].some((x) => !antes.de.get(k)?.has(x))) nuevos.push(k);
-      for (const k of nuevos)
-        if (!dichos.has(k) && cola.length < 2) {
+        nuevos = new Map<Suceso, (hoy: Cuenta) => boolean>();
+      // What is gone, undone before this gesture or taken away by it, does not take the place of what is new.
+      olvidar(ahora);
+      if (ahora.islas > antes.islas)
+        nuevos.set(quita ? 'parte' : 'nace', (hoy) => hoy.islas > antes.islas);
+      if (ahora.islas < antes.islas && !quita) nuevos.set('une', (hoy) => hoy.islas < antes.islas);
+      for (const k of Object.keys(CODIGO) as Suceso[]) {
+        const claves = [...(ahora.de.get(k) ?? [])].filter((x) => !antes.de.get(k)?.has(x));
+        if (claves.length) nuevos.set(k, (hoy) => claves.some((x) => hoy.de.get(k)?.has(x)));
+      }
+      for (const [k, hay] of nuevos)
+        if (cola.includes(k)) {
+          // One more of the same: with any of them, it is still true.
+          const habia = sigue.get(k)!;
+          sigue.set(k, (hoy) => habia(hoy) || hay(hoy));
+        } else if (!dichos.has(k) && cola.length < 2) {
           dichos.add(k);
           cola.push(k);
+          sigue.set(k, hay);
         }
       if (!hablando) decir();
     },
