@@ -33,6 +33,7 @@ main {
   overflow: hidden;
 }
 .stage {
+  outline: none;
   position: absolute;
   inset: 0;
 }

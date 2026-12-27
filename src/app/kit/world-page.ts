@@ -4,6 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   afterNextRender,
+  afterRenderEffect,
   computed,
   inject,
   input,
@@ -61,12 +62,26 @@ export class WorldPage {
     source: this.notice,
     computation: (now, before) => now ?? before?.value ?? null,
   });
+  /** The last thing of the world that had the focus. */
+  protected focused: EventTarget | null = null;
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
 
   constructor() {
     afterNextRender(() =>
       this.mounted.set(this.world().mount(this.frame(), this.stage().nativeElement)),
     );
+    // The way out, the arrows and the variants come and go. If one had the focus, it does not go back to the beginning.
+    afterRenderEffect(() => {
+      const mounted = this.mounted();
+      mounted?.exit?.name();
+      mounted?.ways?.();
+      this.frame().current();
+      const { activeElement: now, body } = document,
+        { focused } = this;
+      if (!(focused instanceof HTMLElement) || focused.checkVisibility()) return;
+      if (now === body || now === focused)
+        this.stage().nativeElement.focus({ preventScroll: true });
+    });
     inject(DestroyRef).onDestroy(() => {
       this.mounted()?.destroy();
       this.frame().destroy();

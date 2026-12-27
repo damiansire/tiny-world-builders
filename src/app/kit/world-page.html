@@ -23,8 +23,8 @@
 </header>
 
 <!-- The click that closes the list is not for the world behind it. -->
-<main [inert]="listing()">
-  <div class="stage" #stage></div>
+<main [inert]="listing()" (focusin)="focused = $event.target">
+  <div class="stage" #stage tabindex="-1"></div>
 
   @if (mounted()?.exit; as exit) {
     @if (exit.name(); as name) {

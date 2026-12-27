@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { page } from 'vitest/browser';
+import type { Frame } from './frame';
 import { TEXTS } from './texts';
 import type { Dial, MountedWorld, Way, World } from './world';
 import { WorldPage } from './world-page';
@@ -18,6 +19,7 @@ describe('the page of a world', () => {
     exit: { name: signal<string | null>(null), leave: vi.fn() },
   } satisfies MountedWorld;
   const draw = vi.fn();
+  let frame: Frame;
   const plain: World = {
     tools: [
       { id: 'a', name: 'A', icon: '', hint: '' },
@@ -33,7 +35,10 @@ describe('the page of a world', () => {
         drawer: draw,
       },
     ],
-    mount: () => mounted,
+    mount: (its) => {
+      frame = its;
+      return mounted;
+    },
   };
 
   async function open(world = plain) {
@@ -156,6 +161,55 @@ describe('the page of a world', () => {
     expect(shown.inert).toBe(true);
   });
 
+  it('has the tools that the world offers now, in the bar and in the keys', async () => {
+    const { fixture, host } = await open(),
+      names = () =>
+        [...host.querySelectorAll('[data-tool]')].map((b) => b.getAttribute('data-tool'));
+    expect(names()).toEqual(['a', 'b']);
+    frame.offer([
+      { id: 'c', name: 'C', icon: '', hint: '' },
+      { id: 'd', name: 'D', icon: '', hint: '' },
+    ]);
+    await fixture.whenStable();
+    expect(names()).toEqual(['c', 'd']);
+    press('2');
+    expect(frame.tool()).toBe('d');
+  });
+
+  it('does not lose the focus with a button that goes away', async () => {
+    const { fixture, host } = await open(),
+      stage = host.querySelector('.stage'),
+      right = host.querySelector<HTMLElement>('app-move-arrows .right')!;
+    mounted.exit.name.set('Go out');
+    await fixture.whenStable();
+    host.querySelector<HTMLElement>('.exit')!.focus();
+    mounted.exit.name.set(null);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(stage);
+    right.focus();
+    mounted.ways.set(['left']);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(stage);
+    // With the keys, the tool changes without going to its button.
+    press('2');
+    await fixture.whenStable();
+    host.querySelector<HTMLElement>('app-drawer button')!.focus();
+    press('1');
+    await fixture.whenStable();
+    expect(host.querySelector('app-drawer')).toBeNull();
+    expect(document.activeElement).toBe(stage);
+    // It is only for what goes away: nobody takes the focus from the bars.
+    const tool = host.querySelector<HTMLElement>('[data-tool=a]')!;
+    tool.focus();
+    mounted.ways.set(['left', 'right']);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(tool);
+    // The same tool in another place keeps its button.
+    frame.offer([{ id: 'a', name: 'A', icon: '', hint: 'Now it does something else' }]);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(tool);
+  });
+
   it('has a way out only while there is something to go out of', async () => {
     const { fixture, host } = await open(),
       exit = () => host.querySelector<HTMLElement>('.exit');
@@ -239,6 +293,12 @@ describe('the page of a world', () => {
     point('y', 'pointerdown');
     goOut();
     expect(await taken()).toBe('Y');
+    // It comes back, and there it is let go: it was not put away.
+    point('y', 'pointerup');
+    item('y').dispatchEvent(new MouseEvent('click', { detail: 1 }));
+    expect(await taken()).toBe('Y');
+    item('y').click();
+    expect(await taken()).toBeUndefined();
   });
 
   it('gives its skill, and keeps the keys away from the world meanwhile', async () => {
