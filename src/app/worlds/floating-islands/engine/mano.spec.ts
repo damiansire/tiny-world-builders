@@ -38,10 +38,11 @@ describe('the hand on the islands', () => {
           clientY: top + y,
           pointerId: 1,
           pointerType: 'mouse',
+          buttons: +(type !== 'up'),
           ...mas,
         }),
       );
-    return { mundo, cam: vista.camara.cam, lienzo, send };
+    return { mundo, mano, cam: vista.camara.cam, lienzo, send };
   }
   const finger = (pointerId: number): PointerEventInit => ({ pointerId, pointerType: 'touch' });
   afterEach(() => end());
@@ -81,6 +82,55 @@ describe('the hand on the islands', () => {
     expect(now.x + (200 - 500) / now.e).toBeCloseTo(held.x + (200 - 500) / held.e);
     await frames(6);
     expect(cam).toEqual(now);
+  });
+
+  it('ends a stroke where the button was let go, although nobody saw it', async () => {
+    const { mundo, mano, send } = await open('camino');
+    send('down', 420, 330);
+    send('move', 520, 330);
+    send('up', 520, 330);
+    const seen = mundo.foto().camino;
+    mano.undo();
+    send('down', 420, 330);
+    send('move', 520, 330);
+    send('move', 900, 330, { buttons: 0 });
+    expect(mano.canUndo()).toBe(true);
+    const done = mundo.foto();
+    // The path ends in the same place as the one that was let go in sight.
+    expect(done.camino).toEqual(seen);
+    send('move', 950, 330, { buttons: 0 });
+    await frames(3);
+    send('up', 950, 330);
+    expect(mundo.foto()).toEqual(done);
+    mano.undo();
+    expect(mano.canUndo()).toBe(false);
+  });
+
+  it('begins another stroke when the first one was let go and nobody saw it', async () => {
+    const { mundo, mano, send } = await open('camino');
+    send('down', 420, 330);
+    send('move', 520, 330);
+    send('down', 420, 430);
+    expect(mano.canUndo()).toBe(true);
+    const first = mundo.foto();
+    send('move', 520, 430);
+    send('up', 520, 430);
+    mano.undo();
+    expect(mundo.foto()).toEqual(first);
+    mano.undo();
+    expect(mano.canUndo()).toBe(false);
+  });
+
+  it('lets the view go with the button, although nobody saw it', async () => {
+    const { cam, send } = await open('tierra');
+    const before = cam.x;
+    send('down', 400, 300, { button: 2, buttons: 2 });
+    send('move', 440, 300, { buttons: 2 });
+    const { x } = cam;
+    expect(before - x).toBeGreaterThan(10);
+    send('move', 700, 300, { buttons: 0 });
+    await frames(3);
+    expect(cam.x).toBeCloseTo(x, 0);
   });
 
   it('erases one thing for each click, although the hand trembles', async () => {

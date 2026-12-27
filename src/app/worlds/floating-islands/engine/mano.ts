@@ -146,7 +146,12 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
     };
   };
 
+  /** The button was let go where nobody saw it: what it was doing ended there. */
+  function soltada(e: PointerEvent): void {
+    if (e.pointerType === 'mouse') sube(e, !!arrastre);
+  }
   function baja(e: PointerEvent): void {
+    soltada(e);
     const [x, y] = local(e);
     bienvenida(false);
     dedos.set(e.pointerId, [x, y]);
@@ -173,6 +178,7 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
     vista.despierta(1);
   }
   function mueve(e: PointerEvent): void {
+    if (!e.buttons) soltada(e);
     const [x, y] = local(e);
     if (dedos.has(e.pointerId)) dedos.set(e.pointerId, [x, y]);
     if (arrastre) {
