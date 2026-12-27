@@ -52,5 +52,5 @@ npm run lint && npm run format:check && npm test && npm run build
 ```
 
 `main` only takes pull requests, merged with rebase, so every commit has to work alone. Commits follow
-[Conventional Commits](https://www.conventionalcommits.org/) with the area as the scope: `kit`, `islands`,
-`drawings`, `skills`, `ci`.
+[Conventional Commits](https://www.conventionalcommits.org/) with the area as the scope: `kit`,
+`drawings`, `skills`, `ci`, or the short name of a world, as `islands`.
