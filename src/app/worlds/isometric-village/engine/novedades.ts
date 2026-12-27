@@ -15,10 +15,7 @@ export type Suceso =
   | 'farola'
   | 'planta';
 
-export function crearNovedades(
-  m: Mundo,
-  contar: (que: Suceso) => void,
-): (callado?: boolean) => void {
+export function crearNovedades(m: Mundo, contar: (que: Suceso) => void) {
   const cuantos = computed((): Readonly<Record<Suceso, number>> => ({
     puente: m.puentes().size,
     cascada: m.cascadas().length,
@@ -34,8 +31,13 @@ export function crearNovedades(
   }));
   let habia = cuantos(),
     largo = m.calles().size;
+  /** How many there were before what is told. */
+  const antes = new Map<Suceso, number>();
+  /** Whether there is still one more: it could be erased before its turn to be told. */
+  const sigue = (que: Suceso): boolean => habia[que] > (antes.get(que) ?? Infinity);
   /** With `callado`, nobody hears about it: going back is not a discovery. */
-  return (callado = false) => {
+  function comparar(callado = false): void {
+    if (callado) antes.clear();
     const hay = cuantos(),
       crece = m.calles().size > largo;
     largo = m.calles().size;
@@ -43,7 +45,11 @@ export function crearNovedades(
     if (!callado)
       for (const que of Object.keys(hay) as Suceso[])
         // When a street is cut its lamps change places, and there can be more of them: it did not get longer.
-        if (hay[que] > habia[que] && (que !== 'farola' || crece)) contar(que);
+        if (hay[que] > habia[que] && (que !== 'farola' || crece)) {
+          if (!sigue(que)) antes.set(que, habia[que]);
+          contar(que);
+        }
     habia = hay;
-  };
+  }
+  return { comparar, sigue };
 }

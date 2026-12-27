@@ -534,4 +534,29 @@ describe('the hand', () => {
     expect(mundo.semillas().size).toBe(1);
     expect(mundo.caminos().has(celda(-2, 5))).toBe(false);
   });
+  it('does not tell what was taken away while its notice waited', () => {
+    const otro = new Frame(isometricVillage),
+      cuenta = vi.spyOn(otro, 'tell'),
+      cuadro = vi.spyOn(vista, 'enCadaCuadro'),
+      otra = crearMano(mundo, vista, otro);
+    const pasan = (segundos: number): void => {
+      vista.tiempos.avanzar(segundos);
+      cuadro.mock.calls[0][0].avanza();
+    };
+    // The square is told first, and the plant waits for its turn.
+    const planta = new Set([celda(-2, 2)]);
+    mundo.caminos.update((c) => new Set([...c, ...bloque({ x: 1, y: 6 }, 3, 3)]));
+    mundo.semillas.set(planta);
+    pasan(0.1);
+    expect(cuenta).toHaveBeenCalledTimes(1);
+    mundo.semillas.set(new Set());
+    pasan(4.5);
+    expect(cuenta).toHaveBeenCalledTimes(1);
+    // Nobody was told about it: it is news again.
+    mundo.semillas.set(planta);
+    pasan(0.1);
+    expect(cuenta).toHaveBeenCalledTimes(2);
+    otra.destroy();
+    otro.destroy();
+  });
 });

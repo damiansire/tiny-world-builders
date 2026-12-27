@@ -6,8 +6,8 @@ describe('what is told', () => {
   function oyente() {
     const m = crearMundo(),
       oido: Suceso[] = [],
-      comparar = crearNovedades(m, (que) => oido.push(que));
-    return { m, oido, comparar };
+      { comparar, sigue } = crearNovedades(m, (que) => oido.push(que));
+    return { m, oido, comparar, sigue };
   }
   it('is that a street gets longer when it does, and not when it is cut', () => {
     const { m, oido, comparar } = oyente(),
@@ -29,6 +29,31 @@ describe('what is told', () => {
     expect(m.farolas().length).toBeGreaterThan(lamparas);
     comparar();
     expect(oido).toContain('farola');
+  });
+  it('is still there when only the last one of two is taken away', () => {
+    const { m, comparar, sigue } = oyente(),
+      [una, otra] = [celda(-13, 2), celda(14, -3)],
+      habia = [...m.semillas()].filter((c) => c !== una && c !== otra),
+      son = (...mas: readonly number[]): boolean => {
+        m.semillas.set(new Set([...habia, ...mas]));
+        comparar();
+        return sigue('planta');
+      },
+      vuelve = (...mas: readonly number[]): void => {
+        m.semillas.set(new Set([...habia, ...mas]));
+        comparar(true);
+      };
+    son();
+    expect([son(una), son(una, otra), son(una), son(), son(otra)]).toEqual([
+      true,
+      true,
+      true,
+      false,
+      true,
+    ]);
+    // Going back to one, it is counted from there.
+    vuelve(una);
+    expect([son(una, otra), son(una)]).toEqual([true, false]);
   });
   it('is nothing when the world goes back', () => {
     const { m, oido, comparar } = oyente(),
