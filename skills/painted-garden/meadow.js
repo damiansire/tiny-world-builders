@@ -172,8 +172,13 @@ export function createGround({
  * The places of all the tufts, from the back to the front: painting them in this order is enough for the ones
  * in front to cover the ones behind. `inside(x, y)` says where the meadow is.
  */
-// prettier-ignore
-export function createTufts({ half = 1200, dx = 12.5, dy = 8.2, cell = 48, inside = () => true } = {}) {
+export function createTufts({
+  half = 1200,
+  dx = 12.5,
+  dy = 8.2,
+  cell = 48,
+  inside = () => true,
+} = {}) {
   const xs = [],
     ys = [],
     rows = [];
