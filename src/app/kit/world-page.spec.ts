@@ -267,6 +267,41 @@ describe('the page of a world', () => {
     mounted.ways.set(['left', 'right']);
   });
 
+  it('has every button on a phone of the narrowest, with all of its name', async () => {
+    const variants = ['Colgante', 'De pie', 'Farol', 'Guirnalda'].map((name) => ({
+        id: name,
+        name,
+      })),
+      names = ['Mover', 'Tierra', 'Casa', 'Camino', 'Plantar', 'Borrar'],
+      tools = names.map((name) => ({ id: name, name, icon: '', hint: '', variants })),
+      { host } = await open({ ...plain, tools }),
+      { innerWidth, innerHeight } = window,
+      cut = (b: Element, left: number, right: number) => {
+        const r = b.getBoundingClientRect();
+        return r.left < left || r.right > right;
+      };
+    await page.viewport(320, 568);
+    // Not every computer has the same font: some are wider.
+    for (const spacing of ['0', '0.5px']) {
+      const buttons = [
+        ...host.querySelectorAll('header button, app-toolbar button, .variants button'),
+      ];
+      for (const b of host.querySelectorAll<HTMLElement>('app-toolbar button, .variants button'))
+        b.style.letterSpacing = spacing;
+      expect(buttons.length).toBeGreaterThanOrEqual(names.length + variants.length);
+      expect(buttons.filter((b) => cut(b, 0, 320)).map((b) => b.textContent)).toEqual([]);
+      expect(
+        [...host.querySelectorAll('app-toolbar button')]
+          .filter((b) => {
+            const r = b.getBoundingClientRect();
+            return cut(b.querySelector('span')!, r.left, r.right);
+          })
+          .map((b) => b.textContent),
+      ).toEqual([]);
+    }
+    await page.viewport(innerWidth, innerHeight);
+  });
+
   it('takes a variant out of the drawer with a tap or dragging it, and gives it back', async () => {
     const { fixture, host } = await open(),
       item = (id: string) => host.querySelector<HTMLElement>(`app-drawer [data-variant=${id}]`)!,
