@@ -8,11 +8,7 @@ import type { Tiempos } from './tiempos';
 export type Suceso =
   'puente' | 'muelle' | 'cascada' | 'escalera' | 'fuente' | 'vecino' | 'otra' | 'planta' | 'farol';
 
-export function crearNovedades(
-  mundo: Mundo,
-  tiempos: Tiempos,
-  contar: (que: Suceso) => void,
-): (callado?: boolean) => void {
+export function crearNovedades(mundo: Mundo, tiempos: Tiempos, contar: (que: Suceso) => void) {
   const hoy = computed(() => {
     const m = new Map<string, Suceso>();
     for (const q of mundo.puentes()) m.set(q.clave, q.tipo === 'muelle' ? 'muelle' : 'puente');
@@ -30,10 +26,14 @@ export function crearNovedades(
     return { m, ids, plantas: mundo.plantas() };
   });
   let habia = hoy();
+  /** As what each one of the new ones is told, while it is there. */
+  const contadas = new Map<string, Suceso>();
   /** With `callado`, nobody hears about it: going back is not a discovery. */
-  return (callado = false) => {
+  function comparar(callado = false): void {
+    if (callado) contadas.clear();
     const ahora = hoy();
     if (ahora === habia) return;
+    for (const clave of contadas.keys()) if (!ahora.m.has(clave)) contadas.delete(clave);
     const mudadas = new Set(
       ahora.plantas.filter((p) => habia.ids.has(p.id)).map((p) => claveDePlanta(p)),
     );
@@ -41,8 +41,15 @@ export function crearNovedades(
     for (const [clave, que] of ahora.m) {
       if (habia.m.has(clave)) continue;
       tiempos.nace(clave, que === 'planta' ? Math.min(0.4, 0.03 * n++) : que === 'farol' ? 0.2 : 0);
-      if (!callado) contar(mudadas.has(clave) ? 'otra' : que);
+      if (callado) continue;
+      contadas.set(clave, mudadas.has(clave) ? 'otra' : que);
+      contar(contadas.get(clave)!);
     }
     habia = ahora;
+  }
+  return {
+    comparar,
+    /** Whether any of the new ones is still there: they could be erased before their turn to be told. */
+    sigue: (que: Suceso): boolean => [...contadas.values()].includes(que),
   };
 }

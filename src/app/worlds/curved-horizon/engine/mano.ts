@@ -34,7 +34,7 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
     oido = new AbortController(),
     pila = signal<readonly Escrito[]>([]),
     avisos = new NoticeQueue(frame, AVISOS, tiempos.ahora),
-    comparar = crearNovedades(mundo, tiempos, (que) => avisos.add(que));
+    { comparar, sigue } = crearNovedades(mundo, tiempos, (que) => avisos.add(que));
   let numeros = ULTIMO;
   const taller: Taller = {
     mundo,
@@ -155,6 +155,7 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
     avanza() {
       caminar();
       comparar();
+      avisos.forget(({ what }) => !sigue(what));
       avisos.advance(!!trazo && trazo.cual !== 'casa');
     },
     ocupada: () => trazo !== null || giro.agarrado(),
