@@ -316,4 +316,28 @@ describe('the hand over the garden', () => {
     expect(quedan.length).toBeLessThan(puntos.length - 30);
     expect(quedan.every((p) => estaban.has(String(p)))).toBe(true);
   });
+  it('does not tell what was erased while its notice waited', async () => {
+    const { mundo, vista, frame, trazo } = await montar({}, 'camino'),
+      cuenta = vi.spyOn(frame, 'tell');
+    const pasan = async (segundos: number): Promise<void> => {
+      for (let s = 0; s < segundos; s += 0.25) vista.tiempos.avanzar(0.25);
+      await cuadros(2);
+    };
+    // Its lamps are told first, and the grass around it waits for its turn.
+    await trazo([200, 330], [700, 330]);
+    await pasan(0);
+    expect(cuenta).toHaveBeenCalledTimes(1);
+    frame.choose('borrar');
+    await cuadros(2);
+    await trazo([180, 330], [720, 330], 40);
+    expect(mundo.lineas()).toEqual([]);
+    await pasan(4.5);
+    expect(cuenta).toHaveBeenCalledTimes(1);
+    // Nobody was told about it: it is news again.
+    frame.choose('camino');
+    await cuadros(2);
+    await trazo([200, 330], [700, 330]);
+    await pasan(0);
+    expect(cuenta).toHaveBeenCalledTimes(2);
+  });
 });
