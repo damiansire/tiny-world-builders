@@ -46,7 +46,7 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
   const { lienzo, camara, gente, tiempos, motas } = vista,
     pila = signal<readonly Escrito[]>([]),
     avisos = new NoticeQueue(frame, AVISOS, tiempos.ahora),
-    comparar = crearNovedades(mundo, (que) => avisos.add(que)),
+    { comparar, sigue } = crearNovedades(mundo, (que) => avisos.add(que)),
     taller: Taller = { mundo, vista, frame };
   const HERRAMIENTAS: Readonly<Record<string, Herramienta | undefined>> = {
     tierra: crearTierra(taller),
@@ -149,6 +149,7 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
     avanza() {
       caminar();
       comparar();
+      avisos.forget(({ what }) => !sigue(what));
       avisos.advance(!!trazo && trazo.cual !== 'casa');
     },
     conHerramienta: () => !!HERRAMIENTAS[untracked(frame.tool)],
