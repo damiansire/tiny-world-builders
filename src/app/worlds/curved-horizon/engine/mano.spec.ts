@@ -257,4 +257,37 @@ describe('the hand on the horizon', () => {
     frame.destroy();
     stage.remove();
   });
+  it('does not tell what was taken away while its notice waited', () => {
+    const stage = document.createElement('div');
+    stage.style.cssText = 'position: fixed; inset: 0; width: 1000px; height: 640px';
+    document.body.append(stage);
+    const frame = new Frame(curvedHorizon),
+      told = vi.spyOn(frame, 'tell'),
+      { camino, ...inicio } = crearMundo().foto(),
+      nada = camino.map(() => 0),
+      mundo = crearMundo({ ...inicio, camino: nada, semillas: [] }),
+      vista = crearVista(stage, mundo),
+      cuadro = vi.spyOn(vista, 'enCadaCuadro'),
+      mano = crearMano(mundo, vista, frame);
+    const pasan = (segundos: number): void => {
+      vista.tiempos.avanzar(segundos);
+      cuadro.mock.calls[0][0].avanza();
+    };
+    // The bridges are told first, and the rest waits for its turn.
+    mundo.camino.set(camino);
+    pasan(0.1);
+    expect(told).toHaveBeenCalledTimes(1);
+    pasan(4.5);
+    expect(told).toHaveBeenCalledTimes(2);
+    mundo.camino.set(nada);
+    pasan(4.5);
+    expect(told).toHaveBeenCalledTimes(2);
+    // Nobody was told about it: it is news again.
+    mundo.camino.set(camino);
+    pasan(0.1);
+    expect(told).toHaveBeenCalledTimes(3);
+    mano.destroy();
+    frame.destroy();
+    stage.remove();
+  });
 });
