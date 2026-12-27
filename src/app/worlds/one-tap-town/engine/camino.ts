@@ -3,6 +3,7 @@ import { limitar } from '../../../drawings/azar';
 import { altura } from './mapa';
 import { mitad, type Celda } from './tablero';
 import type { Dibujo, Punto } from './tipos';
+import { entre } from './trazos';
 
 export type Tramo = readonly Punto[];
 type Paso = Pick<Dibujo, 'conecta' | 'escaleras' | 'puente' | 'tapan'>;
@@ -24,6 +25,8 @@ export const deLargo = (d: Pick<Dibujo, 'conecta' | 'escaleras'>): boolean =>
 export function tramos(c: Celda, d: Paso): readonly Tramo[] {
   const centro: Punto = [c.x, c.y],
     salidas = d.conecta.map((k) => salida(c, d, k));
+  // On the water, a dot would have no boards.
+  if (!salidas.length && d.puente) return [[0, 2].map((k) => entre(centro, mitad(c, k), 0.6))];
   if (!salidas.length) return [[centro, [c.x + 0.1, c.y]]];
   if (deLargo(d)) {
     const [a, b] = salidas;
