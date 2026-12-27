@@ -8,7 +8,7 @@ import { MAX_NIVEL, MAX_PISOS, PISO, tope } from './mapa';
 import { crearMundo, type Mundo } from './mundo';
 import { crearNovedades, type Suceso } from './novedades';
 import { pared } from './paredes';
-import { alrededor, celdas, contraria, orden, type Celda } from './tablero';
+import { alrededor, celdaEn, celdas, contraria, orden, type Celda } from './tablero';
 import type { Dibujo, Lienzo, Mano, Pieza } from './tipos';
 
 type Escribe = Partial<Mano>;
@@ -371,6 +371,18 @@ describe('paths', () => {
           for (const h of alturas) expect(h).toBeCloseTo(alturas[0]);
         }
     expect(juntos).toBeGreaterThan(20);
+  });
+
+  it('have boards to stand on with nobody beside them', () => {
+    const { manos, piezas } = pueblo();
+    for (const { c, dibujo } of piezas) {
+      manos[c.id].set({ ...NADA, ...camino, nivel: 0 });
+      const [l] = tramos(c, dibujo()),
+        [[ax, ay], [bx, by]] = [l[0], l.at(-1)!];
+      expect(Math.hypot(bx - ax, by - ay)).toBeGreaterThan(30);
+      for (const p of l) expect(celdaEn(...p)?.id).toBe(c.id);
+      manos[c.id].set(NADA);
+    }
   });
 
   it('have a lamp at the end, and a square where four of them meet', () => {

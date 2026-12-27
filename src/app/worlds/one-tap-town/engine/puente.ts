@@ -89,12 +89,13 @@ function tintaDelPiso(l: Largo): Linea[] {
 export function dibujarPuente(ctx: Lienzo, c: Celda, d: Dibujo): void {
   const todos = tramos(c, d).map((l, i) => cortar(l, d, i)),
     [primero] = todos,
-    fin = primero[0];
+    // Where nobody goes on: the middle of a pier, or both ends of the one that is alone.
+    fines = d.muelle ? (d.conecta.length ? [primero[0]] : primero) : [];
   for (const l of todos)
     for (const k of d.muelle ? [0, l.length - 1] : [3, l.length - 4])
       for (const p of l[Math.max(0, k)].orillas) pata(ctx, p, l[Math.max(0, k)].h - 3, -19, 8);
   for (const l of todos) tintar(ctx, tintaDelPiso(l), 4.8);
-  if (d.muelle) {
+  for (const fin of fines) {
     const [a, b] = [enLaOrilla(fin, 0), enLaOrilla(fin, 1)],
       [e, f] = [enLaOrilla(fin, 0, -6), enLaOrilla(fin, 1, -6)];
     tintar(ctx, [[a, b], [e, f], [a, e], [b, f]], 4.8); // prettier-ignore
@@ -106,7 +107,7 @@ export function dibujarPuente(ctx: Lienzo, c: Celda, d: Dibujo): void {
       cara(ctx, [...ida, ...vuelta], CANTO);
     }
   for (const l of todos) tablas(ctx, l, c.id, todos.length > 1 ? 1.5 : 1);
-  if (d.muelle)
+  for (const fin of fines)
     for (const cual of [0, 1] as const) {
       const poste = [enLaOrilla(fin, cual, -2), enLaOrilla(fin, cual, 13)];
       cinta(ctx, poste, 9.5);
