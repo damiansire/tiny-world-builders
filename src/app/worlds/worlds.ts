@@ -19,4 +19,9 @@ export const WORLDS: readonly (WorldLink & { load(): Promise<World> })[] = [
     name: inLanguage({ en: 'Isometric Village', es: 'Isométrica ilustrada' }),
     load: () => import('./isometric-village/world').then((m) => m.isometricVillage),
   },
+  {
+    id: 'curved-horizon',
+    name: inLanguage({ en: 'Curved Horizon', es: 'Horizonte curvo' }),
+    load: () => import('./curved-horizon/world').then((m) => m.curvedHorizon),
+  },
 ];
