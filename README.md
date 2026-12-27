@@ -31,6 +31,7 @@ This repository has two halves:
 | [<img src="public/worlds/isometric-village.webp" width="220" alt="Play Isometric Village">](https://damiansire.github.io/tiny-world-builders/isometric-village)       | Isometric Village   | [`skills/isometric-village`](skills/isometric-village)     | [`worlds/isometric-village`](src/app/worlds/isometric-village/engine)     |
 | [<img src="public/worlds/curved-horizon.webp" width="220" alt="Play Curved Horizon">](https://damiansire.github.io/tiny-world-builders/curved-horizon)                | Curved Horizon      | [`skills/curved-horizon`](skills/curved-horizon)           | [`worlds/curved-horizon`](src/app/worlds/curved-horizon/engine)           |
 | [<img src="public/worlds/one-tap-town.webp" width="220" alt="Play One Tap, One Town">](https://damiansire.github.io/tiny-world-builders/one-tap-town)                 | One Tap, One Town   | [`skills/one-tap-town`](skills/one-tap-town)               | [`worlds/one-tap-town`](src/app/worlds/one-tap-town/engine)               |
+| [<img src="public/worlds/inside-the-house.webp" width="220" alt="Play Inside the House">](https://damiansire.github.io/tiny-world-builders/inside-the-house)          | Inside the House    | [`skills/inside-the-house`](skills/inside-the-house)       | [`worlds/inside-the-house`](src/app/worlds/inside-the-house/engine)       |
 
 ## Take a skill
 

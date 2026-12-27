@@ -29,4 +29,9 @@ export const WORLDS: readonly (WorldLink & { load(): Promise<World> })[] = [
     name: inLanguage({ en: 'One Tap, One Town', es: 'Un toque, un pueblo' }),
     load: () => import('./one-tap-town/world').then((m) => m.oneTapTown),
   },
+  {
+    id: 'inside-the-house',
+    name: inLanguage({ en: 'Inside the House', es: 'La casa por dentro' }),
+    load: () => import('./inside-the-house/world').then((m) => m.insideTheHouse),
+  },
 ];
