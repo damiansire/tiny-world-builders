@@ -72,7 +72,8 @@ layer, it is two rules. Split it.
   `1`; if I say `2` you say `3`. Test that on every side of random towns.
 - **Compare what is seen, not what was written.** A tower is higher than its neighbours counting the hill they stand
   on, and counting the room over the arch beside it. Write one function, `top(body)`, and use it in all the rules and
-  in the drawing. A floor and a step of the ground may measure different: compare with a tolerance.
+  in the drawing. A floor and a step of the ground may measure different: compare with a tolerance. Two roofs are
+  one only if both tops are the same: a step of a few units between them is seen as a crack.
 - **Only one of a group.** A chimney is in the piece whose number is lower than the ones of the same roof that touch
   it: at least one for each roof, and never two together. Compare only with the ones that _could_ have it, and that is
   another rule, of a layer above: an arch with the lowest number would leave the whole row without a chimney.
