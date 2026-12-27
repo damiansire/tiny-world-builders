@@ -35,6 +35,7 @@ This repository has two halves:
 | [<img src="public/worlds/pop-up-book.webp" width="220" alt="Play Pop-up Book">](https://damiansire.github.io/tiny-world-builders/pop-up-book)                         | Pop-up Book         | [`skills/pop-up-book`](skills/pop-up-book)                 | [`worlds/pop-up-book`](src/app/worlds/pop-up-book/engine)                 |
 | [<img src="public/worlds/painted-garden.webp" width="220" alt="Play Painted Garden">](https://damiansire.github.io/tiny-world-builders/painted-garden)                | Painted Garden      | [`skills/painted-garden`](skills/painted-garden)           | [`worlds/painted-garden`](src/app/worlds/painted-garden/engine)           |
 | [<img src="public/worlds/curved-sea.webp" width="220" alt="Play Curved Sea">](https://damiansire.github.io/tiny-world-builders/curved-sea)                            | Curved Sea          | [`skills/curved-sea`](skills/curved-sea)                   | [`worlds/curved-sea`](src/app/worlds/curved-sea/engine)                   |
+| [<img src="public/worlds/spinning-planet.webp" width="220" alt="Play Spinning Planet">](https://damiansire.github.io/tiny-world-builders/spinning-planet)             | Spinning Planet     | [`skills/spinning-planet`](skills/spinning-planet)         | [`worlds/spinning-planet`](src/app/worlds/spinning-planet/engine)         |
 
 ## Take a skill
 
