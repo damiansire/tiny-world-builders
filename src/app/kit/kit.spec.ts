@@ -122,6 +122,19 @@ describe('the queue of notices', () => {
     expect(heard).toEqual(['bridge', 'plant']);
   });
 
+  it('says when a notice begins to wait, so that each wait is counted from its own beginning', () => {
+    const q = queue();
+    expect([q.add('plant'), q.add('plant')]).toEqual([true, false]);
+    q.forget();
+    expect(q.add('plant')).toBe(true);
+    // It waited too long, with a hand that was busy.
+    now = 12;
+    q.advance(true);
+    expect(q.add('plant')).toBe(true);
+    q.advance(false);
+    expect([heard, q.add('plant')]).toEqual([['plant'], false]);
+  });
+
   it('can tell again what it had no time to tell', () => {
     const q = queue();
     q.add('plant');
