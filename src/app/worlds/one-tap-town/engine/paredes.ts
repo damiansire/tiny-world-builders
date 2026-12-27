@@ -58,8 +58,8 @@ export function pared(c: Celda, d: Dibujo, m: Muro, piso: number, H0: number): P
           return;
         }
         ladrillos(ctx, m.ancho, clave);
-        // Seen nearly from its side, a wall has no room for windows.
-        if ((B[0] - A[0]) / m.ancho >= 0.2 && m.ancho >= 30) aberturas(ctx, c, d, m, piso, clave);
+        // The same walls that the rules ask for a door. The ones of an elbow are not of any side.
+        if (c.deCara.includes(m.lado)) aberturas(ctx, c, d, m, piso, clave);
       });
       if (sigue(m.de)) cinta(ctx, [A, D], 1, 'rgba(43,27,51,0.28)');
       else cinta(ctx, [A, D], 2.3);

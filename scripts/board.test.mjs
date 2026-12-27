@@ -93,6 +93,16 @@ test('nobody is drawn before the ones that are behind', () => {
   }
 });
 
+test('a door goes in a side that is seen, and not in one that is nearly a line', () => {
+  for (const { cells } of boards)
+    for (const { line, width, fronts, facing } of cells) {
+      const slope = (k) => width(k) / Math.hypot(width(k), line[k][1] - line[(k + 1) % 4][1]);
+      assert.deepEqual(facing, fronts.filter((k) => slope(k) >= 0.2)); // prettier-ignore
+      assert.ok(facing.length > 0);
+    }
+  assert.ok(boards[0].cells.some((c) => c.facing.length < c.fronts.length));
+});
+
 test('every point of the ground is of one cell', () => {
   for (const board of boards)
     for (const c of board.cells)

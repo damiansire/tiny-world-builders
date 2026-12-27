@@ -236,7 +236,9 @@ export function createBoard({ rx = 1060, ry = 565, step = 200, seed = 1, wobble 
     const line = corners.map((v) => points[v]),
       // How much of side k is seen from the front. Less than 0: it looks away.
       width = (k) => line[k][0] - line[(k + 1) % 4][0],
-      all = [0, 1, 2, 3];
+      slope = (k) => width(k) / Math.hypot(width(k), line[k][1] - line[(k + 1) % 4][1]),
+      all = [0, 1, 2, 3],
+      fronts = all.filter((k) => width(k) > step * 0.06).sort((a, b) => width(b) - width(a));
     return {
       id,
       corners,
@@ -248,8 +250,10 @@ export function createBoard({ rx = 1060, ry = 565, step = 200, seed = 1, wobble 
       onEdge: corners.map((v) => edge.has(v)),
       width,
       /** The sides that look at us, the widest first, and the ones that look away. */
-      fronts: all.filter((k) => width(k) > step * 0.06).sort((a, b) => width(b) - width(a)),
+      fronts,
       backs: all.filter((k) => width(k) < -step * 0.06).sort((a, b) => width(a) - width(b)),
+      /** The fronts where a door is seen. The others are nearly a line. */
+      facing: fronts.filter((k) => slope(k) >= 0.2),
     };
   });
   const order = sortCells(cells);

@@ -1,13 +1,15 @@
 import { alturaDelPuente, pisada, tramos } from './camino';
 import { partesDeCasa } from './casa';
+import { muros } from './huella';
 import { crearDado } from './reja';
 import { ESTILOS, escribir, HERRAMIENTAS } from './escribir';
 import { INICIO, NADA } from './inicio';
 import { MAX_NIVEL, MAX_PISOS, PISO, tope } from './mapa';
 import { crearMundo, type Mundo } from './mundo';
 import { crearNovedades, type Suceso } from './novedades';
+import { pared } from './paredes';
 import { alrededor, celdas, contraria, orden, type Celda } from './tablero';
-import type { Mano, Pieza } from './tipos';
+import type { Dibujo, Lienzo, Mano, Pieza } from './tipos';
 
 type Escribe = Partial<Mano>;
 /** A town with nothing but what the test says. */
@@ -244,6 +246,39 @@ describe('houses', () => {
     expect(balcones(2, agua)).toEqual([k]);
     expect(balcones(2, camino)).toEqual([k]);
     expect(balcones(2, {})).toEqual([]);
+  });
+
+  it('open a door or a balcony only where it is seen', () => {
+    const { manos, piezas } = pueblo(),
+      g = new OffscreenCanvas(1, 1).getContext('2d') as unknown as Lienzo;
+    let colores: unknown[] = [];
+    vi.spyOn(g, 'fill').mockImplementation(() => void colores.push(g.fillStyle));
+    /** What that wall is painted with. */
+    const pintada = (c: Celda, d: Dibujo, k: number, piso: number): unknown[] => {
+      colores = [];
+      pared(
+        c,
+        d,
+        muros(c, d).find((m) => m.lado === k)!,
+        piso,
+        0,
+      ).dibujar(g);
+      return colores;
+    };
+    for (const { c, dibujo } of piezas) {
+      manos[c.id].set({ ...NADA, que: 'casa', pisos: 2 });
+      for (const j of c.lados) {
+        if (j < 0) continue;
+        manos[j].set({ ...NADA, que: 'camino' });
+        const d = dibujo(),
+          ciega = { ...d, puerta: -1, balcones: [] };
+        expect(pintada(c, d, d.puerta, 0), `${c.id}`).not.toEqual(pintada(c, ciega, d.puerta, 0));
+        for (const k of d.balcones)
+          expect(pintada(c, d, k, 1), `${c.id}`).not.toEqual(pintada(c, ciega, k, 1));
+        manos[j].set(NADA);
+      }
+      manos[c.id].set(NADA);
+    }
   });
 
   it('have the balcony that is told, also on the narrowest wall', () => {

@@ -64,7 +64,7 @@ function crearPieza(c: Celda, mano: Signal<Mano>) {
   const patio = computed(() => vacia() && !agua() && encerrada(yo));
 
   // --- 4. The door: only one wall has it ------------------------------------------------------------
-  const libres = computed(() => (casa() ? c.frentes.filter((k) => alAire(yo, k)) : []));
+  const libres = computed(() => (casa() ? c.deCara.filter((k) => alAire(yo, k)) : []));
   const daAlCamino = (k: number) => lados[k]?.camino() || lados[k]?.obra();
   const conVista = (k: number) => lados[k]?.camino() || lados[k]?.agua() || lados[k]?.patio();
   const puerta = computed(() => libres().find(daAlCamino) ?? otraPuerta(yo, libres()));

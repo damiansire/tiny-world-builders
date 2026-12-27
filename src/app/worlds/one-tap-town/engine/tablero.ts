@@ -17,6 +17,8 @@ export interface Celda {
   /** The sides that look at us, the widest first, and the ones that look away. */
   readonly frentes: readonly number[];
   readonly fondos: readonly number[];
+  /** Of the first ones, those where a door is seen. The others are nearly from their side, as a line. */
+  readonly deCara: readonly number[];
   /** Its place in the order of drawing. */
   readonly turno: number;
 }
@@ -41,7 +43,9 @@ function armar(): Omit<Celda, 'turno'>[] {
   reja.quads.forEach((v, id) => v.forEach((a, k) => dueno.set(`${a}>${v[(k + 1) % 4]}`, id)));
   return reja.quads.map((v, id) => {
     const q = v.map((i) => V[i]),
-      ancho = (k: number) => q[k][0] - q[(k + 1) % 4][0];
+      ancho = (k: number) => q[k][0] - q[(k + 1) % 4][0],
+      largo = (k: number) => Math.hypot(ancho(k), q[k][1] - q[(k + 1) % 4][1]),
+      frentes = LADOS.filter((k) => ancho(k) > 12).sort((a, b) => ancho(b) - ancho(a));
     return {
       id,
       v,
@@ -51,8 +55,9 @@ function armar(): Omit<Celda, 'turno'>[] {
       // The one beside walks the same side the other way.
       lados: v.map((a, k) => dueno.get(`${v[(k + 1) % 4]}>${a}`) ?? -1),
       enElBorde: v.map((i) => reja.giro.has(i)),
-      frentes: LADOS.filter((k) => ancho(k) > 12).sort((a, b) => ancho(b) - ancho(a)),
+      frentes,
       fondos: LADOS.filter((k) => ancho(k) < -12).sort((a, b) => ancho(a) - ancho(b)),
+      deCara: frentes.filter((k) => ancho(k) / largo(k) >= 0.2),
     };
   });
 }
