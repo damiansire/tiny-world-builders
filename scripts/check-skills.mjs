@@ -1,5 +1,5 @@
-// The page of a world offers its skill: the folder has to be there, with the same name. And the list of worlds shows
-// its picture.
+// The page of a world offers its skill: the folder has to be there, with the same name. And the start page and
+// the list of worlds show its pictures.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
@@ -24,8 +24,10 @@ if (!worlds.length || wrong.length) {
   process.exit(1);
 }
 
-const unseen = worlds.filter((world) => !existsSync(new URL(`public/worlds/${world}.webp`, root)));
+const unseen = worlds
+  .flatMap((world) => [world, `${world}-wide`])
+  .filter((picture) => !existsSync(new URL(`public/worlds/${picture}.webp`, root)));
 if (unseen.length) {
-  console.error('Without a picture for the list of worlds (scripts/picture.mjs makes it):', unseen);
+  console.error('Pictures of worlds that are missing (scripts/picture.mjs makes them):', unseen);
   process.exit(1);
 }
