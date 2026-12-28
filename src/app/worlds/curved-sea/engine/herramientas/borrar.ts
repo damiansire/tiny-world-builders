@@ -29,7 +29,8 @@ export function cortar(t: Trazo, p: V3, numero: () => number): readonly Trazo[] 
     if (lejos(q, p) >= MUERDE) partes[partes.length - 1].push(q);
     else if (partes[partes.length - 1].length) partes.push([]);
   if (partes[0].length === t.pts.length) return [t];
-  // What stood at each end of it is still at the same end.
+  const { id, desde } = t.era ?? { id: t.id, desde: 0 };
+  // What stood at each end of it is still at the same end, and what is counted along it, at the same place.
   return partes
     .filter((pts) => pts.length > 2)
     .map((pts, k, { length }) => ({
@@ -40,6 +41,7 @@ export function cortar(t: Trazo, p: V3, numero: () => number): readonly Trazo[] 
         pts[0] !== t.pts[0] || !!t.mordido?.[0],
         pts[pts.length - 1] !== t.pts[t.pts.length - 1] || !!t.mordido?.[1],
       ],
+      era: { id, desde: desde + t.pts.indexOf(pts[0]) },
     }));
 }
 

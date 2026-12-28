@@ -228,6 +228,12 @@ there, the bridges included.
   follow it inside of that width, some steps before and after too: a channel may cross at an angle. The tip of a pond
   that ends under the path is ground, or there are stones on a dry path, that come and go when the island grows far
   from there. Leaving out all the short ones is worse.
+- The grid of an island moves a bit when the island grows, also far from there, and what is chosen by asking it beside a
+  border comes and goes alone. For something that is one of many, such as a lamp every so often along a path, count the
+  steps from where the path began, also in the pieces that an eraser leaves, and not from where the ground changes.
+  And leave the borders out: `ground.firmAt(pushes, p)` is the level that will still be there, or 0 beside a border.
+  Ask `levelAt(islands, p)` first, that says where the ground is and costs less, and use the place when it is land and
+  both are the same.
 - When a tip is ground, the middle of that stretch of path may be over water. Do not look for the island that carries
   the path only there, or that stretch is not painted.
 - Give each derived thing a key from what made it. That is how you know which one is new, to make it grow, and which

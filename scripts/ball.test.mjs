@@ -284,6 +284,31 @@ test('land comes up, joins, rises and sinks', () => {
   assert.equal(lake[0].lines[1].length, 2);
 });
 
+test('firm ground is the one that is drawn, wherever its island grows', () => {
+  const ground = createGround(ball),
+    hill = [push(0, 0, 300), push(60, 0, 170, 2)];
+  for (const [x, y] of [
+    [480, 0],
+    [-470, 120],
+    [0, 500],
+    [350, -350],
+  ]) {
+    const pushes = [...hill, push(x, y, 240)],
+      islands = ground.raise(pushes),
+      found = new Set();
+    assert.equal(islands.length, 1);
+    for (let i = -260; i <= 260; i += 5)
+      for (let j = -260; j <= 260; j += 5) {
+        const p = sea.at(i, j),
+          level = ground.firmAt(pushes, p);
+        if (level) assert.equal(ground.levelAt(islands, p), level);
+        found.add(level);
+      }
+    // Shallow water, grass and the hill. The beach is too narrow there.
+    assert.deepEqual([...found].sort(), [0, 1, 3, 4]);
+  }
+});
+
 test('a long chain of islands does not have a bigger grid than a big island', () => {
   const ground = createGround(ball, { most: 90 }),
     chain = Array.from({ length: 14 }, (_, k) => push(k * 150 - 975, 0, 120)),

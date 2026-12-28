@@ -52,7 +52,7 @@ export function crearMundo(inicio: Escrito = INICIO) {
   const vecinos = computed(() => casas().map(quienVive));
 
   const plantas = computed(() => brotes(semillas(), islas(), plazas()));
-  const faroles = computed(() => luces(tramos(), plazas(), barrio(), islas()));
+  const faroles = computed(() => luces(camino(), muelles(), plazas(), barrio(), tierra(), islas()));
   const faros = computed(() => torres(islas(), casas()));
   const mojones = computed(() => medir(islas()));
   const detalle = computed(() =>

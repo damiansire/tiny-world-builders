@@ -275,7 +275,14 @@ export function createGround(
 ) {
   const { far, mapAt } = ball;
   /** The shore is not a circle, and the noise takes it farther out than `r`. */
-  const reach = 1 / (1 - rough);
+  const reach = 1 / (1 - rough),
+    /** How much farther than it is each place feels from a push. */
+    stretch = (p) => 1 + rough * (0.7 * noise(p, 34) + 0.3 * noise(p, 95));
+  /** What a push makes of the height `h`, `t` of the way from its middle to where it ends. */
+  function pushed(h, { high, sinks }, t) {
+    const goal = sinks ? Math.min(h, high) : Math.max(h, high);
+    return t < 1 ? h + (goal - h) * (1 - smooth(Math.max(0, (t - 0.45) / 0.55))) : h;
+  }
 
   function build(pushes) {
     const center = unit(pushes.reduce((s, b) => add(s, b.p, b.sinks ? 0 : b.r * b.r), [0, 0, 0])),
@@ -296,7 +303,8 @@ export function createGround(
     return { ...grid, lines };
   }
   /** One push, only over the part of the grid where it gets. `shore` keeps the noise of each place. */
-  function press({ map, n, step, radius, heights }, places, shore, { p: c, r, high, sinks }) {
+  function press({ map, n, step, radius, heights }, places, shore, push) {
+    const { p: c, r } = push;
     // Far from its middle a flat map is stretched.
     const away = Math.min(2.6, (radius + r) / ball.R),
       around = (r * reach * away) / Math.sin(away) / step + 1,
@@ -308,13 +316,8 @@ export function createGround(
         const k = j * n + i,
           d = far(places[k], c);
         if (d > r * reach) continue;
-        if (Number.isNaN(shore[k]))
-          shore[k] = 1 + rough * (0.7 * noise(places[k], 34) + 0.3 * noise(places[k], 95));
-        const t = (d / r) * shore[k];
-        if (t >= 1) continue;
-        const h = heights[k],
-          goal = sinks ? Math.min(h, high) : Math.max(h, high);
-        heights[k] = h + (goal - h) * (1 - smooth(Math.max(0, (t - 0.45) / 0.55)));
+        if (Number.isNaN(shore[k])) shore[k] = stretch(places[k]);
+        heights[k] = pushed(heights[k], push, (d / r) * shore[k]);
       }
   }
 
@@ -363,12 +366,26 @@ export function createGround(
     }
     return h;
   }
+  const levelOf = (h) => levels.filter((u) => h >= u).length;
   /** 0 is the open sea, and from there one more for each of the levels. So 1 is shallow, and water is under 2. */
-  const levelAt = (islands, p) => {
-    const h = heightAt(islands, p);
-    return levels.filter((u) => h >= u).length;
-  };
-  return { levels, raise, heightAt, levelAt };
+  const levelAt = (islands, p) => levelOf(heightAt(islands, p));
+  /**
+   * The level at `p` from the pushes and not from a grid, or 0 if there is another one less than a cell away. The grid
+   * of an island moves a bit when it grows, also far from there, and this does not: it is to choose a place that stays.
+   */
+  function firmAt(pushes, p) {
+    const level = (q) => {
+        const s = stretch(q);
+        return levelOf(pushes.reduce((h, b) => pushed(h, b, (far(q, b.p) / b.r) * s), 0));
+      },
+      { at } = mapAt(p),
+      side = [0, 1, 2, 3, 4, 5].map((k) => (k * Math.PI) / 3),
+      own = level(p);
+    return side.every((a) => level(at(1.5 * cell * Math.cos(a), 1.5 * cell * Math.sin(a))) === own)
+      ? own
+      : 0;
+  }
+  return { levels, raise, heightAt, levelAt, firmAt };
 }
 
 /** A rock or a puddle of three cells or less gives no line that can be seen: it is taken out of the heights too. */

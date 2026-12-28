@@ -1,14 +1,15 @@
 import { azar } from '../../../drawings/azar';
 import { estaSobre, rodea } from './contornos';
-import { R, hacia, ir, lejos, llevar, mapa, punto, ruido, unidad, type V3 } from './esfera';
+import { R, hacia, ir, lejos, llevar, mapa, punto, ronda, ruido, unidad, type V3 } from './esfera';
 import { cortar } from './herramientas/borrar';
 import { INICIO, OBRAS, PASO, en } from './inicio';
+import { firmeEn } from './levantar';
 import type { Motas } from './motas';
-import { crearMundo } from './mundo';
+import { crearMundo, type Mundo } from './mundo';
 import { CALADO, crearNave } from './nave';
 import { ANCHO } from './partir';
 import { crearPlatos } from './platos';
-import { ALTURA, ES_ARENA, ES_BAJO, ES_PASTO, altoEn, nivelEn } from './suelo';
+import { ALTURA, ES_ARENA, ES_BAJO, ES_PASTO, altoEn, nivelDe, nivelEn } from './suelo';
 import type { Casa, Empuje, Escrito, Trazo } from './tipos';
 
 const VACIO: Escrito = { tierra: [], casas: [], camino: [], semillas: [] };
@@ -379,6 +380,130 @@ describe('what a path turns into', () => {
     m.tierra.update((l) => [...l, otra]);
     expect(m.muelles().length).toBe(0);
     expect(m.puentes().length).toBe(1);
+  });
+
+  it('lamps that only change where the hand is, and never far from it', () => {
+    const cerca = [[420, -130], [420, -10], [460, -170], [540, -210], [540, 20]], // prettier-ignore
+      lejanos = [[-560, -200], [-560, 100], [-300, 420], [100, 480]], // prettier-ignore
+      sube = (m: Mundo, p: V3) => m.tierra.update((l) => [...l, { ...empuje(0, 0, 190, 1.05), p }]);
+    // Land beside a path takes its shore to many places, and then the island grows somewhere else.
+    for (const [x, y] of cerca)
+      for (const [fx, fy] of lejanos) {
+        const m = crearMundo(),
+          lejano = en(fx, fy),
+          hay = () => m.faroles().filter((f) => lejos(f.p, lejano) > 320);
+        sube(m, en(x, y));
+        const antes = hay();
+        sube(m, lejano);
+        expect(hay(), `${x},${y} ${fx},${fy}`).toEqual(antes);
+        // The foot of each one is on the ground that is drawn there, and not beside a border. A pier is over the water.
+        const piso = m.faroles().filter((f) => !m.muelles().some((o) => f.id === `f${o.id}`));
+        expect(piso.length).toBeGreaterThan(2);
+        for (const f of piso)
+          expect([nivelEn(f.p, m.islas()), firmeEn(f.p, m.tierra())].map((n) => ALTURA[n])).toEqual(
+            [f.alto, f.alto],
+          );
+      }
+  });
+
+  it('a lamp every so often, at one side of a path and at the other', () => {
+    const m = mundo({
+        tierra: [empuje(0, 0, 700), empuje(150, 0, 260, 2)],
+        camino: [camino([-450, 0], [420, 0])],
+      }),
+      faroles = m.faroles(),
+      lados = faroles.map((f) => Math.sign(MAR.xy(f.p)[1]));
+    expect(faroles.length).toBeGreaterThan(3);
+    lados.slice(1).forEach((l, k) => expect(l).toBe(-lados[k]));
+  });
+
+  it('no lamp beside its stairs, wherever the hill is', () => {
+    const pasa = camino([-450, 0], [420, 0]);
+    for (const x of [-170, 60, 90, 150]) {
+      const m = mundo({ tierra: [empuje(0, 0, 700), empuje(x, 0, 260, 2)], camino: [pasa] });
+      expect(m.escaleras().length).toBe(2);
+      expect(m.faroles().length).toBeGreaterThan(2);
+      for (const e of m.escaleras())
+        for (const f of m.faroles()) expect(lejos(f.p, e.p), `${x}`).toBeGreaterThan(2 * ANCHO);
+    }
+  });
+
+  it('firm ground is the one that is drawn, wherever its island grows', () => {
+    // The shore is not the same in two places of the ball.
+    const lugares = [[0, 0], [900, 200], [-300, 1100]], // prettier-ignore
+      crece = [[480, 0], [-470, 120], [0, 500], [350, -350]]; // prettier-ignore
+    for (const [cx, cy] of lugares)
+      for (const [x, y] of crece) {
+        const m = mundo({
+          tierra: [
+            empuje(cx, cy, 300),
+            empuje(cx + 60, cy, 170, 2),
+            empuje(cx - 90, cy + 60, 110, 0.02, true),
+            empuje(cx + x, cy + y, 240),
+          ],
+        });
+        expect(m.islas().length).toBe(1);
+        const firmes = new Set<number>();
+        for (let r = 0; r < 260; r += 4)
+          for (const p of ronda(MAR.p(cx, cy), r, 24)) {
+            const nivel = firmeEn(p, m.tierra());
+            if (nivel) expect(nivelEn(p, m.islas())).toBe(nivel);
+            firmes.add(nivel);
+          }
+        expect([...firmes].sort()).toEqual([0, 2, 3]);
+      }
+  });
+
+  it('no lamp of a square over the water around it', () => {
+    const cruce = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => camino([0, 0], [x * 200, y * 200])), // prettier-ignore
+      deLaPlaza = (r: number) => {
+        const m = mundo({ tierra: [empuje(0, 0, r)], camino: cruce });
+        expect(m.plazas()[0].brazos).toBe(4);
+        return m.faroles().filter((f) => f.id.startsWith('fz')).length;
+      };
+    expect([130, 400].map(deLaPlaza)).toEqual([0, 2]);
+  });
+
+  it('lamps that stay where they were when the eraser cuts the path far from them', () => {
+    const m = mundo({
+      tierra: [-500, 0, 500].map((x) => empuje(x, 0, 230)),
+      camino: [camino([-620, 0], [620, 0])],
+    });
+    // Before the first bridge, and then what was left, before the second one.
+    for (const x of [-540, -40]) {
+      const lejanos = () => m.faroles().filter((f) => MAR.xy(f.p)[0] > x + 160),
+        antes = lejanos();
+      m.camino.update((l) => l.flatMap((t) => cortar(t, MAR.p(x, 0), () => ++id)));
+      expect(antes.length).toBeGreaterThan(0);
+      expect(lejanos(), `${x}`).toEqual(antes);
+    }
+    expect(m.camino().length).toBe(3);
+  });
+
+  it('lamps that are not near one another, nor on a house, and each one has its name', () => {
+    const tierra = [empuje(0, 0, 700)],
+      caminos = [-60, 0, 60].map((y) => camino([-400, y], [400, y])),
+      solo = mundo({ tierra, camino: caminos }).faroles();
+    const enUno = { ...casa(0, 0), p: solo[1].p };
+    for (const faroles of [solo, mundo({ tierra, camino: caminos, casas: [enUno] }).faroles()]) {
+      expect(faroles.length).toBeGreaterThan(3);
+      expect(new Set(faroles.map((f) => f.id)).size).toBe(faroles.length);
+      faroles.forEach((f, k) => {
+        for (const o of faroles.slice(k + 1)) expect(lejos(f.p, o.p)).toBeGreaterThanOrEqual(120);
+        if (faroles !== solo) expect(lejos(f.p, enUno.p)).toBeGreaterThan(enUno.ancho * 0.6);
+      });
+    }
+  });
+
+  it('lamps on any even ground, also when its height is almost the one of another level', () => {
+    const pasa = camino([-260, 0], [260, 0]);
+    for (const alto of [0.5, 0.6, 1.45, 1.55, 2.45]) {
+      const altos = mundo({ tierra: [empuje(0, 0, 700, alto)], camino: [pasa] })
+        .faroles()
+        .map((f) => f.alto);
+      expect(altos.length, `${alto}`).toBeGreaterThan(1);
+      expect(new Set(altos), `${alto}`).toEqual(new Set([ALTURA[nivelDe(alto)]]));
+    }
   });
 
   it('stairs up and down a hill', () => {
