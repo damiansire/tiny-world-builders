@@ -259,6 +259,65 @@ describe('the page of a world', () => {
     await page.viewport(innerWidth, innerHeight);
   });
 
+  it('leaves the middle to the world on a phone on its side: the variants go in the bar, beside the tools', async () => {
+    const six = ['Navegar', 'Tierra', 'Casa', 'Camino', 'Plantar', 'Borrar'],
+      five = ['Mueble', 'Luz', 'Ventana', 'Cuarto', 'Borrar'],
+      inEnglish = ['Furniture', 'Light', 'Window', 'Room', 'Erase'],
+      variants = (...names: string[]) => names.map((name) => ({ id: name, name })),
+      // The widest that there are: the most tools, and the most variants.
+      full = [
+        { names: six, variants: variants('Estirar', 'Subir o bajar') },
+        { names: ['Sail', 'Land', 'House', 'Path', 'Plant', 'Erase'], variants: variants('Gem', 'Mushroom', 'Workshop') }, // prettier-ignore
+        { names: five, variants: variants('Colgante', 'De pie', 'Farol', 'Guirnalda') },
+        { names: inEnglish, variants: variants('Hanging', 'Standing', 'Lantern', 'String') },
+      ],
+      { innerWidth, innerHeight } = window;
+    for (const { names, variants } of full) {
+      const [first, second, ...others] = names.map((name) => ({ id: name, name, icon: '', hint: 'Tap the ground' })), // prettier-ignore
+        tools = [first, { ...second, variants }, ...others],
+        { fixture, host } = await open({ ...plain, tools }),
+        box = (e: Element) => e.getBoundingClientRect(),
+        places = () => [...host.querySelectorAll('[data-tool]')].map((b) => box(b).left);
+      for (const [w, h] of [
+        [640, 310],
+        [667, 331],
+        [767, 298],
+        [844, 340],
+        [1200, 400],
+      ]) {
+        await page.viewport(w, h);
+        frame.choose(first.id);
+        await fixture.whenStable();
+        const before = places();
+        frame.choose(second.id);
+        await fixture.whenStable();
+        // A tool stays where it was, whether the one in the hand has variants or not.
+        expect(places()).toEqual(before);
+        const bar = box(host.querySelector('app-toolbar')!);
+        for (const spacing of ['0', '0.5px']) {
+          // The tools first, and then the variants.
+          const buttons = ['app-toolbar', '.variants'].flatMap((bar) => [...host.querySelectorAll<HTMLElement>(`${bar} button`)]); // prettier-ignore
+          for (const b of buttons) {
+            b.style.letterSpacing = spacing;
+            const name = b.querySelector('span');
+            if (name)
+              expect(box(name).width, `${w} ${spacing} ${name.textContent}`).toBeLessThanOrEqual(
+                box(b).width,
+              );
+          }
+          buttons.map(box).forEach((b, k, all) => {
+            const which = `${w}x${h} ${spacing} ${buttons[k].textContent.trim()}`;
+            expect(b.top, which).toBeGreaterThanOrEqual(bar.top);
+            expect(b.bottom, which).toBeLessThanOrEqual(bar.bottom);
+            expect(b.right, which).toBeLessThanOrEqual(all[k + 1]?.left ?? w);
+          });
+        }
+      }
+      TestBed.resetTestingModule();
+    }
+    await page.viewport(innerWidth, innerHeight);
+  });
+
   it('takes a variant out of the drawer with a tap or dragging it, and gives it back', async () => {
     const { fixture, host } = await open(),
       item = (id: string) => host.querySelector<HTMLElement>(`app-drawer [data-variant=${id}]`)!,

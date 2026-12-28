@@ -72,10 +72,12 @@ button svg {
 ::view-transition-old(top-bar):only-child {
   animation: 350ms ease-out both reverse from-above;
 }
-::view-transition-new(tools):only-child {
+::view-transition-new(tools):only-child,
+::view-transition-new(variants):only-child {
   animation: 350ms ease-out both from-below;
 }
-::view-transition-old(tools):only-child {
+::view-transition-old(tools):only-child,
+::view-transition-old(variants):only-child {
   animation: 350ms ease-out both reverse from-below;
 }
 @keyframes through {
