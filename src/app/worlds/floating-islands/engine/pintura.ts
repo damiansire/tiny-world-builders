@@ -5,12 +5,13 @@ import type { crearCosas } from './cosas';
 import type { Mundo } from './mundo';
 import { OBRAS } from './obras';
 import { sombraDeCasa } from './casas';
+import { juntas, loQueCambia } from './parche';
 import { pintarIsla, type Capa, type Nivel, type Sombra } from './pintar';
 import { PLANTAS } from './plantas';
 import type { Estampa } from './estampas';
 import type { Cosa } from './cosas';
 import { ALTO, K, dentro, hash } from './suelo';
-import type { Isla, Linea, Punto } from './tipos';
+import type { Caja, Isla, Linea, Punto } from './tipos';
 
 /** How an island floats. It outlives the island: one that grew goes on from where it was. */
 export interface Vaiven {
@@ -27,6 +28,10 @@ export interface Vaiven {
 export interface Hoja extends Estampa {
   readonly cw: number;
   readonly ch: number;
+  /** A new one each time that it is painted, also when only a part of it was. */
+  readonly vez: number;
+  /** When it was only a part: the one that it was before, and where it is different. */
+  readonly parche: { readonly de: number; readonly zona: Caja } | null;
 }
 export interface Pintada {
   readonly firma: number;
@@ -34,8 +39,10 @@ export interface Pintada {
   readonly capa: Capa;
   readonly vaiven: Vaiven;
   hoja: Hoja | null;
-  /** The scale at which it was painted. */
+  /** The scale at which it was painted, or 0 when it has to be painted again. */
   escala: number;
+  /** Where its picture is not as it has to be. Without it, all of it. */
+  zona: Caja | null;
 }
 /** No picture is bigger than this: a phone does not have memory for it. */
 const TOPE_DE_PIXELES = 11e6;
@@ -52,6 +59,7 @@ export function crearPintura(
     pintadas: Pintada[] = [],
     pendientes: Pintada[] = [],
     siguiente = 1,
+    veces = 0,
     descansa = 0,
     res = 1;
   const libres: HTMLCanvasElement[] = [];
@@ -98,6 +106,13 @@ export function crearPintura(
     return Math.min(res, Math.sqrt(TOPE_DE_PIXELES / ((x1 - x0) * (y1 - y0))));
   }
   function pintar(p: Pintada): void {
+    const { hoja } = p;
+    if (hoja && p.zona && Math.abs(hoja.cw / hoja.w - escalaDe(p.isla)) < 1e-6) {
+      p.hoja = remendar(p, hoja, p.zona);
+      p.escala = escalaDe(p.isla);
+      p.zona = null;
+      return;
+    }
     const { x0, x1, y0, y1 } = cajaDe(p.isla),
       e = escalaDe(p.isla),
       cw = Math.ceil((x1 - x0) * e),
@@ -117,13 +132,50 @@ export function crearPintura(
     }
     g.setTransform(e, 0, 0, e, -x0 * e, -y0 * e);
     pintarIsla(g, p.isla, p.capa, p.vaiven.n, conSombras ? undefined : 'transparent');
-    const vieja = p.hoja;
-    if (vieja && !pintadas.some((o) => o !== p && o.hoja === vieja)) {
-      libres.push(vieja.c);
+    if (hoja && !pintadas.some((o) => o !== p && o.hoja === hoja)) {
+      libres.push(hoja.c);
       if (libres.length > 3) libres.shift();
     }
-    p.hoja = { c, cw, ch, x: x0, y: y0, w: cw / e, h: ch / e };
+    p.hoja = { c, cw, ch, x: x0, y: y0, w: cw / e, h: ch / e, vez: ++veces, parche: null };
     p.escala = e;
+    p.zona = null;
+  }
+  /** Paints again only what changed, on the same picture. */
+  function remendar({ isla, capa, vaiven }: Pintada, hoja: Hoja, zona: Caja): Hoja {
+    const { c, cw, ch, x, y, w } = hoja,
+      e = cw / w,
+      g = c.getContext('2d')!,
+      // In whole pixels: the edge of the patch is not seen.
+      px = Math.max(0, Math.floor((zona.x0 - x) * e)),
+      py = Math.max(0, Math.floor((zona.y0 - y) * e)),
+      pw = Math.min(cw, Math.ceil((zona.x1 - x) * e)) - px,
+      ph = Math.min(ch, Math.ceil((zona.y1 - y) * e)) - py;
+    if (pw <= 0 || ph <= 0) return hoja;
+    const entera = {
+      x0: x + px / e,
+      y0: y + py / e,
+      x1: x + (px + pw) / e,
+      y1: y + (py + ph) / e,
+    };
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.beginPath();
+    g.rect(px, py, pw, ph);
+    g.clip();
+    g.clearRect(px, py, pw, ph);
+    g.setTransform(e, 0, 0, e, -x * e, -y * e);
+    pintarIsla(g, isla, capa, vaiven.n, conSombras ? undefined : 'transparent', entera);
+    g.restore();
+    return { ...hoja, vez: ++veces, parche: { de: hoja.vez, zona: entera } };
+  }
+  /** Where the picture that there is differs from what it has to be, when it is worth to keep it. */
+  function zonaDe(isla: Isla, capa: Capa, vieja: Pintada | undefined): Caja | null {
+    if (!vieja?.hoja || vieja.isla !== isla || vieja.hoja.w <= 0) return null;
+    // One that is still waiting has its own.
+    if (!vieja.escala && !vieja.zona) return null;
+    if (vieja.escala && vieja.escala !== escalaDe(isla)) return null;
+    const cambia = loQueCambia(vieja.capa, capa, isla.lomas.length > 0);
+    return cambia && vieja.zona ? juntas(cambia, vieja.zona) : (cambia ?? vieja.zona);
   }
 
   const parar = onChange(() => {
@@ -146,6 +198,7 @@ export function crearPintura(
         vaiven,
         hoja: igual?.hoja ?? porNumero.get(vaiven.n)?.hoja ?? null,
         escala: igual?.escala ?? 0,
+        zona: igual ? igual.zona : zonaDe(isla, capa, porNumero.get(vaiven.n)),
       };
       pintadas.push(p);
       if (p.escala !== escalaDe(isla)) pendientes.push(p);
@@ -268,6 +321,7 @@ function firmaDe(
   lineas(hoyos);
   lineas(lomas.map((l) => l.puntos));
   lineas(bajo.agua as Linea[]);
+  lineas(bajo.honda as Linea[]);
   suma(bajo.caminos.length);
   for (const c of bajo.caminos) linea(c.puntos);
   for (const { plazas, sombras, silvestre } of [bajo, alto]) {

@@ -205,10 +205,15 @@ Do this from the beginning. It is hard to add later.
 
 - **One picture for each island** with all that does not move, painted again only when its signature (a number
   made from its shape and what is on it) changes. A frame only stamps it.
+- **When its shape is the same, paint again only the box that changed.** A path that grows changes its last stones,
+  and an island is thousands of strokes. Compare what was painted with what there is now, join the boxes of what is
+  not in both, clip the same canvas to it (in whole pixels), clear it, and paint skipping what does not touch it. Each
+  thing needs its box with everything that sticks out: grass, sand, ink. In the middle of the grass, the rock and the
+  shore can be skipped whole. Test it: painted in steps and painted at once have to be the same picture.
 - **One picture for each kind of thing** (each tree, each house by its size and floors). Paint at the scale of
   the view, and again when a zoom ends, not during it. Meanwhile, stretch the old one.
-- **A budget for each frame:** some 9 ms to paint again what changed, the nearest first. A big island
-  takes longer than that alone: then wait three times what it took before painting it again, and fill the new
+- **A budget for each frame:** some 9 ms to paint again what changed, the nearest first. A big island that
+  changed its shape takes longer than that alone: then wait three times what it took before painting it again, and fill the new
   land with a flat color until its picture arrives.
 - Put a limit to the size of a picture, about 11 million pixels, and to `devicePixelRatio`, 2. Phones run out
   of memory without a warning. Use the big canvases again instead of making new ones.
