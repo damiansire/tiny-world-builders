@@ -8,6 +8,11 @@ export const TEXTS = inLanguage({
     code: 'Code',
     codeTitle: 'The code of this page, on GitHub',
     tools: 'Tools',
+    start: {
+      title: 'Tiny World Builders',
+      choose: 'Pick a world and build it by hand',
+      worlds: 'All the worlds',
+    },
     worlds: {
       open: 'Worlds',
       title: 'All the worlds',
@@ -43,6 +48,11 @@ export const TEXTS = inLanguage({
     code: 'Código',
     codeTitle: 'El código de esta página, en GitHub',
     tools: 'Herramientas',
+    start: {
+      title: 'Tiny World Builders',
+      choose: 'Elige un mundo y constrúyelo a mano',
+      worlds: 'Todos los mundos',
+    },
     worlds: {
       open: 'Mundos',
       title: 'Todos los mundos',

@@ -53,3 +53,44 @@ button svg {
   height: 100%;
   touch-action: none;
 }
+/*
+ * Into a world: whoever opens it goes through the tiles, the dark goes away and the bars come in. What is behind is
+ * already that world. Out of it, the same the other way.
+ */
+::view-transition-group(*) {
+  animation-duration: 600ms;
+}
+::view-transition-old(start):only-child {
+  animation: 450ms ease-in both through;
+}
+::view-transition-new(start):only-child {
+  animation: 450ms ease-in both reverse through;
+}
+::view-transition-new(top-bar):only-child {
+  animation: 350ms ease-out both from-above;
+}
+::view-transition-old(top-bar):only-child {
+  animation: 350ms ease-out both reverse from-above;
+}
+::view-transition-new(tools):only-child {
+  animation: 350ms ease-out both from-below;
+}
+::view-transition-old(tools):only-child {
+  animation: 350ms ease-out both reverse from-below;
+}
+@keyframes through {
+  to {
+    opacity: 0;
+    scale: 1.5;
+  }
+}
+@keyframes from-above {
+  from {
+    translate: 0 -100%;
+  }
+}
+@keyframes from-below {
+  from {
+    translate: 0 100%;
+  }
+}

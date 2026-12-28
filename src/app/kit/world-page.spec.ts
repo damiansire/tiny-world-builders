@@ -1,7 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
-import { RouterTestingHarness } from '@angular/router/testing';
+import { provideRouter } from '@angular/router';
 import { page } from 'vitest/browser';
 import type { Frame } from './frame';
 import { TEXTS } from './texts';
@@ -107,29 +106,6 @@ describe('the page of a world', () => {
     await toggle;
     await fixture.whenStable();
     expect(main.inert).toBe(false);
-  });
-
-  it('shows all the worlds first to whoever comes to the site, and not to one of them', async () => {
-    const data = { id: 'some-world', world: plain, worlds: [{ id: 'some-world', name: 'Some' }] },
-      shown = async (url: string) => {
-        TestBed.resetTestingModule();
-        TestBed.configureTestingModule({
-          providers: [
-            provideRouter(
-              [
-                { path: 'some-world', component: WorldPage, data },
-                { path: '**', redirectTo: 'some-world' },
-              ],
-              withComponentInputBinding(),
-            ),
-          ],
-        });
-        const { fixture } = await RouterTestingHarness.create(url);
-        await fixture.whenStable();
-        return fixture.nativeElement.querySelector('nav').matches(':popover-open');
-      };
-    expect(await shown('/')).toBe(true);
-    expect(await shown('/some-world')).toBe(false);
   });
 
   it('has a dial only when the world brings one', async () => {

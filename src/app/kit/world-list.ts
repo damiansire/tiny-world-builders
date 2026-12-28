@@ -2,20 +2,21 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  afterNextRender,
   computed,
   inject,
   input,
   output,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { TEXTS } from './texts';
 
-/** What a link to a world needs. Its picture is `public/worlds/<id>.webp`. */
+/** What a link to a world needs. Its pictures are `public/worlds/<id>.webp` and `<id>-wide.webp`. */
 export interface WorldLink {
   readonly id: string;
   readonly name: string;
+  /** Brings its code, to have it before it is opened. */
+  load?(): Promise<unknown>;
 }
 
 /** The button of all the worlds, with their pictures, and the name of the one that is open. */
@@ -171,13 +172,6 @@ export class WorldList {
   protected readonly name = computed(() => this.worlds().find((w) => w.id === this.id())?.name);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly list = viewChild.required<ElementRef<HTMLElement>>('list');
-
-  constructor() {
-    // Whoever comes to the site, and not to one of its worlds, sees all of them first.
-    const visit = inject(Router).currentNavigation(),
-      sent = visit?.finalUrl && visit.finalUrl.toString() !== visit.initialUrl.toString();
-    if (sent) afterNextRender(() => this.list().nativeElement.showPopover());
-  }
 
   /** Some versions of Safari for phones do not close a list that is touched outside. */
   protected outside(e: Event): void {
