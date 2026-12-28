@@ -224,9 +224,18 @@ there, the bridges included.
 | A seed: how high it fell, and what is around     | Coral, water lilies, a palm tree, a pine          |
 | Something new near the ship, the whale or a buoy | They make room                                    |
 
+- Water is crossed only where it goes from one edge of the path to the other. When it is shorter than the path is wide,
+  follow it inside of that width, some steps before and after too: a channel may cross at an angle. The tip of a pond
+  that ends under the path is ground, or there are stones on a dry path, that come and go when the island grows far
+  from there. Leaving out all the short ones is worse.
+- When a tip is ground, the middle of that stretch of path may be over water. Do not look for the island that carries
+  the path only there, or that stretch is not painted.
 - Give each derived thing a key from what made it. That is how you know which one is new, to make it grow, and which
   one was there. Do not put its place in the key: stairs that move a step with the ground are the same ones, and so is
-  the bridge of a path that was cut somewhere else. Going back is not a birth: with undo nothing grows.
+  the bridge of a path that was cut somewhere else. Each place of a path remembers only the last thing that it was a part
+  of. What is worked out together chooses together: first the one that keeps more of its places, and water never takes a
+  key of the ground. If not, something new takes the key of what was there. Going back is not a birth: with undo nothing
+  grows.
 - The first time that a rule happens say it in one line, **with the finger up**: a path that is still crossing the
   water looks like a pier.
 - The variation of each thing comes from its number, never from where it is in the list.

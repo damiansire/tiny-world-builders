@@ -183,7 +183,7 @@ function sitio(g: readonly Empuje[]): { readonly c: V3; readonly rad: number } {
 
 /** The islands of some pushes. The ones that nobody touched are the same objects as the last time. */
 export function crearLevantar(): (empujes: readonly Empuje[]) => readonly Isla[] {
-  const nombrar = crearNombres('i');
+  const nombrar = crearNombres();
   let hechas = new Map<string, Isla>(),
     grillas = new Map<string, Grilla>(),
     numero = 0;
@@ -199,23 +199,15 @@ export function crearLevantar(): (empujes: readonly Empuje[]) => readonly Isla[]
         donde = [...c, rad].join();
       return { g, c, rad, suyos, clave, donde, ya: antes.get(clave) };
     });
-    const usados = new Set(planes.flatMap(({ ya }) => ya?.nombre ?? []));
-    for (const { g, c, rad, suyos, clave, donde, ya } of planes) {
+    const nombres = nombrar(
+      planes.filter(({ ya }) => !ya).map(({ g }) => ({ letra: 'i', lugares: g.map((b) => b.p) })),
+      new Set(planes.flatMap(({ ya }) => ya?.nombre ?? [])),
+    );
+    let n = 0;
+    for (const { c, rad, suyos, clave, donde, ya } of planes) {
       const grilla = tendidas.get(donde) ?? tender(c, rad);
       grillas.set(donde, grilla);
-      hechas.set(
-        clave,
-        ya ??
-          levantarUna(
-            grilla,
-            nombrar(
-              g.map((b) => b.p),
-              usados,
-            ),
-            ++numero,
-            suyos,
-          ),
-      );
+      hechas.set(clave, ya ?? levantarUna(grilla, nombres[n++], ++numero, suyos));
     }
     return [...hechas.values()];
   };
