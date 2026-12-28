@@ -14,6 +14,8 @@ export interface Empuje {
   readonly r: number;
   readonly alto: number;
   readonly baja: boolean;
+  /** The stroke that made it, when it made a row of them. */
+  readonly trazo?: number;
 }
 export interface Trazo {
   readonly id: number;

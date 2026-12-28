@@ -140,7 +140,22 @@ ground.levelAt(islands, p); // 0 in the open sea, 1 where it is shallow, 2 on th
 - `cell` is the distance between two places of the grid, 12.5. With 16 it costs half, for a bit less detail. `most` is
   how many there are on a side, so a long chain of islands does not cost more than a big one.
 
-**The gesture:**
+**Give two ways to use the land, and let the first one stretch it.** People want a bigger island before they want a
+mountain, and a drag to the side that does nothing looks broken.
+
+**To stretch:**
+
+- The stroke is a row of pushes along the way of the hand, all as high as the ground where it began. From the sea or a
+  beach, as high as a meadow. With `r` 115, one every 50 units.
+- Leave out the ones where there was that much ground already, all around: a stroke inside of the island writes
+  nothing, and the label says to go outwards. Leave out too the ones that fall on another one of the same stroke.
+- Each one comes up in a third of a second, so that the land follows the hand. It never begins higher than where it
+  ends: on the slope of a hill that would be a peak that comes and goes.
+- A hill does not go over the ground of a building that stays, and with a mouse the label says it before the press.
+- They all keep the number of the stroke. The eraser takes the nearest one and the ones of its row that are less than
+  `r` away: with only one of them gone, the others fill its place and nothing is seen.
+
+**To raise or to sink:**
 
 - `begin`: keep the place, how high it was (`before`) and the pixel. Write nothing.
 - `move`: `goal = before + how far up the hand went / (12 % of the height of the screen)`. One push, that is replaced

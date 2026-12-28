@@ -10,7 +10,7 @@ export const TEXTS = inLanguage({
       },
       tierra: {
         name: 'Land',
-        hint: 'Drag up to pull land out of the sea. Drag down to sink it.',
+        hint: 'Drag from an island to the sea to stretch it. In the open sea, a new one is born.',
       },
       casa: {
         name: 'House',
@@ -25,12 +25,19 @@ export const TEXTS = inLanguage({
     },
     sailWithFinger:
       'Hold a finger down and the ship goes there. Two fingers go up until the whole planet is seen.',
+    /** The hint of the other way to use the land. */
+    pull: 'Drag up to pull a hill out of the ground or the sea. Drag down to sink it.',
+    ways: { estirar: 'Stretch', levantar: 'Raise or sink' },
     styles: { gema: 'Gem', hongo: 'Mushroom', taller: 'Workshop' },
     move: {
       finger: 'Two fingers move the view and bring it closer. To go far, sail.',
       mouse: 'The right button or the arrow keys move the view, and the wheel brings it closer.',
     },
     land: {
+      stretch: 'Stretch from here',
+      outwards: 'Drag outwards',
+      grows: 'The land grows',
+      fresh: 'New land',
       island: 'New island',
       both: 'Up or down',
       peak: 'From here, only down',
@@ -84,7 +91,7 @@ export const TEXTS = inLanguage({
       vecino: 'There is a new house: somebody comes to live in it',
       planta: 'You sow, and the place decides what grows',
       hundida: 'The ground went under the sea: the water comes in',
-      isla: 'You pulled land up: its beach and its foam come alone',
+      isla: 'You gave the land its shape: its beach and its foam come alone',
     },
   },
   es: {
@@ -95,7 +102,7 @@ export const TEXTS = inLanguage({
       },
       tierra: {
         name: 'Tierra',
-        hint: 'Arrastra hacia arriba para sacar tierra del mar. Hacia abajo, se hunde.',
+        hint: 'Arrastra desde una isla hacia el mar para estirarla. En mar abierto nace una nueva.',
       },
       casa: {
         name: 'Casa',
@@ -107,12 +114,18 @@ export const TEXTS = inLanguage({
     },
     sailWithFinger:
       'Deja el dedo apoyado y el barco va hacia ahí. Con dos dedos subes hasta ver el planeta entero.',
+    pull: 'Arrastra hacia arriba para levantar una loma del suelo o del mar. Hacia abajo, se hunde.',
+    ways: { estirar: 'Estirar', levantar: 'Subir o bajar' },
     styles: { gema: 'Gema', hongo: 'Hongo', taller: 'Taller' },
     move: {
       finger: 'Con dos dedos te mueves y te acercas. Para ir lejos, navega.',
       mouse: 'Te mueves con el botón derecho o las flechas, y te acercas con la rueda.',
     },
     land: {
+      stretch: 'Estira desde aquí',
+      outwards: 'Arrastra hacia afuera',
+      grows: 'La tierra crece',
+      fresh: 'Tierra nueva',
       island: 'Isla nueva',
       both: 'Sube o baja',
       peak: 'De aquí solo baja',
@@ -166,7 +179,7 @@ export const TEXTS = inLanguage({
       vecino: 'Hay una casa nueva: llega alguien a vivir',
       planta: 'Tú siembras y el lugar decide qué crece',
       hundida: 'El suelo quedó bajo el mar: entra el agua',
-      isla: 'Levantaste tierra: la playa y la espuma salen solas',
+      isla: 'Le diste forma a la tierra: la playa y la espuma salen solas',
     },
   },
 });
