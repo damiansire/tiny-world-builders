@@ -69,51 +69,23 @@ describe('the page of a world', () => {
     expect(mounted.destroy).toHaveBeenCalledTimes(1);
   });
 
-  it('opens every link in another tab, so that nobody loses their world', async () => {
-    const { host } = await open(),
-      links = [...host.querySelectorAll('a:not(nav a)')] as HTMLAnchorElement[];
-    expect(links.length).toBe(2);
-    for (const link of links) expect(link.target).toBe('_blank');
-  });
-
-  it('goes to another world, and leaves this one open when something was made', async () => {
+  it('goes to all the worlds, and leaves this one open when something was made', async () => {
     const { fixture, host } = await open(),
-      button = host.querySelector<HTMLElement>('.open')!,
-      list = host.querySelector<HTMLElement>('nav')!,
-      links = [...list.querySelectorAll('a')];
+      [worlds, ...others] = host.querySelectorAll('a');
     expect(host.querySelector('h1')!.textContent).toBe('Some world');
-    expect(list.matches(':popover-open')).toBe(false);
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/some-world', '/another']);
-    expect(links.map((a) => a.target)).toEqual(['', '']);
-    const main = host.querySelector('main')!,
-      toggled = () => new Promise((ok) => list.addEventListener('toggle', ok, { once: true }));
-    let toggle = toggled();
-    button.click();
-    await toggle;
-    await fixture.whenStable();
-    expect(list.matches(':popover-open')).toBe(true);
-    // The keys are for the list, and the click that closes it does not reach the world.
-    press('ArrowLeft');
-    expect(mounted.pan).not.toHaveBeenCalled();
-    expect(main.inert).toBe(true);
+    expect(worlds.getAttribute('href')).toBe('/');
+    expect(worlds.target).toBe('');
+    // The others are not of this page: nobody loses their world for them.
+    expect(others.map((a) => a.target)).toEqual(['_blank', '_blank']);
     mounted.canUndo.set(true);
     await fixture.whenStable();
-    // The one that is already open is not opened again.
-    expect(links.map((a) => a.target)).toEqual(['', '_blank']);
-    expect(list.textContent).toContain(TEXTS.worlds.stays);
-    toggle = toggled();
-    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-    await toggle;
-    await fixture.whenStable();
-    expect(main.inert).toBe(false);
+    expect(worlds.target).toBe('_blank');
+    expect(worlds.title).toBe(TEXTS.worlds.stays);
   });
 
   it('has a dial only when the world brings one', async () => {
-    const { host } = await open();
-    expect(host.querySelector('app-dial')).toBeNull();
-  });
-
-  it('does not let the click that closes the list move the dial', async () => {
+    expect((await open()).host.querySelector('app-dial')).toBeNull();
+    TestBed.resetTestingModule();
     const dial = {
       names: { dial: 'Tide', run: 'Go', stop: 'Stop' },
       min: 0,
@@ -128,15 +100,8 @@ describe('the page of a world', () => {
       run: vi.fn(),
       paint: vi.fn(),
     } satisfies Dial;
-    const { fixture, host } = await open({ ...plain, mount: () => ({ ...mounted, dial }) }),
-      shown = host.querySelector<HTMLElement>('app-dial')!,
-      list = host.querySelector<HTMLElement>('nav')!;
-    expect(shown.inert).toBe(false);
-    const toggled = new Promise((ok) => list.addEventListener('toggle', ok, { once: true }));
-    host.querySelector<HTMLElement>('.open')!.click();
-    await toggled;
-    await fixture.whenStable();
-    expect(shown.inert).toBe(true);
+    const { host } = await open({ ...plain, mount: () => ({ ...mounted, dial }) });
+    expect(host.querySelector('app-dial')).not.toBeNull();
   });
 
   it('has the tools that the world offers now, in the bar and in the keys', async () => {
@@ -268,11 +233,15 @@ describe('the page of a world', () => {
         const r = b.getBoundingClientRect();
         return r.left < left || r.right > right;
       };
+    await page.viewport(480, 800);
+    // The way to the worlds is at one side and the rest is at the other.
+    const undo = host.querySelector('.undo')!.getBoundingClientRect();
+    expect(480 - undo.right).toBeLessThan(20);
     await page.viewport(320, 568);
     // Not every computer has the same font: some are wider.
     for (const spacing of ['0', '0.5px']) {
       const buttons = [
-        ...host.querySelectorAll('header button, app-toolbar button, .variants button'),
+        ...host.querySelectorAll('header a, header button, app-toolbar button, .variants button'),
       ];
       for (const b of host.querySelectorAll<HTMLElement>('app-toolbar button, .variants button'))
         b.style.letterSpacing = spacing;

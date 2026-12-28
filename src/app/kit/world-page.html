@@ -1,10 +1,17 @@
 <header>
-  <app-world-list
-    [worlds]="worlds()"
-    [id]="id()"
-    [built]="!!mounted()?.canUndo()"
-    (opened)="listing.set($event)"
-  />
+  <!-- When something was made it opens in another tab, so that nobody loses it. -->
+  <a
+    class="worlds"
+    routerLink="/"
+    [target]="built() ? '_blank' : undefined"
+    [title]="built() ? texts.worlds.stays : texts.worlds.title"
+  >
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M5 5h8v8H5zM19 5h8v8h-8zM5 19h8v8H5zM19 19h8v8h-8z" />
+    </svg>
+    {{ texts.worlds.open }}
+  </a>
+  <h1>{{ name() }}</h1>
   <app-take-skill [id]="id()" />
   <!-- In another tab: nobody loses the world they are building. -->
   <a [href]="source()" [title]="texts.codeTitle" target="_blank" rel="noopener">{{ texts.code }}</a>
@@ -22,8 +29,7 @@
   </button>
 </header>
 
-<!-- The click that closes the list is not for the world behind it. -->
-<main [inert]="listing()" (focusin)="focused = $event.target">
+<main (focusin)="focused = $event.target">
   <div class="stage" #stage tabindex="-1"></div>
 
   @if (mounted()?.exit; as exit) {
@@ -98,6 +104,6 @@
 </main>
 
 @if (mounted()?.dial; as dial) {
-  <app-dial [dial]="dial" [inert]="listing()" />
+  <app-dial [dial]="dial" />
 }
 <app-toolbar [frame]="frame()" [tools]="frame().tools()" />
