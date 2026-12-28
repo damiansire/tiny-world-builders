@@ -24,6 +24,8 @@ export interface Trazo {
   readonly fin?: number;
   /** Which of its ends was made by the eraser: nobody wanted to arrive there. */
   readonly mordido?: readonly [principio: boolean, fin: boolean];
+  /** Once it is cut, the path that it was, and which one of its places is the first one here. */
+  readonly era?: { readonly id: number; readonly desde: number };
 }
 export interface Casa extends Porte {
   readonly id: number;

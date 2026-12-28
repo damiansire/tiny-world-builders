@@ -4,19 +4,21 @@ import { R, lejos, mapa, medio, mas, unidad, ir, por, ronda, type V3 } from './e
 import { crearIndice, type Indice } from './indice';
 import { OBRAS } from './inicio';
 import { lugarDe, salidaDe } from './contornos';
+import { empujadoEn, firmeEn } from './levantar';
 import { ANCHO, pasosDe } from './partir';
 import { ALTURA, ES_ARENA, ES_BAJO, altoEn, altoEnIsla, estaEn, nivelDe, nivelEn } from './suelo';
 import type {
   Banda,
   Casa,
   CasaEnPie,
+  Empuje,
   Isla,
   Luz,
   NombreDePlanta,
   Planta,
   Plaza,
   Semilla,
-  Tramos,
+  SobreAgua,
   Trazo,
   Vecino,
 } from './tipos';
@@ -136,13 +138,26 @@ export const brotes = (
 ): Planta[] => semillas.map((s) => brotar(s, islas, plazas));
 
 // --- Lights -----------------------------------------------------------------------------------------
-/** From one lamp to the next. */
-const ENTRE_FAROLES = 120;
-/** A lamp at the end of each pier, around the squares and along the paths. */
+/** Two lamps are never nearer than this, and along a path there is one every so many steps. */
+const ENTRE_FAROLES = 120,
+  CADA_FAROL = 15,
+  /** Where the first one of a path is. */
+  PRIMER_FAROL = 9;
+/** The path is even for so many steps around a lamp: a bit more than what there is from its middle to the lamp. */
+const PAREJO = 3,
+  /** Where there cannot be a lamp, it goes up to so many steps farther: a border does not leave a long dark stretch. */
+  SE_CORRE = 3;
+/**
+ * A lamp at the end of each pier, around the squares and along the paths. The steps are counted from where the path
+ * begins, also when it was cut later, and none is beside a border of the ground: what is done far away does not change
+ * them.
+ */
 export function luces(
-  { suelo, sobreAgua }: Tramos,
+  camino: readonly Trazo[],
+  muelles: readonly SobreAgua[],
   plazas: readonly Plaza[],
   casas: Casas,
+  tierra: readonly Empuje[],
   islas: readonly Isla[],
 ): Luz[] {
   const q: Luz[] = [],
@@ -151,25 +166,43 @@ export function luces(
       q.push(l);
       puestos.sumar(l);
     };
-  for (const m of sobreAgua)
-    if (m.tipo === 'muelle') pon({ id: `f${m.id}`, p: m.pasos[m.pasos.length - 1].p, alto: 16 });
+  /** The ground that is drawn at `p` is at that level, and it will be there when the island grows somewhere else. */
+  const esFirme = (p: V3, nivel: number) =>
+    nivelEn(p, islas) === nivel && firmeEn(p, tierra) === nivel;
+  for (const m of muelles) pon({ id: `f${m.id}`, p: m.pasos[m.pasos.length - 1].p, alto: 16 });
   for (const z of plazas.filter(conFuente))
     for (const a of [0.62, 2.35]) {
       const r = z.radio + 6,
         p = mapa(z.p, [0, 1, 0]).p(Math.cos(a) * r, Math.sin(a) * r);
-      if (nivelEn(p, islas) === z.nivel) pon({ id: `f${z.id}${a}`, p, alto: ALTURA[z.nivel] });
+      if (esFirme(p, z.nivel)) pon({ id: `f${z.id}${a}`, p, alto: ALTURA[z.nivel] });
     }
-  for (const { id, nivel, pasos } of suelo)
-    for (let i = 9; i < pasos.length - 3; i += 15) {
-      const p = ir(pasos[i].p, por(pasos[i].l, i % 2 ? 1 : -1), ANCHO + 12);
-      if (
-        !puestos.hay(p, ENTRE_FAROLES) &&
-        nivelEn(p, islas) === nivel &&
-        !casas.hay(p, 100, (c) => lejos(c.p, p) < c.ancho * 0.7) &&
-        OBRAS.every((o) => lejos(o.p, p) > o.radio)
-      )
-        pon({ id: `f${id}-${i}`, p, alto: ALTURA[nivel] });
-    }
+  /** What is beside the step `k` of a path, if a lamp can be there. */
+  function alLado(pts: readonly V3[], k: number, lado: number): Omit<Luz, 'id'> | null {
+    const antes = pts[k - PAREJO],
+      despues = pts[k + PAREJO];
+    if (!antes || !despues) return null;
+    const [, aca] = pasosDe(pts.slice(k - 1, k + 2)),
+      p = ir(aca.p, por(aca.l, lado), ANCHO + 12);
+    if (
+      puestos.hay(p, ENTRE_FAROLES) ||
+      casas.hay(p, 100, (c) => lejos(c.p, p) < c.ancho * 0.7) ||
+      OBRAS.some((o) => lejos(o.p, p) <= o.radio)
+    )
+      return null;
+    const nivel = nivelEn(p, islas),
+      parejo = [antes, aca.p, despues].every((s) => empujadoEn(s, tierra) === nivel);
+    return nivel && parejo && esFirme(p, nivel) ? { p, alto: ALTURA[nivel] } : null;
+  }
+  for (const { id, pts, era = { id, desde: 0 } } of camino) {
+    const hasta = era.desde + pts.length;
+    for (let k = PRIMER_FAROL, lado = 1; k < hasta; k += CADA_FAROL, lado = -lado)
+      for (let paso = k; paso <= k + SE_CORRE; paso++) {
+        const l = alLado(pts, paso - era.desde, lado);
+        if (!l) continue;
+        pon({ id: `f${era.id}-${k}`, ...l });
+        break;
+      }
+  }
   return q;
 }
 /** An island where somebody lives, and that has no light yet, gets a lighthouse far from the houses. */

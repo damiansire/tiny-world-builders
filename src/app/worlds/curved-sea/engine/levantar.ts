@@ -11,6 +11,7 @@ import {
   mas,
   por,
   punto,
+  ronda,
   ruido,
   unidad,
   R,
@@ -18,12 +19,14 @@ import {
   type V3,
 } from './esfera';
 import { crearNombres } from './nombres';
-import { ES_ARENA, ES_BAJO, ES_CLARO, ES_LOMA, ES_PASTO } from './suelo';
+import { ES_ARENA, ES_BAJO, ES_CLARO, ES_LOMA, ES_PASTO, nivelDe, type Nivel } from './suelo';
 import type { Empuje, Isla } from './tipos';
 
 const UMBRALES = [ES_BAJO, ES_CLARO, ES_ARENA, ES_PASTO, ...ES_LOMA];
 /** The shore is not a circle: the noise takes a push this many times farther, at most. */
 const LLEGA = 1.17;
+/** How much farther than it is each place feels from a push. */
+const costaEn = (p: V3): number => ruido(p, 34) * 0.1 + ruido(p, 95) * 0.045;
 /** Two pushes that are this near make one island. */
 const JUNTA = 0.95;
 /** The distance between two places of a grid, and how many it has on a side. */
@@ -56,12 +59,15 @@ function tender(c: V3, rad: number): Grilla {
   for (let k = 0; k < n * n; k++) {
     const p = m.p(-rad + (k % n) * paso, -rad + Math.floor(k / n) * paso);
     P.set(p, k * 3);
-    costa[k] = ruido(p, 34) * 0.1 + ruido(p, 95) * 0.045;
+    costa[k] = costaEn(p);
     manchas[k] = ruido(p, 60);
   }
   return { c, rad, mapa: m, n, paso, P, costa, manchas };
 }
 
+/** What a height becomes with a push, at `t` from its middle, where it is 0, to where it gets, that is 1. */
+const empujado = (f: number, alto: number, baja: boolean, t: number): number =>
+  f + ((baja ? Math.min(f, alto) : Math.max(f, alto)) - f) * (1 - escalon(0.45, 1, t));
 /** A push pulls the ground to its own height, less and less from the middle out. It only looks where it gets. */
 function empujar(F: Float32Array, { mapa: m, rad, n, paso, P, costa }: Grilla, b: Empuje): void {
   const { p, r, alto, baja } = b,
@@ -80,9 +86,31 @@ function empujar(F: Float32Array, { mapa: m, rad, n, paso, P, costa }: Grilla, b
         dz = P[k * 3 + 2] - p[2],
         t = (Math.sqrt(dx * dx + dy * dy + dz * dz) * R * (1 + costa[k])) / r;
       if (t >= 1) continue;
-      const f = F[k];
-      F[k] = f + ((baja ? Math.min(f, alto) : Math.max(f, alto)) - f) * (1 - escalon(0.45, 1, t));
+      F[k] = empujado(F[k], alto, baja, t);
     }
+}
+
+/** From one corner of a cell of the grid to the other. */
+const CELDA = PASO * Math.SQRT2;
+/** The level of the ground at `p`, from the pushes and not from a grid: land that is far away does not change it. */
+export function empujadoEn(p: V3, empujes: readonly Empuje[]): Nivel {
+  const [x, y, z] = p,
+    lejania = (R * (1 + costaEn(p))) ** 2;
+  let f = 0;
+  for (const { p: q, r, alto, baja } of empujes) {
+    // Most of them are far away: the square is enough to know it.
+    const t2 = (((x - q[0]) ** 2 + (y - q[1]) ** 2 + (z - q[2]) ** 2) * lejania) / (r * r);
+    if (t2 < 1) f = empujado(f, alto, baja, Math.sqrt(t2));
+  }
+  return nivelDe(f);
+}
+/**
+ * The same, and 0 if it is another one less than a cell away: beside a border the grid is the one that knows where the
+ * ground is, and it moves a bit when its island grows, also far from there. Anywhere else, both say the same.
+ */
+export function firmeEn(p: V3, empujes: readonly Empuje[]): Nivel {
+  const nivel = empujadoEn(p, empujes);
+  return ronda(p, CELDA, 6).every((q) => empujadoEn(q, empujes) === nivel) ? nivel : 0;
 }
 
 /** The places that touch `k` and are at the same side of `u`; null when they are too many to be a crumb. */
