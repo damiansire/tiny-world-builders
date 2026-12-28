@@ -19,9 +19,16 @@ export const TEXTS = inLanguage({
       open: 'Skill',
       openTitle: 'Make your own world with an agent',
       title: 'Make your own',
-      what: 'A skill is a folder that teaches an agent, such as Claude Code, to build worlds like this one with the theme you want. Paste this to your agent, with your idea at the end:',
-      prompt: (folder: string) =>
-        `Copy the folder ${folder} to my skills folder. Then use that skill to make me a little world of `,
+      what: 'A skill is a folder that teaches an agent, such as Claude Code, to build worlds like this one with the theme you want.',
+      about: 'What is your world about?',
+      noIdea: 'No idea? Your agent will ask',
+      ideasTitle: 'Some ideas',
+      ideas: ['pirates', 'cats that bake', 'a winter fair'],
+      paste: 'Paste this to your agent:',
+      /** The idea comes with its full stop, or empty. */
+      prompt: (folder: string, idea: string) =>
+        `Copy the folder ${folder} to my skills folder. Then use that skill to make me a little world` +
+        (idea ? ` of ${idea}` : '. Before you start, ask me what it should be about.'),
       see: 'See the skill',
       close: 'Close',
       copy: 'Copy',
@@ -47,9 +54,15 @@ export const TEXTS = inLanguage({
       open: 'Skill',
       openTitle: 'Haz tu propio mundo con un agente',
       title: 'Haz el tuyo',
-      what: 'Una skill es una carpeta que le enseña a un agente, como Claude Code, a construir mundos como este con el tema que quieras. Pégale esto a tu agente, con tu idea al final:',
-      prompt: (folder: string) =>
-        `Copia la carpeta ${folder} en mi carpeta de skills. Después usa esa skill para hacerme un mundito de `,
+      what: 'Una skill es una carpeta que le enseña a un agente, como Claude Code, a construir mundos como este con el tema que quieras.',
+      about: '¿De qué quieres tu mundo?',
+      noIdea: 'Sin idea, tu agente pregunta',
+      ideasTitle: 'Algunas ideas',
+      ideas: ['piratas', 'gatos panaderos', 'una feria de invierno'],
+      paste: 'Pégale esto a tu agente:',
+      prompt: (folder: string, idea: string) =>
+        `Copia la carpeta ${folder} en mi carpeta de skills. Después usa esa skill para hacerme un mundito` +
+        (idea ? ` de ${idea}` : '. Antes de empezar, pregúntame de qué lo quiero.'),
       see: 'Ver la skill',
       close: 'Cerrar',
       copy: 'Copiar',

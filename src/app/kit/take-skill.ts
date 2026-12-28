@@ -4,13 +4,14 @@ import {
   ElementRef,
   computed,
   input,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
 import { REPOSITORY } from './repository';
 import { TEXTS } from './texts';
 
-/** How to take the skill of a world: a sentence ready for the agent of whoever wants to make their own. */
+/** How to take the skill of a world: they say what theirs is about, and it writes what to tell their agent. */
 @Component({
   selector: 'app-take-skill',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -18,17 +19,36 @@ import { TEXTS } from './texts';
     <button type="button" class="open" [title]="texts.openTitle" (click)="open()">
       {{ texts.open }}
     </button>
-    <dialog #dialog aria-labelledby="take-skill">
-      <h2 id="take-skill">{{ texts.title }}</h2>
-      <p>{{ texts.what }}</p>
-      <p class="say" #say>{{ prompt() }}</p>
-      <div class="actions">
-        <a [href]="folder()" target="_blank" rel="noopener">{{ texts.see }}</a>
-        <button type="button" (click)="dialog.close()">{{ texts.close }}</button>
-        <button type="button" class="copy" #copyButton aria-live="polite" (click)="copy()">
-          {{ texts[answer()] }}
-        </button>
-      </div>
+    <dialog #dialog aria-labelledby="take-skill" tabindex="-1">
+      <form (submit)="$event.preventDefault(); copy()">
+        <h2 id="take-skill">{{ texts.title }}</h2>
+        <p>{{ texts.what }}</p>
+        <label for="skill-idea">{{ texts.about }}</label>
+        <input
+          #field
+          id="skill-idea"
+          autocomplete="off"
+          [placeholder]="texts.noIdea"
+          [value]="idea()"
+          (input)="idea.set(field.value)"
+        />
+        <div class="ideas" role="group" [attr.aria-label]="texts.ideasTitle">
+          @for (some of texts.ideas; track some) {
+            <button type="button" [attr.aria-pressed]="idea() === some" (click)="idea.set(some)">
+              {{ some }}
+            </button>
+          }
+        </div>
+        <p class="paste">{{ texts.paste }}</p>
+        <p class="say" #say>{{ prompt() }}</p>
+        <div class="actions">
+          <a [href]="folder()" target="_blank" rel="noopener">{{ texts.see }}</a>
+          <button type="button" (click)="dialog.close()">{{ texts.close }}</button>
+          <button type="submit" class="copy" #copyButton aria-live="polite">
+            {{ texts[answer()] }}
+          </button>
+        </div>
+      </form>
     </dialog>
   `,
   styles: `
@@ -40,11 +60,12 @@ import { TEXTS } from './texts';
     }
     dialog {
       width: min(92vw, 520px);
-      padding: 22px;
+      padding: 22px 22px 0;
       border: 0;
       border-radius: 18px;
       background: var(--bar);
       color: var(--cream);
+      outline: none;
     }
     dialog::backdrop {
       background: rgb(10 8 24 / 0.6);
@@ -57,7 +78,59 @@ import { TEXTS } from './texts';
       margin: 0 0 14px;
       font-weight: 400;
     }
+    label,
+    .paste {
+      display: block;
+      margin: 0 0 6px;
+      font-weight: 600;
+    }
+    input {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 14px;
+      border: 2px solid rgb(255 246 230 / 0.45);
+      border-radius: 12px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      /* With less, an iPhone zooms the page in to write. */
+      font-size: 16px;
+    }
+    input:placeholder-shown {
+      text-overflow: ellipsis;
+    }
+    input::placeholder {
+      color: rgb(255 246 230 / 0.65);
+      font-weight: 400;
+    }
+    input:focus {
+      border-color: var(--amber);
+      outline: none;
+    }
+    .ideas {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0 18px;
+    }
+    .ideas button {
+      min-height: 40px;
+      padding: 6px 14px;
+      border-radius: 99px;
+      background: rgb(255 246 230 / 0.14);
+      font-size: 14px;
+      font-weight: 400;
+    }
+    .ideas button[aria-pressed='true'] {
+      background: var(--amber);
+      color: var(--bar);
+    }
     .say {
+      /* What the buttons hide when it is brought into sight. */
+      scroll-margin-bottom: 120px;
+      /* The lines of the sentence without an idea: a short one does not make the dialog jump. */
+      min-height: calc(4lh + 24px);
+      margin: 0;
       padding: 12px 14px;
       border-radius: 12px;
       background: rgb(255 246 230 / 0.1);
@@ -65,14 +138,34 @@ import { TEXTS } from './texts';
       -webkit-user-select: text;
       user-select: text;
     }
-    /* Where the idea goes. It is seen and not copied. */
-    .say::after {
-      content: '…';
-    }
+    /* Always in sight, also when the rest does not fit. */
     .actions {
+      position: sticky;
+      bottom: 0;
       display: flex;
       align-items: center;
       gap: 8px;
+      margin: 0 -22px;
+      padding: 14px 22px 22px;
+      background: var(--bar);
+    }
+    @media (max-width: 480px) {
+      .say {
+        min-height: calc(6lh + 24px);
+      }
+    }
+    /* A phone on its side: the beginning of the sentence is seen, so that somebody looks for the rest. */
+    @media (max-height: 460px) {
+      dialog {
+        max-height: calc(100dvh - 12px);
+        padding-top: 14px;
+      }
+      .ideas {
+        margin-bottom: 10px;
+      }
+      .actions {
+        padding: 6px 22px 8px;
+      }
     }
     .actions a {
       flex: 1;
@@ -94,25 +187,47 @@ export class TakeSkill {
 
   protected readonly texts = TEXTS.skill;
   protected readonly folder = computed(() => `${REPOSITORY}/tree/main/skills/${this.id()}`);
-  protected readonly prompt = computed(() => TEXTS.skill.prompt(this.folder()));
-  protected readonly answer = signal<'copy' | 'copied' | 'selected'>('copy');
+  /** What their world is about, as they write it. */
+  protected readonly idea = signal('');
+  protected readonly prompt = computed(() => {
+    const idea = this.idea().trim(),
+      ended = !idea || /[.!?…]$/.test(idea);
+    return TEXTS.skill.prompt(this.folder(), ended ? idea : `${idea}.`);
+  });
+  /** What the button says. With another sentence, the one that was copied is not this one. */
+  protected readonly answer = linkedSignal<string, 'copy' | 'copied' | 'selected'>({
+    source: this.prompt,
+    computation: () => 'copy',
+  });
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly copyButton = viewChild.required<ElementRef<HTMLElement>>('copyButton');
   private readonly say = viewChild.required<ElementRef<HTMLElement>>('say');
 
   protected open(): void {
     this.answer.set('copy');
-    this.dialog().nativeElement.showModal();
-    this.copyButton().nativeElement.focus();
+    const dialog = this.dialog().nativeElement;
+    // It gives the focus to the field.
+    dialog.showModal();
+    // On a phone that opens the keyboard, which hides the rest before it is read.
+    if (matchMedia('(pointer: coarse)').matches) dialog.focus();
   }
   protected async copy(): Promise<void> {
+    const said = this.prompt();
+    let answer: 'copied' | 'selected' = 'copied';
     try {
-      await navigator.clipboard.writeText(this.prompt());
-      this.answer.set('copied');
+      await navigator.clipboard.writeText(said);
     } catch {
-      // The browser did not allow it: the text is left selected, to be copied by hand.
-      getSelection()?.selectAllChildren(this.say().nativeElement);
-      this.answer.set('selected');
+      answer = 'selected';
     }
+    // The browser can take its time, to ask for permission: they wrote something else meanwhile, or left.
+    if (said !== this.prompt() || !this.dialog().nativeElement.open) return;
+    this.answer.set(answer);
+    if (answer === 'copied') return;
+    // The browser did not allow it: the text is left selected, to be copied by hand. Out of the field, or the keys
+    // would copy what is in it.
+    const say = this.say().nativeElement;
+    this.copyButton().nativeElement.focus();
+    say.scrollIntoView({ block: 'nearest' });
+    getSelection()?.selectAllChildren(say);
   }
 }

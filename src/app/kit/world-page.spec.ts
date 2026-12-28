@@ -392,7 +392,7 @@ describe('the page of a world', () => {
     expect(mounted.pan).toHaveBeenCalledTimes(1);
     host.querySelector<HTMLElement>('app-take-skill .open')!.click();
     expect(dialog.open).toBe(true);
-    expect(document.activeElement?.classList).toContain('copy');
+    expect(document.activeElement).toBe(dialog.querySelector('input'));
     expect(dialog.textContent).toContain('/tree/main/skills/some-world');
     // Wherever the focus is: some browsers leave it on the page behind.
     press('ArrowLeft');
