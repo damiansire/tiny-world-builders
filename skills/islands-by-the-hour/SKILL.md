@@ -206,6 +206,11 @@ fireflies, sparkles. At the end the mark of the tool, in its own colors: it is n
 
 When `step` changes, everything is old at once. **Do not light everything in that frame.**
 
+- **While the hand builds, the hour is the same: light only the box that changed.** Keep, for each piece of ground, the
+  boxes of the shadows, the reflections and the pools of light that it was lit with. The new box is the one that was
+  painted, and all the ones that are only in one of the two lists. Clip to it every canvas that you use, two pixels bigger in
+  the ones that are stretched, and as wide as the edge of light if there is an edge in it. Choose what to leave out with
+  what is really cleared, that is a bit more than the box: if not, something loses a strip of its light at the border.
 - **What the hand has just built is lit now.** What is old only because of the hour waits for its turn, with the light
   of a moment ago. Nobody sees that a tree at the back is 3 minutes late.
 - In each frame: two pieces of ground, some of the things, and **either** the sky **or** the air.

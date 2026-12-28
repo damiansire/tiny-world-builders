@@ -7,11 +7,14 @@ import type { Camara } from '../../floating-islands/engine/camara';
 import type { Cosa } from '../../floating-islands/engine/cosas';
 import type { Retrato } from '../../floating-islands/engine/dibujar-cosa';
 import type { Hoja, Pintada } from '../../floating-islands/engine/pintura';
+import { juntas } from '../../floating-islands/engine/parche';
+import { conMargen, enElPasto } from '../../floating-islands/engine/pintar';
 import { enCampo } from '../../floating-islands/engine/suelo';
-import type { Aguas } from './agua';
+import type { Caja } from '../../floating-islands/engine/tipos';
+import { columnaDe, reflejoDe, type Aguas } from './agua';
 import type { EstampasConLuz } from './estampas';
 import type { Faro } from './faros';
-import { crearLuzDeIsla, type ConSombra, type Reflejada } from './isla';
+import { charcoDe, crearLuzDeIsla, type ConSombra, type Reflejada } from './isla';
 import type { Mundo } from './mundo';
 import { nuevoLienzo, type Talleres } from './talleres';
 
@@ -19,6 +22,10 @@ interface Encendida {
   /** The picture without light that it was made from, and the things that were standing on it. */
   readonly de: Hoja;
   readonly firma: number;
+  /** Without all the drawings of the things, there are some without a shadow. */
+  readonly completos: boolean;
+  /** Where there is a shadow, a reflection or the light of a lamp. The same name leaves the same in the same place. */
+  readonly huellas: ReadonlyMap<string, Caja>;
   readonly hoja: Hoja;
   readonly aguas: Aguas;
   /** The hour that it has, and how many had been lit before it. */
@@ -31,6 +38,8 @@ const POR_CUADRO = 2;
 const SE_VE = [10, 320] as const,
   /** Here the hand can bring it in a moment. */
   CERCA = [160, 420] as const;
+/** How wide the light of the edge is: a bit more than the widest one that `alumbrarIsla` paints. */
+const FILO = 22;
 /** What is this far behind the shore, or less, is seen in the water. */
 const DETRAS = [26, 60, 100];
 
@@ -41,7 +50,7 @@ export function crearEncendidas(
   retratoDe: (o: Cosa) => Retrato | null,
   camara: Camara,
 ) {
-  const alumbrarIsla = crearLuzDeIsla(mundo, talleres),
+  const { alumbrarIsla, sombraDe, seTiende } = crearLuzDeIsla(mundo, talleres),
     firmas = new WeakMap<readonly Cosa[], number>();
   let hechas = new Map<number, Encendida>(),
     turno = 0;
@@ -72,26 +81,63 @@ export function crearEncendidas(
     firmas.set(suyas, r);
     return r;
   }
+  /** Where a picture is not as its light was made, or nothing when all of it has to be lit. */
+  function zonaDe(
+    vieja: Encendida,
+    { hoja, huellas, sello, completos }: Omit<Encendida, 'aguas' | 'turno'>,
+    { isla }: Pintada,
+  ): { readonly zona: Caja | null } | null {
+    const { vez, parche, cw, ch, x, y } = hoja,
+      antes = vieja.hoja;
+    if (vieja.sello !== sello || vieja.completos !== completos) return null;
+    if (antes.cw !== cw || antes.ch !== ch || antes.x !== x || antes.y !== y) return null;
+    if (vez !== antes.vez && parche?.de !== antes.vez) return null;
+    const cajas = vez === antes.vez ? [] : [parche!.zona];
+    for (const [n, caja] of huellas) if (!vieja.huellas.has(n)) cajas.push(caja);
+    for (const [n, caja] of vieja.huellas) if (!huellas.has(n)) cajas.push(caja);
+    if (!cajas.length) return { zona: null };
+    const zona = conMargen(cajas.reduce(juntas), 2);
+    // The light of the edge goes some way in from it.
+    return { zona: enElPasto(isla, zona) ? zona : conMargen(zona, FILO) };
+  }
   function encender(
     p: Pintada,
     de: Hoja,
     suyas: readonly Cosa[],
     faros: readonly Faro[],
-    firma: number,
+    { firma, completos }: Pick<Encendida, 'firma' | 'completos'>,
     vieja?: Encendida,
   ): Encendida {
     const { agua } = mundo.reflejo(),
+      noche = mundo.oscuro() > 0.05,
+      huellas = new Map<string, Caja>(),
       sombras: ConSombra[] = [],
       reflejadas: Reflejada[] = [];
     for (const o of suyas) {
       // A water lily is lying on the water: it has neither.
       const r = o.tipo === 'planta' && o.planta === 'nenufar' ? null : retratoDe(o);
       if (!r) continue;
-      const { x, y, z } = o;
-      sombras.push({ x, y, z, silueta: estampas.sinLuz(r) });
-      if (DETRAS.some((d) => enCampo(agua, x, y + d) > 4))
-        reflejadas.push({ x, y, z, estampa: () => estampas.de(r.clave, r.caja, r.dibujar, x) });
+      const { x, y, z } = o,
+        suya = { x, y, z, silueta: estampas.sinLuz(r) },
+        nombre = [r.clave, x, y, z].join();
+      sombras.push(suya);
+      huellas.set(`sombra ${nombre}`, sombraDe(suya));
+      if (DETRAS.some((d) => enCampo(agua, x, y + d) > 4)) {
+        const otra = { ...suya, estampa: () => estampas.de(r.clave, r.caja, r.dibujar, x) };
+        reflejadas.push(otra);
+        huellas.set(`reflejo ${nombre}`, reflejoDe(otra));
+      }
     }
+    if (noche)
+      for (const f of faros) {
+        const nombre = [f.x, f.sy, f.z, f.r, f.a, f.color].join();
+        huellas.set(`charco ${nombre}`, charcoDe(f));
+        if (seTiende(f)) huellas.set(`columna ${nombre}`, columnaDe(f));
+      }
+    const ahora = { de, firma, completos, huellas, hoja: de, sello: mundo.paso() },
+      cambia = vieja && zonaDe(vieja, ahora, p);
+    if (vieja && cambia && !cambia.zona)
+      return { ...vieja, ...ahora, hoja: { ...de, c: vieja.hoja.c } };
     const { cw, ch } = de,
       antes = vieja?.hoja,
       cabe =
@@ -105,9 +151,9 @@ export function crearEncendidas(
       c = cabe ? antes.c : nuevoLienzo(cw * crece, ch * crece),
       aguas: Aguas = new Map(vieja?.aguas);
     estampas.conTiempo(() =>
-      alumbrarIsla(c.getContext('2d')!, p, de, sombras, reflejadas, faros, aguas),
+      alumbrarIsla(c.getContext('2d')!, p, de, sombras, reflejadas, faros, aguas, cambia?.zona),
     );
-    const nueva = { de, firma, hoja: { ...de, c }, aguas, sello: mundo.paso(), turno: turno++ };
+    const nueva = { ...ahora, hoja: { ...de, c }, aguas, turno: turno++ };
     if (vieja) soltar(vieja, nueva);
     return nueva;
   }
@@ -134,7 +180,10 @@ export function crearEncendidas(
         if (!hoja) return;
         const firma = firmaDe(suyas) + (completos ? 1 : 0),
           encenderla = () =>
-            hechas.set(vaiven.n, encender(p, hoja, suyas, faros[i] ?? [], firma, ya));
+            hechas.set(
+              vaiven.n,
+              encender(p, hoja, suyas, faros[i] ?? [], { firma, completos }, ya),
+            );
         // At scale 0 it is about to be painted again: then it will have its light.
         if (ya ? escala && (ya.de !== hoja || ya.firma !== firma) : aMenosDe(SE_VE, hoja))
           encenderla();

@@ -45,6 +45,26 @@ export function crearTalleres() {
   };
 }
 
+/** A box of a canvas, in whole pixels. */
+export interface Corte {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+/** What `f` does only changes that box, or all of the canvas. */
+export function dentroDe(g: Lienzo, corte: Corte | null, f: () => void): void {
+  g.save();
+  if (corte) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.beginPath();
+    g.rect(corte.x, corte.y, corte.w, corte.h);
+    g.clip();
+  }
+  f();
+  g.restore();
+}
+
 /** A picture, and how much of its canvas it takes. */
 export interface Cuadro {
   readonly c: HTMLCanvasElement;
@@ -64,13 +84,16 @@ export function filo(
   [hx, hy]: readonly [number, number],
   grueso: number,
   color: string,
+  corte: Corte | null = null,
 ): HTMLCanvasElement {
   const g = talleres.de(cual, w, h);
-  g.drawImage(c, 0, 0, cw, ch, 0, 0, w, h);
-  modo(g, 'destination-out');
-  g.drawImage(c, 0, 0, cw, ch, -hx * grueso, -hy * grueso, w, h);
-  modo(g, 'source-in');
-  g.fillStyle = color;
-  g.fillRect(0, 0, w, h);
+  dentroDe(g, corte, () => {
+    g.drawImage(c, 0, 0, cw, ch, 0, 0, w, h);
+    modo(g, 'destination-out');
+    g.drawImage(c, 0, 0, cw, ch, -hx * grueso, -hy * grueso, w, h);
+    modo(g, 'source-in');
+    g.fillStyle = color;
+    g.fillRect(0, 0, w, h);
+  });
   return g.canvas;
 }
