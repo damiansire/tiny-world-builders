@@ -12,6 +12,8 @@ const frames = (n: number) =>
 const SEA = [450, 480] as const,
   PULL = 80;
 
+const WAYS = Object.keys(TEXTS.ways);
+
 describe('the page of the sea', () => {
   let stage: HTMLElement, frame: Frame, world: MountedWorld;
   beforeEach(async () => {
@@ -54,6 +56,7 @@ describe('the page of the sea', () => {
     const [x, y] = SEA;
     expect(canvas().width).toBeGreaterThan(0);
     frame.choose('tierra');
+    frame.chooseVariant('tierra', 'levantar');
     await frames(3);
     await drag(x, y, y - PULL);
     expect(frame.label()?.text).toBe(TEXTS.land.becomes[2]);
@@ -68,9 +71,10 @@ describe('the page of the sea', () => {
     expect(world.canUndo()).toBe(false);
   });
 
-  it('forgets a stroke when a second finger comes down, or with Escape', async () => {
+  it.each(WAYS)('forgets a stroke to %s with a second finger, or with Escape', async (way) => {
     const [x, y] = SEA;
     frame.choose('tierra');
+    frame.chooseVariant('tierra', way);
     await frames(3);
     await drag(x, y, y - PULL);
     world.cancel();

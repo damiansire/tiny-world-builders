@@ -11,6 +11,7 @@ import { lejos } from './esfera';
 import { crearBorrar } from './herramientas/borrar';
 import { crearCamino } from './herramientas/camino';
 import { crearCasa } from './herramientas/casa';
+import { crearEstirar } from './herramientas/estirar';
 import type { Dicho, Herramienta, Punta, Taller } from './herramientas/herramienta';
 import { crearNavegar } from './herramientas/navegar';
 import { crearPlantar } from './herramientas/plantar';
@@ -62,13 +63,18 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
   };
   const HERRAMIENTAS: Readonly<Record<string, Herramienta>> = {
     navegar: crearNavegar(taller),
-    tierra: crearTierra(taller),
+    estirar: crearEstirar(taller),
+    levantar: crearTierra(taller),
     casa: crearCasa(taller),
     camino: crearCamino(taller),
     plantar: crearPlantar(taller),
     borrar: crearBorrar(taller),
   };
-  const enMano = () => untracked(frame.tool),
+  /** With land there are two, and each one is a variant of it. The house has variants too, and is always one. */
+  const enUso = computed(() =>
+    frame.tool() === 'tierra' ? frame.variant('tierra') : frame.tool(),
+  );
+  const enMano = () => untracked(enUso),
     construye = () => enMano() !== 'navegar';
   function asentar(): void {
     for (const h of Object.values(HERRAMIENTAS)) h.asienta?.();
@@ -190,8 +196,11 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
     /** Whether they already know how to move. */
     sabe = false,
     antesEraNavegar = true;
-  /** The hint of the tool, or null for the one that it has: a finger sails in another way. */
-  const pista = () => (conDedos && !construye() ? TEXTS.sailWithFinger : null);
+  /** The hint of the tool, or null for the one that it has. A finger sails in another way, and land has two. */
+  function pista(): string | null {
+    if (enMano() === 'levantar') return TEXTS.pull;
+    return conDedos && !construye() ? TEXTS.sailWithFinger : null;
+  }
   let dicha: string | null = null;
   function decir(texto: string | null): void {
     dicha = texto;
@@ -281,7 +290,7 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
 
   // --- Around the hand --------------------------------------------------------------------------------
   const parar = onChange(() => {
-    const navega = frame.tool() === 'navegar';
+    const navega = enUso() === 'navegar';
     untracked(() => {
       cancelar();
       asentar();

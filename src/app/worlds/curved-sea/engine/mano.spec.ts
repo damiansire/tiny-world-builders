@@ -7,7 +7,7 @@ import { ALDEA, OBRAS, en, esDeObra } from './inicio';
 import { crearMano } from './mano';
 import { crearMundo, type Mundo } from './mundo';
 import type { Pixel } from './puntero';
-import { altoEn } from './suelo';
+import { ALTURA, altoEn, nivelEn } from './suelo';
 import { crearVista, type Vista } from './vista';
 
 const frames = (n: number) =>
@@ -113,6 +113,7 @@ describe.each(['mouse', 'touch'])('the hand on the sea, with %s', (pointerType) 
     for (let k = 0; k < 400 && !isOpen(q); k++) q = [40 + ((k * 97) % 820), 180 + ((k * 61) % 260)];
     expect(isOpen(q)).toBe(true);
     frame.choose('tierra');
+    frame.chooseVariant('tierra', 'levantar');
     await frames(2);
     pointer('pointermove', q);
     pointer('pointerdown', q);
@@ -135,6 +136,7 @@ describe.each(['mouse', 'touch'])('the hand on the sea, with %s', (pointerType) 
       // On the building, and beside it: a tap there would also take its ground.
       places = [pixel(x, y - radio + 20, 15), pixel(x, y - radio - 60, 15)];
     frame.choose('tierra');
+    frame.chooseVariant('tierra', 'levantar');
     await frames(2);
     for (const q of places) {
       pointer('pointermove', q);
@@ -155,6 +157,185 @@ describe.each(['mouse', 'touch'])('the hand on the sea, with %s', (pointerType) 
       await frames(2);
       expect(mundo.tierra()).toBe(before);
     }
+  });
+
+  /** The hand goes from a place of the land to the sea in front of it, at `y`. */
+  async function stretch(from: readonly [number, number, number], y: number): Promise<void> {
+    const [x, y0, alto] = from,
+      [ax, ay] = pixel(x, y0, alto),
+      [bx, by] = pixel(x, y, 0);
+    frame.choose('tierra');
+    await frames(2);
+    pointer('pointermove', [ax, ay]);
+    pointer('pointerdown', [ax, ay]);
+    for (const k of [0.25, 0.5, 0.75, 1])
+      pointer('pointermove', [ax + (bx - ax) * k, ay + (by - ay) * k]);
+    await frames(2);
+    pointer('pointerup', [bx, by]);
+    await frames(2);
+  }
+  const levelAt = (x: number, y: number) => nivelEn(en(x, y), mundo.islas());
+
+  it('stretches an island into the sea, as high as it was, and undoes it at once', async () => {
+    const before = mundo.tierra(),
+      islands = mundo.islas().length,
+      [x] = MEADOW;
+    expect(levelAt(x, -430)).toBe(0);
+    await stretch(MEADOW, -430);
+    await vi.waitUntil(() => levelAt(x, -430) === 2, 8000);
+    // It is the same island, and nothing is over the meadow.
+    expect(mundo.islas().length).toBe(islands);
+    for (let y = MEADOW[1]; y >= -430; y -= 20) expect(levelAt(x, y)).toBe(2);
+    world.undo();
+    expect(mundo.tierra()).toBe(before);
+    expect(world.canUndo()).toBe(false);
+  });
+
+  it('writes nothing when it is stretched where there is land already, and says what to do', async () => {
+    const before = mundo.tierra(),
+      [x, y, alto] = MEADOW,
+      q = pixel(x, y, alto);
+    frame.choose('tierra');
+    await frames(2);
+    pointer('pointermove', q);
+    pointer('pointerdown', q);
+    // A finger may be the first of two.
+    await vi.waitUntil(() => frame.label()?.text === TEXTS.land.outwards, 8000);
+    pointer('pointermove', [q[0] + 12, q[1]]);
+    pointer('pointerup', [q[0] + 12, q[1]]);
+    await frames(2);
+    expect(mundo.tierra()).toBe(before);
+    expect(world.canUndo()).toBe(false);
+  });
+
+  it('cuts with the eraser land that was stretched, and leaves the rest of it', async () => {
+    await stretch(MEADOW, -640);
+    const [x] = MEADOW;
+    await vi.waitUntil(() => levelAt(x, -640) === 2, 8000);
+    frame.choose('borrar');
+    await frames(2);
+    await tap(pixel(x, -430, 15));
+    expect(levelAt(x, -430)).toBe(0);
+    // Right past its mark there is still land: it takes what is under the hand.
+    expect(levelAt(x, -500)).toBeGreaterThan(0);
+    expect(levelAt(x, -640)).toBe(2);
+    expect(levelAt(x, MEADOW[1])).toBe(2);
+  });
+
+  it('never goes over the height that it stretches, also while it comes up by a hill', async () => {
+    const [x] = MEADOW,
+      hill = { id: 99996, p: en(x, -470), r: 120, alto: 3.05, baja: false };
+    mundo.tierra.update((l) => [...l, hill]);
+    let highest = 0;
+    const set = mundo.tierra.set.bind(mundo.tierra);
+    vi.spyOn(mundo.tierra, 'set').mockImplementation((l) => {
+      for (const b of l) if (b.trazo !== undefined) highest = Math.max(highest, b.alto);
+      set(l);
+    });
+    await stretch(MEADOW, -640);
+    await vi.waitUntil(() => levelAt(x, -640) === 2, 8000);
+    expect(highest).toBe(1);
+  });
+
+  it('erases land that was stretched beside a building that stays', async () => {
+    const { p, radio } = OBRAS[1],
+      [x, y] = ALDEA.xy(p),
+      // In the river, or in the sea in front of the market: near it, and out of its ground.
+      by = y - radio - 60,
+      before = mundo.tierra();
+    mundo.tierra.set([
+      ...before,
+      { id: 99995, p: en(x, by), r: 90, alto: 0.02, baja: true },
+      { id: 99994, p: en(x, by), r: 115, alto: 1, baja: false, trazo: 99993 },
+    ]);
+    frame.choose('borrar');
+    await frames(2);
+    await tap(pixel(x, by, 15));
+    expect(mundo.tierra().some((b) => b.trazo === 99993)).toBe(false);
+  });
+
+  it('stretches a hill as a hill, and forgets it when the stroke is cancelled', async () => {
+    const [x] = MEADOW,
+      hill = { id: 99992, p: en(x, -250), r: 190, alto: 2.05, baja: false };
+    mundo.tierra.update((l) => [...l, hill]);
+    await frames(2);
+    const before = mundo.tierra(),
+      drag = (): void => {
+        const [ax, ay] = pixel(x, -250, ALTURA[3]),
+          [bx, by] = pixel(x, -560, 0);
+        pointer('pointerdown', [ax, ay]);
+        for (const k of [0.25, 0.5, 0.75, 1])
+          pointer('pointermove', [ax + (bx - ax) * k, ay + (by - ay) * k]);
+      };
+    frame.choose('tierra');
+    await frames(2);
+    expect(levelAt(x, -250)).toBe(3);
+    expect(levelAt(x, -540)).toBe(0);
+    drag();
+    await vi.waitUntil(() => mundo.tierra() !== before, 8000);
+    pointer('pointercancel', pixel(x, -560, 0));
+    await frames(4);
+    expect(mundo.tierra()).toBe(before);
+    expect(world.canUndo()).toBe(false);
+    // Nothing of that stroke is in the next one.
+    drag();
+    pointer('pointerup', pixel(x, -560, 0));
+    const row = () => mundo.tierra().slice(before.length);
+    await vi.waitUntil(() => row().length && row().every((b) => b.alto === 2.05), 8000);
+    expect(new Set(row().map((b) => b.trazo)).size).toBe(1);
+    expect(levelAt(x, -540)).toBe(3);
+  });
+
+  it('does not stretch a hill over the ground of a building that stays, and says so before', async () => {
+    const before = mundo.tierra(),
+      { p, radio } = OBRAS[2],
+      [x, y] = ALDEA.xy(p),
+      at = [1, 2, 3, 4, 5, 6, 7, 8]
+        .map((k) => [Math.cos(k * 0.785) * radio * 0.9, Math.sin(k * 0.785) * radio * 0.9])
+        .filter(([dx, dy]) => levelAt(x + dx, y + dy) > 2)
+        .map(([dx, dy]) => pixel(x + dx, y + dy, ALTURA[levelAt(x + dx, y + dy)]));
+    expect(at.length).toBeGreaterThan(0);
+    frame.choose('tierra');
+    await frames(2);
+    let refused = 0;
+    for (const q of at) {
+      pointer('pointermove', q);
+      await frames(2);
+      const said = frame.label();
+      pointer('pointerdown', q);
+      const { stretch, built } = TEXTS.land;
+      await vi.waitUntil(() => ![undefined, stretch].includes(frame.label()?.text), 8000);
+      const no = frame.label()?.text === built;
+      if (no) refused++;
+      if (pointerType === 'mouse') expect(said?.bad).toBe(no);
+      pointer('pointerup', q);
+      await frames(2);
+      expect(mundo.tierra()).toBe(before);
+    }
+    expect(refused).toBeGreaterThan(0);
+  });
+
+  it('goes on saying how to move when somebody chooses the next house', async () => {
+    const [x, y, alto] = MEADOW,
+      { mouse, finger } = TEXTS.move;
+    await tap(pixel(x, y, alto));
+    const hint = frame.hint();
+    expect([mouse, finger]).toContain(hint);
+    frame.chooseVariant('casa', 'taller');
+    await frames(2);
+    expect(frame.hint()).toBe(hint);
+  });
+
+  it('gives the hint of the way in which the land is used', async () => {
+    const hints: string[] = [];
+    frame.choose('tierra');
+    for (const way of ['estirar', 'levantar', 'estirar']) {
+      frame.chooseVariant('tierra', way);
+      await frames(1);
+      hints.push(frame.hint());
+    }
+    const { hint } = TEXTS.tools.tierra;
+    expect(hints).toEqual([hint, TEXTS.pull, hint]);
   });
 
   it('erases one thing with a hand that trembles', async () => {
@@ -188,6 +369,7 @@ describe.each(['mouse', 'touch'])('the hand on the sea, with %s', (pointerType) 
     const [x, y] = MEADOW,
       had = mundo.tierra();
     frame.choose('tierra');
+    frame.chooseVariant('tierra', 'levantar');
     for (const [high, h, isPeak] of [
       [3.05, 108, false],
       [4.05, 158, true],

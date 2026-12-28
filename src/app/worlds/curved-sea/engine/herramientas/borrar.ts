@@ -64,9 +64,21 @@ export function crearBorrar({ mundo, vista, numero }: Taller): Herramienta {
     if (mundo.pisadas().hay(p.p, MUERDE)) return { que: 'camino', p: p.p, alto: ALTURA[p.nivel] };
     // Only land that is seen. To take away what sank it would bring land out of the water.
     const b = p.nivel ? empujeEn(p.p) : undefined;
-    return b ? { que: 'tierra', b, mal: esDeObra(b.p, b.r * 0.62) } : null;
+    // What was stretched never was the ground of a building that stays.
+    return b ? { que: 'tierra', b, mal: b.trazo === undefined && esDeObra(b.p, b.r * 0.62) } : null;
   }
-  const empujeEn = (p: V3) => mundo.tierra().findLast((b) => !b.baja && lejos(b.p, p) < b.r * 0.75);
+  /** The last push that is seen there. Of a row of them, the nearest one. */
+  function empujeEn(p: V3): Empuje | undefined {
+    const l = mundo.tierra(),
+      b = l.findLast((o) => !o.baja && lejos(o.p, p) < o.r * 0.75);
+    if (b?.trazo === undefined) return b;
+    return l
+      .filter((o) => o.trazo === b.trazo)
+      .reduce((a, o) => (lejos(o.p, p) < lejos(a.p, p) ? o : a));
+  }
+  /** Of a row of pushes, the ones at its sides go too: they fill its place. */
+  const seVaCon = (b: Empuje, o: Empuje): boolean =>
+    b.id === o.id || (b.trazo !== undefined && b.trazo === o.trazo && lejos(b.p, o.p) < b.r);
 
   function quitar(o: Exclude<Blanco, { que: 'fija' }>): void {
     if (o.que === 'casa') {
@@ -81,8 +93,8 @@ export function crearBorrar({ mundo, vista, numero }: Taller): Herramienta {
       mundo.camino.update((l) => l.flatMap((t) => cortar(t, p, numero)));
       motas.polvo(p, alto, 8, 60);
     } else {
-      const { id, p, r } = o.b;
-      mundo.tierra.update((l) => l.filter((b) => b.id !== id));
+      const { p, r } = o.b;
+      mundo.tierra.update((l) => l.filter((b) => !seVaCon(o.b, b)));
       motas.gotas(p, 26, 10, 160);
       motas.anillo({ p, r: r * 0.8, crece: -r * 0.6, dura: 1.2, fuerte: true });
       motas.anillo({ p, r: r * 0.3, crece: r, dura: 1.8, fuerte: true, dentroDe: 0.3 });
