@@ -39,10 +39,11 @@ This repository has two halves:
 
 ## Take a skill
 
-Each folder of `skills/` works alone. Paste this to your agent, with your idea at the end:
+Each folder of `skills/` works alone. In any world, the **Skill** button asks what yours is about and writes what to
+tell your agent. For a world of pirates it is this:
 
 > Copy the folder https://github.com/damiansire/tiny-world-builders/tree/main/skills/floating-islands to my
-> skills folder. Then use that skill to make me a little world of …
+> skills folder. Then use that skill to make me a little world of pirates.
 
 By hand, for Claude Code: clone this repository and copy `skills/floating-islands` to `~/.claude/skills/`
 (`%USERPROFILE%\.claude\skills\` on Windows).
