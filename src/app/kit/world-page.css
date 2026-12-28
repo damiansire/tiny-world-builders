@@ -323,7 +323,7 @@ main:has(app-drawer) {
 }
 /*
  * On its side, a phone leaves very little to the world, and the middle of it is what is being built. The bars are
- * lower.
+ * lower, and the hint is only there until the world is touched.
  */
 @media (max-width: 1279px) and (max-height: 460px) {
   :host {
@@ -335,6 +335,9 @@ main:has(app-drawer) {
   }
   .foot {
     bottom: calc(var(--at-the-bottom, 0px) + 8px);
+  }
+  .hint.read {
+    display: none;
   }
 }
 /* And the variants go in the bar, at the other side of the tools. On a narrower one there is no room for all of them. */

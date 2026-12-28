@@ -42,9 +42,9 @@ export class Frame {
   readonly current = computed((): Tool | undefined =>
     this.tools().find((t) => t.id === this.tool()),
   );
-  readonly hint = computed(
-    () => this.ownHint() ?? this.current()?.hint ?? this.world.handHint ?? '',
-  );
+  /** What is said of the tool in the hand, or of the empty hand, when the world says nothing else. */
+  readonly toolHint = computed(() => this.current()?.hint ?? this.world.handHint ?? '');
+  readonly hint = computed(() => this.ownHint() ?? this.toolHint());
 
   constructor(private readonly world: Pick<World, 'tools' | 'handHint'>) {
     this.chosen = signal(world.tools[0].id);

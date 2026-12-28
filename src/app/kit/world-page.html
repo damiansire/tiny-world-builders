@@ -63,7 +63,7 @@
   }
 
   @if (frame().current()?.drawer) {
-    <app-drawer [frame]="frame()" />
+    <app-drawer [frame]="frame()" (pointerdown)="touched($event)" />
   }
 
   @if (mounted()?.back?.(); as back) {
@@ -99,11 +99,11 @@
         </div>
       }
     }
-    <p class="hint">{{ frame().hint() }}</p>
+    <p class="hint" [class.read]="read().has(frame().hint())">{{ frame().hint() }}</p>
   </div>
 </main>
 
 @if (mounted()?.dial; as dial) {
   <app-dial [dial]="dial" />
 }
-<app-toolbar [frame]="frame()" [tools]="frame().tools()" />
+<app-toolbar [frame]="frame()" [tools]="frame().tools()" (click)="again($event)" />

@@ -318,6 +318,90 @@ describe('the page of a world', () => {
     await page.viewport(innerWidth, innerHeight);
   });
 
+  it('has the hint on a phone on its side until the world is touched, and again with its tool', async () => {
+    const tools = [
+        {
+          id: 'a',
+          name: 'A',
+          icon: '',
+          hint: 'Drag',
+          variants: [
+            { id: 'x', name: 'X' },
+            { id: 'y', name: 'Y' },
+          ],
+        },
+        { id: 'b', name: 'B', icon: '', hint: 'Tap' },
+        {
+          id: 'c',
+          name: 'C',
+          icon: '',
+          hint: 'Take one',
+          variants: [{ id: 'z', name: 'Z' }],
+          drawer: draw,
+        },
+      ],
+      { fixture, host } = await open({ ...plain, tools }),
+      { innerWidth, innerHeight } = window,
+      canvas = host.querySelector('.stage')!.appendChild(document.createElement('canvas')),
+      touch = (on: Element = canvas, isPrimary = true) =>
+        on.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary })),
+      seen = async () => {
+        await fixture.whenStable();
+        const hint = host.querySelector('.hint')!;
+        return hint.checkVisibility() ? hint.textContent : null;
+      };
+    await page.viewport(767, 298);
+    frame.say('Welcome');
+    // As some worlds do: the welcome goes away with the first touch.
+    canvas.addEventListener('pointerdown', () => frame.say(null), { once: true });
+    expect(await seen()).toBe('Welcome');
+    touch();
+    // The second finger comes right after the first one.
+    touch(canvas, false);
+    expect(await seen()).toBe('Drag');
+    touch();
+    expect(await seen()).toBeNull();
+    host.querySelector<HTMLElement>('[data-variant=y]')!.click();
+    expect(await seen()).toBeNull();
+    // What is new is seen, and it does not bring back what was read.
+    frame.say('Two fingers move it');
+    expect(await seen()).toBe('Two fingers move it');
+    frame.say(null);
+    expect(await seen()).toBeNull();
+    // Between two tools there is only bar.
+    host.querySelector<HTMLElement>('app-toolbar')!.click();
+    expect(await seen()).toBeNull();
+    host.querySelector<HTMLElement>('[data-tool=a]')!.click();
+    expect(await seen()).toBe('Drag');
+    touch();
+    // An answer that is given again is seen again.
+    for (let k = 0; k < 2; k++) {
+      frame.say('Not there');
+      expect(await seen()).toBe('Not there');
+      touch();
+      expect(await seen()).toBeNull();
+      frame.say(null);
+      expect(await seen()).toBeNull();
+    }
+    press('2');
+    expect(await seen()).toBe('Tap');
+    press('1');
+    expect(await seen()).toBe('Drag');
+    press('2');
+    expect(await seen()).toBe('Tap');
+    touch();
+    expect(await seen()).toBeNull();
+    // What is dragged out of a drawer does not touch the world to begin.
+    press('3');
+    expect(await seen()).toBe('Take one');
+    touch(host.querySelector('app-drawer button')!);
+    expect(await seen()).toBeNull();
+    // Where there is room, it stays.
+    await page.viewport(390, 700);
+    expect(await seen()).toBe('Take one');
+    await page.viewport(innerWidth, innerHeight);
+  });
+
   it('takes a variant out of the drawer with a tap or dragging it, and gives it back', async () => {
     const { fixture, host } = await open(),
       item = (id: string) => host.querySelector<HTMLElement>(`app-drawer [data-variant=${id}]`)!,
