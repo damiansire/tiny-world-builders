@@ -73,11 +73,29 @@ export class WorldPage {
   /** The arrows that are down. */
   private readonly held = new Set<string>();
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
+  /**
+   * The hints that were there when the world or its drawer was touched. Where there is no room for them, they do not
+   * come back: the one of a tool while it is in the hand, and any other one while the world says it.
+   */
+  protected readonly read = linkedSignal<
+    { readonly tool: string; readonly hints: readonly string[] },
+    ReadonlySet<string>
+  >({
+    source: () => {
+      const { tool, toolHint, hint } = this.frame();
+      return { tool: tool(), hints: [toolHint(), hint()] };
+    },
+    computation: ({ tool, hints }, before) =>
+      new Set(before?.source.tool === tool ? hints.filter((h) => before.value.has(h)) : []),
+  });
 
   constructor() {
-    afterNextRender(() =>
-      this.mounted.set(this.world().mount(this.frame(), this.stage().nativeElement)),
-    );
+    afterNextRender(() => {
+      const stage = this.stage().nativeElement;
+      // Before the world hears it, because it may change the hint: that one is not read yet.
+      stage.addEventListener('pointerdown', (e) => this.touched(e), { capture: true });
+      this.mounted.set(this.world().mount(this.frame(), stage));
+    });
     // The ways out and back, the arrows and the variants come and go. If one had the focus, it does not go back to the
     // beginning.
     afterRenderEffect(() => {
@@ -115,6 +133,14 @@ export class WorldPage {
     else if (tool) this.frame().choose(tool.id);
     else return;
     e.preventDefault();
+  }
+  /** The first finger only: the second one comes too soon to have read anything else. */
+  protected touched(e: PointerEvent): void {
+    if (e.isPrimary) this.read.update((read) => new Set(read).add(this.frame().hint()));
+  }
+  /** A tool was tapped, and maybe it is the one that was in the hand: its hint can be read again. */
+  protected again(e: Event): void {
+    if ((e.target as Element).closest('button')) this.read.set(new Set());
   }
   /**
    * An arrow went up; without a key, all of them: the window that lost the focus will not hear it. With the command
