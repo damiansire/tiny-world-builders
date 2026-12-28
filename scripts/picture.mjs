@@ -1,4 +1,4 @@
-// The pictures of a world: the one of the list, and those of the start page: a tile, and what fills the screen behind,
+// The pictures of a world: the one of the README, and those of the start page: a tile, and what fills the screen behind,
 // also for a phone that is upright.
 // With the app running: node scripts/picture.mjs http://localhost:4200/ floating-islands
 import { mkdirSync, writeFileSync } from 'node:fs';

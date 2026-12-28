@@ -12,17 +12,18 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { CodeLine } from './code-line';
 import { DialControl } from './dial';
 import { Drawer } from './drawer';
 import { Frame, type Notice } from './frame';
 import { MoveArrows } from './move-arrows';
 import { REPOSITORY } from './repository';
+import type { WorldLink } from './start-page';
 import { TakeSkill } from './take-skill';
 import { TEXTS } from './texts';
 import { Toolbar } from './toolbar';
 import type { MountedWorld, World } from './world';
-import { WorldList, type WorldLink } from './world-list';
 
 const KEY_STEP = 90;
 const ARROWS: Readonly<Record<string, readonly [dx: number, dy: number]>> = {
@@ -35,7 +36,7 @@ const ARROWS: Readonly<Record<string, readonly [dx: number, dy: number]>> = {
 /** Any world, with its bars around. It mounts the world when it is shown and unmounts it when it goes. */
 @Component({
   selector: 'app-world-page',
-  imports: [CodeLine, DialControl, Drawer, MoveArrows, TakeSkill, Toolbar, WorldList],
+  imports: [CodeLine, DialControl, Drawer, MoveArrows, RouterLink, TakeSkill, Toolbar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown)': 'key($event)',
@@ -58,8 +59,9 @@ export class WorldPage {
   protected readonly source = computed(
     () => `${REPOSITORY}/tree/main/src/app/worlds/${this.id()}/engine`,
   );
-  /** The list of worlds is open. */
-  protected readonly listing = signal(false);
+  protected readonly name = computed(() => this.worlds().find((w) => w.id === this.id())?.name);
+  /** Something was made in this world. */
+  protected readonly built = computed(() => !!this.mounted()?.canUndo());
   protected readonly notice = computed(() => this.frame().notice());
   /** What it said stays written while it fades away. */
   protected readonly lastNotice = linkedSignal<Notice | null, Notice | null>({
@@ -100,8 +102,8 @@ export class WorldPage {
     const mounted = this.mounted(),
       arrow = ARROWS[e.key],
       tool = this.frame().tools()[+e.key - 1];
-    // While a dialog or a list is open the keys are for it, not for the world behind.
-    if (!mounted || e.altKey || this.listing() || document.querySelector('dialog[open]')) return;
+    // While a dialog is open the keys are for it, not for the world behind.
+    if (!mounted || e.altKey || document.querySelector('dialog[open]')) return;
     if (e.ctrlKey || e.metaKey) {
       if (e.key.toLowerCase() !== 'z' || e.shiftKey) return;
       mounted.undo();

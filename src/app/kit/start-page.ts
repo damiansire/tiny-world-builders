@@ -11,7 +11,12 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router, RouterLink } from '@angular/router';
 import { TEXTS } from './texts';
-import type { WorldLink } from './world-list';
+
+/** What a link to a world needs. Its pictures are in `public/worlds/`, and `scripts/picture.mjs` makes them. */
+export interface WorldLink {
+  readonly id: string;
+  readonly name: string;
+}
 
 /** A screen where the tall picture is the one that fits. */
 const UPRIGHT = '(max-aspect-ratio: 5/8)';

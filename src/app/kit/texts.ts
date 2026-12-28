@@ -16,9 +16,7 @@ export const TEXTS = inLanguage({
     worlds: {
       open: 'Worlds',
       title: 'All the worlds',
-      choose: 'Each one is built in its own way. Which one do you open?',
-      here: 'You are here',
-      stays: 'It opens in another tab. What you made stays here.',
+      stays: 'It opens in another tab. What you made stays in this one.',
     },
     skill: {
       open: 'Skill',
@@ -56,9 +54,7 @@ export const TEXTS = inLanguage({
     worlds: {
       open: 'Mundos',
       title: 'Todos los mundos',
-      choose: 'Cada uno se construye a su manera. ¿Cuál abres?',
-      here: 'Estás aquí',
-      stays: 'Se abre en otra pestaña. Lo que hiciste te espera aquí.',
+      stays: 'Se abre en otra pestaña. Lo que hiciste te espera en esta.',
     },
     skill: {
       open: 'Skill',

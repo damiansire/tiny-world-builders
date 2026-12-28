@@ -1,5 +1,5 @@
 // The page of a world offers its skill: the folder has to be there, with the same name. And the start page and
-// the list of worlds show its pictures.
+// the README show its pictures.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);

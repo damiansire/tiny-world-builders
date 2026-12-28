@@ -18,6 +18,33 @@ a {
   color: var(--amber);
   text-decoration: none;
 }
+.worlds {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  border-radius: 12px;
+  background: var(--amber);
+  color: var(--bar);
+}
+.worlds svg {
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .undo {
   width: 44px;
   height: 44px;
@@ -282,6 +309,16 @@ main:has(app-drawer) {
   .back {
     top: calc(50% - 44px);
     right: 64px;
+  }
+}
+@media (max-width: 480px) {
+  /* There is no room to see the name, and without it nothing keeps the two sides apart. */
+  h1 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .worlds {
+    margin-right: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {

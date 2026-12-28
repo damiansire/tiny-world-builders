@@ -59,7 +59,7 @@ describe('the start page', () => {
         routes.filter((r) => r.component === WorldPage).length,
       );
       // The tools and the bars are of a world.
-      expect(host.querySelector('app-toolbar, app-world-list, button')).toBeNull();
+      expect(host.querySelector('app-toolbar, app-world-page, button')).toBeNull();
     }
   });
 
