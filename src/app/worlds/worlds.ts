@@ -2,8 +2,12 @@ import { inLanguage } from '../kit/language';
 import type { World } from '../kit/world';
 import type { WorldLink } from '../kit/world-list';
 
+interface WorldEntry extends WorldLink {
+  load(): Promise<World>;
+}
+
 /** Every world that can be opened. The id is its folder and its address. */
-export const WORLDS: readonly (WorldLink & { load(): Promise<World> })[] = [
+export const WORLDS: readonly WorldEntry[] = [
   {
     id: 'floating-islands',
     name: inLanguage({ en: 'Floating Islands', es: 'Islas flotantes' }),

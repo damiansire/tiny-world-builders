@@ -11,6 +11,7 @@ header {
   gap: 14px;
   padding: 6px 20px;
   background: var(--bar);
+  view-transition-name: top-bar;
 }
 a {
   padding: 9px 0;
@@ -175,6 +176,7 @@ main {
 }
 app-toolbar {
   grid-area: 3 / 1;
+  view-transition-name: tools;
 }
 /* Over a corner of the world, or in the bar when it fits at the left of six tools. */
 app-dial {
@@ -182,6 +184,8 @@ app-dial {
   place-self: start;
   z-index: 3;
   margin: 10px;
+  /* It is over the tools, and they have a name of their own: without one it would go under them. */
+  view-transition-name: dial;
 }
 @media (min-width: 1280px) {
   app-dial {

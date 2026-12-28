@@ -45,7 +45,7 @@ jobs:
       # The page lives under the name of the repository, not at the root of the domain.
       - run: npm run build -- --base-href "/${{ github.event.repository.name }}/"
       # Pages only knows files. Each world gets its own, so that its address answers 200, and any other
-      # address gets the app too, which takes it to a world.
+      # address gets the app too, which takes it to the start page.
       - name: Give every world its page
         run: |
           site=dist/tiny-world-builders/browser
