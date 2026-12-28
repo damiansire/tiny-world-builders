@@ -9,7 +9,7 @@ header {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 6px 20px;
+  padding: 6px max(20px, env(safe-area-inset-right)) 6px max(20px, env(safe-area-inset-left));
   background: var(--bar);
   view-transition-name: top-bar;
 }
@@ -282,7 +282,7 @@ main:has(app-drawer) {
 }
 @media (max-width: 640px) {
   header {
-    padding: 4px 10px;
+    padding: 4px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
   }
   .notice {
     width: 92vw;
@@ -319,6 +319,52 @@ main:has(app-drawer) {
   }
   .worlds {
     margin-right: auto;
+  }
+}
+/*
+ * On its side, a phone leaves very little to the world, and the middle of it is what is being built. The bars are
+ * lower.
+ */
+@media (max-width: 1279px) and (max-height: 460px) {
+  :host {
+    /* What is in the bar begins here, and it ends as far from the other side: it never is more than 760 wide. */
+    --bar-side: max(10px, 50% - 380px);
+  }
+  header {
+    padding-block: 4px;
+  }
+  .foot {
+    bottom: calc(var(--at-the-bottom, 0px) + 8px);
+  }
+}
+/* And the variants go in the bar, at the other side of the tools. On a narrower one there is no room for all of them. */
+@media (min-width: 640px) and (max-width: 1279px) and (max-height: 460px) {
+  .variants {
+    position: fixed;
+    right: max(var(--bar-side), env(safe-area-inset-right));
+    /* Down to the end of the screen, as the bar: they go out of it together. */
+    bottom: 0;
+    box-sizing: content-box;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    height: 46px;
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+    view-transition-name: variants;
+  }
+  .variants button {
+    min-height: 44px;
+    padding: 8px 12px;
+    white-space: nowrap;
+  }
+  .variants button[aria-pressed='false'] {
+    background: rgb(255 246 230 / 0.1);
+  }
+}
+@media (min-width: 640px) and (max-width: 740px) and (max-height: 460px) {
+  .variants button {
+    padding-inline: 9px;
+    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

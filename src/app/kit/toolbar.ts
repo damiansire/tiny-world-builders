@@ -49,7 +49,7 @@ import type { Tool } from './world';
     @media (max-width: 640px) {
       :host {
         gap: 2px;
-        padding-inline: 6px;
+        padding-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right));
       }
       button {
         /* They get narrower before one goes out of the screen, but never more than their name. */
@@ -57,6 +57,41 @@ import type { Tool } from './world';
         min-width: min-content;
         padding: 5px 2px;
         font-size: 12px;
+      }
+    }
+    /* A phone on its side: lower. */
+    @media (max-width: 1279px) and (max-height: 460px) {
+      :host {
+        padding-block: 4px max(4px, env(safe-area-inset-bottom));
+      }
+      button {
+        gap: 0;
+        height: 46px;
+        padding-block: 3px;
+        font-size: 12px;
+      }
+      svg {
+        width: 24px;
+        height: 24px;
+      }
+    }
+    /* And at one side, always: the variants of the tool in the hand are at the other. */
+    @media (min-width: 640px) and (max-width: 1279px) and (max-height: 460px) {
+      :host {
+        justify-content: start;
+        gap: 3px;
+        padding-inline: max(var(--bar-side, 10px), env(safe-area-inset-left)) 10px;
+      }
+      button {
+        flex: none;
+        min-width: 60px;
+        padding-inline: 5px;
+      }
+    }
+    @media (min-width: 640px) and (max-width: 740px) and (max-height: 460px) {
+      button {
+        min-width: 48px;
+        padding-inline: 3px;
       }
     }
   `,
