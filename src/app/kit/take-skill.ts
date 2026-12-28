@@ -22,12 +22,14 @@ import { TEXTS } from './texts';
     <dialog #dialog aria-labelledby="take-skill" tabindex="-1">
       <form (submit)="$event.preventDefault(); copy()">
         <h2 id="take-skill">{{ texts.title }}</h2>
-        <p>{{ texts.what }}</p>
+        <p class="what">{{ texts.what }}</p>
         <label for="skill-idea">{{ texts.about }}</label>
+        <!-- "Done" is what the keyboard of a phone says: it copies, and closes. -->
         <input
           #field
           id="skill-idea"
           autocomplete="off"
+          enterkeyhint="done"
           [placeholder]="texts.noIdea"
           [value]="idea()"
           (input)="idea.set(field.value)"
@@ -167,6 +169,12 @@ import { TEXTS } from './texts';
         padding: 6px 22px 8px;
       }
     }
+    /* And on a lower one it would not be seen: the explanation leaves its place to it. */
+    @media (max-height: 360px) {
+      .what {
+        display: none;
+      }
+    }
     .actions a {
       flex: 1;
     }
@@ -208,8 +216,14 @@ export class TakeSkill {
     const dialog = this.dialog().nativeElement;
     // It gives the focus to the field.
     dialog.showModal();
+    // The last copy left it at the sentence.
+    dialog.scrollTop = 0;
     // On a phone that opens the keyboard, which hides the rest before it is read.
-    if (matchMedia('(pointer: coarse)').matches) dialog.focus();
+    if (this.writesOnScreen()) dialog.focus();
+  }
+  /** Whether a finger is what points here: the keyboard is then on the screen, over the dialog. */
+  private writesOnScreen(): boolean {
+    return matchMedia('(pointer: coarse)').matches;
   }
   protected async copy(): Promise<void> {
     const said = this.prompt();
@@ -222,12 +236,13 @@ export class TakeSkill {
     // The browser can take its time, to ask for permission: they wrote something else meanwhile, or left.
     if (said !== this.prompt() || !this.dialog().nativeElement.open) return;
     this.answer.set(answer);
-    if (answer === 'copied') return;
-    // The browser did not allow it: the text is left selected, to be copied by hand. Out of the field, or the keys
-    // would copy what is in it.
+    if (answer === 'copied' && !this.writesOnScreen()) return;
+    // Out of the field. The keyboard of a phone closes then, and what was copied is seen; and when it was not copied,
+    // the keys would copy what is in the field.
     const say = this.say().nativeElement;
     this.copyButton().nativeElement.focus();
     say.scrollIntoView({ block: 'nearest' });
-    getSelection()?.selectAllChildren(say);
+    // The browser did not allow it: the text is left selected, to be copied by hand.
+    if (answer === 'selected') getSelection()?.selectAllChildren(say);
   }
 }

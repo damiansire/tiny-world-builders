@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { page } from 'vitest/browser';
 import { TakeSkill } from './take-skill';
 import { TEXTS } from './texts';
 
@@ -92,6 +93,36 @@ describe('taking a skill', () => {
     vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
     const { dialog } = await open();
     expect(document.activeElement).toBe(dialog);
+  });
+
+  it('closes the keyboard of a phone when it copies, and leaves a person with a mouse in the field', async () => {
+    const touch = vi.spyOn(window, 'matchMedia'),
+      show = vi.spyOn(Element.prototype, 'scrollIntoView'),
+      { copy, field, settle } = await open();
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    for (const [matches, focused] of [
+      [false, field],
+      [true, copy],
+    ] as const) {
+      touch.mockReturnValue({ matches } as MediaQueryList);
+      field.focus();
+      field.form!.requestSubmit();
+      await settle();
+      expect(document.activeElement).toBe(focused);
+      expect(show).toHaveBeenCalledTimes(matches ? 1 : 0);
+    }
+  });
+
+  it('begins again from the top, also where it does not fit', async () => {
+    const { innerWidth: width, innerHeight: height } = window;
+    await page.viewport(767, 298);
+    const { button, dialog } = await open();
+    dialog.scrollTop = 50;
+    expect(dialog.scrollTop).toBe(50);
+    dialog.close();
+    button.click();
+    expect(dialog.scrollTop).toBe(0);
+    await page.viewport(width, height);
   });
 
   it('leaves it selected, out of the field, when the browser does not let it copy', async () => {
