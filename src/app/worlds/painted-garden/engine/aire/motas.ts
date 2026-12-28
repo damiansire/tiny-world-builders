@@ -38,7 +38,8 @@ export function crearMotas(quieto: () => boolean) {
     if (motas.length < TOPE && !quieto()) motas.push({ ...m, giro: entre(0, 6) });
   };
   return {
-    hay: () => motas.length > 0 || aros.length > 0,
+    /** Whether something flies fast enough to need every frame. A petal goes with the wind, that does not. */
+    hay: () => aros.length > 0 || motas.some(({ que }) => que !== 'petalo'),
     polvo(x: number, sy: number, cuantas: number, color: string): void {
       for (let k = 0; k < cuantas; k++) {
         const a = entre(0, TAU),

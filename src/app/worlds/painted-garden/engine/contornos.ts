@@ -43,14 +43,15 @@ export function contornos(campo: Campo, nivel: number): Punto[][] {
     }
     return lado;
   }
-  for (let j = 0; j < N - 1; j++)
+  for (let j = 0; j < N - 1; j++) {
+    /** The two corners on the right of a square are the ones on the left of the next. */
+    let izquierda = (campo[j * N] < nivel ? 1 : 0) | (campo[(j + 1) * N] < nivel ? 8 : 0);
     for (let i = 0; i < N - 1; i++) {
       const k = j * N + i,
-        caso =
-          (campo[k] < nivel ? 1 : 0) |
-          (campo[k + 1] < nivel ? 2 : 0) |
-          (campo[k + N + 1] < nivel ? 4 : 0) |
-          (campo[k + N] < nivel ? 8 : 0);
+        arriba = campo[k + 1] < nivel,
+        abajo = campo[k + N + 1] < nivel,
+        caso = izquierda | (arriba ? 2 : 0) | (abajo ? 4 : 0);
+      izquierda = (arriba ? 1 : 0) | (abajo ? 8 : 0);
       if (caso === 0 || caso === 15) continue;
       const donde = (l: Lado): number =>
         l === 'sup'
@@ -60,6 +61,7 @@ export function contornos(campo: Campo, nivel: number): Punto[][] {
             : corte(l === 'izq' ? i : i + 1, j, true);
       for (const [de, a] of LADOS[caso]) sigue.set(donde(de), donde(a));
     }
+  }
   const vueltas: Punto[][] = [];
   for (const [desde] of sigue) {
     const vuelta: Punto[] = [];
