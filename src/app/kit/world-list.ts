@@ -15,8 +15,6 @@ import { TEXTS } from './texts';
 export interface WorldLink {
   readonly id: string;
   readonly name: string;
-  /** Brings its code, to have it before it is opened. */
-  load?(): Promise<unknown>;
 }
 
 /** The button of all the worlds, with their pictures, and the name of the one that is open. */

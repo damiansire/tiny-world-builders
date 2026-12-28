@@ -7,14 +7,18 @@ import { StartPage } from './start-page';
 import { WorldPage } from './world-page';
 
 describe('the start page', () => {
-  const load = vi.fn(() => Promise.reject(new Error('no network')));
-
   async function open() {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }])] });
     const fixture = TestBed.createComponent(StartPage);
+    // There are no pictures here: each test says when one arrives, or that it does not.
+    (fixture.nativeElement as HTMLElement).addEventListener(
+      'error',
+      (e) => e.isTrusted && e.stopImmediatePropagation(),
+      true,
+    );
     fixture.componentRef.setInput(
       'worlds',
-      ['one', 'two', 'three'].map((id) => ({ id, name: `World ${id}`, load })),
+      ['one', 'two', 'three'].map((id) => ({ id, name: `World ${id}` })),
     );
     await fixture.whenStable();
     const host = fixture.nativeElement as HTMLElement,
@@ -25,10 +29,17 @@ describe('the start page', () => {
         to.dispatchEvent(event);
         await fixture.whenStable();
       };
-    return { fixture, host, links, behind, seen, send };
+    /** The last picture arrives. */
+    const ready = async () => {
+      const picture = behind().at(-1)!;
+      picture.decode = () => Promise.resolve();
+      await send(picture, new Event('load'));
+      await new Promise((ok) => setTimeout(ok));
+      await fixture.whenStable();
+    };
+    return { fixture, host, links, behind, seen, send, ready };
   }
 
-  beforeEach(() => void vi.clearAllMocks());
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -58,9 +69,10 @@ describe('the start page', () => {
     expect(seen().at(-1)).toBe('three');
     expect(host.querySelector('.shown')).toBe(links[2]);
     expect(host.querySelector('nav')!.classList).toContain('pointed');
-    // Its code comes before the click, and nothing breaks if it does not.
-    expect(load).toHaveBeenCalledTimes(1);
+    // Between two tiles it is still the same one.
     await send(links[2], new PointerEvent('pointerleave'));
+    expect(host.querySelector('nav')!.classList).toContain('pointed');
+    await send(host.querySelector('nav')!, new PointerEvent('pointerleave'));
     expect(host.querySelector('nav')!.classList).not.toContain('pointed');
     expect(seen().at(-1)).toBe('three');
   });
@@ -74,7 +86,7 @@ describe('the start page', () => {
     await send(links[2], new PointerEvent('pointerenter'));
     expect(shown()).toBe(links[2]);
     expect(getComputedStyle(links[1].querySelector('.tile')!).outlineStyle).toBe('solid');
-    await send(links[2], new PointerEvent('pointerleave'));
+    await send(host.querySelector('nav')!, new PointerEvent('pointerleave'));
     expect(shown()).toBe(links[1]);
     // And also when the pointer rests on another one.
     await send(links[2], new PointerEvent('pointerenter'));
@@ -87,9 +99,12 @@ describe('the start page', () => {
   });
 
   it('keeps the one before under the new one only until it is covered', async () => {
-    const { links, behind, seen, send } = await open();
-    await send(links[1], new PointerEvent('pointerenter'));
-    await send(links[0], new PointerEvent('pointerenter'));
+    const { links, behind, seen, send, ready } = await open();
+    await ready();
+    for (const link of [links[1], links[0]]) {
+      await send(link, new PointerEvent('pointerenter'));
+      await ready();
+    }
     expect(seen()).toEqual(['one', 'two', 'one']);
     // The one in the middle ends to appear first: what is over it stays.
     await send(behind()[1], new AnimationEvent('animationend'));
@@ -98,10 +113,42 @@ describe('the start page', () => {
     expect(seen()).toEqual(['one']);
   });
 
+  it('does not pile up the worlds that the pointer passes over', async () => {
+    const { links, behind, seen, send, ready } = await open(),
+      begun = () => behind().map((i) => i.classList.contains('loaded'));
+    await ready();
+    for (let k = 1; k < 12; k++) {
+      await send(links[k % 3], new PointerEvent('pointerenter'));
+      await ready();
+    }
+    // What covers everything and two that appear over it. They stay: without them the first one would come back at once.
+    expect(seen()).toEqual(['one', 'two', 'three', 'three']);
+    expect(begun()).toEqual([true, true, true, false]);
+    // The last one was waiting for a place.
+    await send(behind()[1], new AnimationEvent('animationend'));
+    expect(seen()).toEqual(['two', 'three', 'three']);
+    expect(begun()).toEqual([true, true, true]);
+  });
+
+  it('does not wait for the picture of a world that the pointer left', async () => {
+    const { links, seen, send, ready } = await open();
+    await ready();
+    for (let k = 1; k < 12; k++) await send(links[k % 3], new PointerEvent('pointerenter'));
+    expect(seen()).toEqual(['one', 'three']);
+  });
+
+  it('changes nothing for a finger that scrolls, and marks the world that it opens', async () => {
+    const { host, links, seen, send } = await open();
+    await send(links[2], new PointerEvent('pointerenter', { pointerType: 'touch' }));
+    expect(seen()).toEqual(['one']);
+    expect(host.querySelector('.shown')).toBe(links[0]);
+    await send(links[2], new MouseEvent('click', { cancelable: true }));
+    expect(host.querySelector('.shown')).toBe(links[2]);
+  });
+
   it('lets a picture appear when it is ready, also if it cannot be read ahead', async () => {
-    const { fixture, links, behind, send } = await open();
-    await send(links[1], new PointerEvent('pointerenter'));
-    const picture = behind()[1];
+    const { fixture, behind, send } = await open(),
+      picture = behind()[0];
     let ready = () => undefined as void;
     picture.decode = () => new Promise((_, no) => (ready = () => no(new Error('not now'))));
     await send(picture, new Event('load'));
@@ -114,17 +161,30 @@ describe('the start page', () => {
 
   it('shows them one by one while nobody points at any', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const { fixture, links, seen, send } = await open(),
+    const { fixture, links, behind, seen, send } = await open(),
       later = async () => {
+        // One that does not come does not stop the others.
+        await send(behind().at(-1)!, new Event('error'));
         vi.advanceTimersByTime(5000);
         await fixture.whenStable();
         return seen().at(-1);
       };
+    // One that is still coming has all the time that it needs.
+    vi.advanceTimersByTime(60000);
+    await fixture.whenStable();
+    expect(seen()).toEqual(['one']);
     expect([await later(), await later(), await later()]).toEqual(['two', 'three', 'one']);
     await send(links[1], new PointerEvent('pointerenter'));
     expect(await later()).toBe('two');
-    await send(links[1], new PointerEvent('pointerleave'));
+    await send(links[1].closest('nav')!, new PointerEvent('pointerleave'));
     expect(await later()).toBe('three');
+    // Nobody looks at it.
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    await send(document.documentElement, new Event('visibilitychange', { bubbles: true }));
+    expect([await later(), await later()]).toEqual(['three', 'three']);
+    hidden.mockRestore();
+    await send(document.documentElement, new Event('visibilitychange', { bubbles: true }));
+    expect(await later()).toBe('one');
     fixture.destroy();
     expect(vi.getTimerCount()).toBe(0);
   });

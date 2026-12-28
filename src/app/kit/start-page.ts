@@ -18,6 +18,22 @@ const TURN_MS = 5000;
 interface Showing {
   readonly turn: number;
   readonly id: string;
+  /** Its picture can be drawn. */
+  readonly ready: boolean;
+  /** It is appearing, or it did already. */
+  readonly begun: boolean;
+  /** Its picture did not come. */
+  readonly failed: boolean;
+}
+
+/** How many worlds appear at the same time, over the one that covers everything. */
+const AT_ONCE = 2;
+
+/** The last one begins to appear if it is ready and there is room. If not, it waits for another one to finish. */
+function begin(all: readonly Showing[]): readonly Showing[] {
+  const last = all.at(-1);
+  if (!last?.ready || last.begun || all.length > AT_ONCE + 1) return all;
+  return [...all.slice(0, -1), { ...last, begun: true }];
 }
 
 /** The way in: all the worlds, over the one that is pointed at. There is no bar and no tool until one is opened. */
@@ -25,6 +41,7 @@ interface Showing {
   selector: 'app-start-page',
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:visibilitychange)': 'look()' },
   template: `
     <div class="behind" [class.pointed]="pointed()" aria-hidden="true">
       @for (s of showings(); track s.turn) {
@@ -32,7 +49,9 @@ interface Showing {
           #picture
           [src]="'worlds/' + s.id + '-wide.webp'"
           alt=""
-          (load)="appear(picture)"
+          [class.loaded]="s.begun"
+          (load)="appear(s.turn, picture)"
+          (error)="change(s.turn, { failed: true })"
           (animationend)="covered(s.turn)"
         />
       }
@@ -42,16 +61,21 @@ interface Showing {
         <h1>{{ texts.title }}</h1>
         <p>{{ texts.choose }}</p>
       </header>
-      <nav [class.pointed]="pointed()" [attr.aria-label]="texts.worlds">
+      <!-- Between two tiles nothing goes back: all of them would change twice for each one that is passed. -->
+      <nav
+        [class.pointed]="pointed()"
+        [attr.aria-label]="texts.worlds"
+        (pointerleave)="over.set(null)"
+      >
         @for (w of worlds(); track w.id) {
           <a
             #link
             [routerLink]="['/', w.id]"
             [class.shown]="w.id === shown()"
-            (pointerenter)="enter(w)"
-            (pointerleave)="over.set(null)"
+            (pointerenter)="enter($event, w)"
             (focus)="focus(link, w)"
             (blur)="focused.set(null)"
+            (click)="shown.set(w.id)"
           >
             <span class="tile">
               <img
@@ -84,14 +108,28 @@ export class StartPage {
     source: this.pointed,
     computation: (id, before) => id ?? before?.value ?? this.worlds()[0].id,
   });
-  /** The last one is the one that is behind. The others are under it only until it covers them. */
+  /**
+   * The last one is the one that is behind. The others are under it only until it covers them. One that did not begin
+   * to appear leaves its place to the next: a pointer that passes over all the tiles would pile up all the worlds. One
+   * that did begin stays, because without it the one before would come back at once.
+   */
   protected readonly showings = linkedSignal<string, readonly Showing[]>({
     source: this.shown,
     computation: (id, before) => {
-      const under = before?.value ?? [];
-      return [...under, { turn: (under.at(-1)?.turn ?? 0) + 1, id }];
+      const all = before?.value ?? [],
+        turn = (all.at(-1)?.turn ?? 0) + 1;
+      return [
+        ...all.filter((s) => s.begun),
+        { turn, id, ready: false, begun: false, failed: false },
+      ];
     },
   });
+  /** On a slow network a picture can take longer than its turn: the next one would take its place before it is seen. */
+  private readonly coming = computed(() => {
+    const last = this.showings().at(-1);
+    return !last?.ready && !last?.failed;
+  });
+  private readonly hidden = signal(document.hidden);
   private readonly next = computed(() => {
     const worlds = this.worlds();
     return worlds[(worlds.findIndex((w) => w.id === this.shown()) + 1) % worlds.length].id;
@@ -104,15 +142,19 @@ export class StartPage {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     effect((onCleanup) => {
       const next = this.next();
-      if (this.pointed()) return;
+      if (this.pointed() || this.hidden() || this.coming()) return;
       const turn = setTimeout(() => this.shown.set(next), TURN_MS);
       onCleanup(() => clearTimeout(turn));
     });
   }
 
-  protected enter(world: WorldLink): void {
-    this.over.set(world.id);
-    this.warmUp(world);
+  /** Nobody looks at a tab that is hidden: the worlds stop passing. */
+  protected look(): void {
+    this.hidden.set(document.hidden);
+  }
+  /** A finger that lands on a tile is most of the times there to scroll. */
+  protected enter(e: PointerEvent, world: WorldLink): void {
+    if (e.pointerType !== 'touch') this.over.set(world.id);
   }
   /** A click also leaves the focus on a link, and that is not somebody going through them with the keyboard. */
   protected focus(link: HTMLElement, world: WorldLink): void {
@@ -120,17 +162,15 @@ export class StartPage {
     // The last one that moves is the one that counts: the pointer can be resting on a tile.
     this.over.set(null);
     this.focused.set(world.id);
-    this.warmUp(world);
   }
-  private warmUp(world: WorldLink): void {
-    // Its code arrives while they decide. If it does not, opening it asks again.
-    world.load?.().catch(() => undefined);
-  }
-  protected async appear(picture: HTMLImageElement): Promise<void> {
+  protected async appear(turn: number, picture: HTMLImageElement): Promise<void> {
     this.bringTheRest();
     // A picture this big takes a while to be ready after it arrives: until then it would fade in without being seen.
     await picture.decode().catch(() => undefined);
-    picture.classList.add('loaded');
+    this.change(turn, { ready: true });
+  }
+  protected change(turn: number, what: Partial<Showing>): void {
+    this.showings.update((all) => begin(all.map((s) => (s.turn === turn ? { ...s, ...what } : s))));
   }
   /** With a pointer any of them can be next, at once. A phone saves its data: they come one by one. */
   private bringTheRest(): void {
@@ -140,6 +180,6 @@ export class StartPage {
     );
   }
   protected covered(turn: number): void {
-    this.showings.update((all) => all.filter((s) => s.turn >= turn));
+    this.showings.update((all) => begin(all.filter((s) => s.turn >= turn)));
   }
 }

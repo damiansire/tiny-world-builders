@@ -2,7 +2,6 @@
   --tile: clamp(112px, min(15vw, (100dvh - 270px) / 2.55), 460px);
   position: fixed;
   inset: 0;
-  overflow: hidden auto;
 }
 .behind {
   position: fixed;
@@ -33,10 +32,12 @@
 main {
   position: relative;
   display: grid;
-  align-content: center;
+  align-content: safe center;
   justify-items: center;
-  min-height: 100%;
+  /* It scrolls by itself: going into a world takes a picture of it, and only of what is seen. */
+  height: 100%;
   padding: 24px 16px 40px;
+  overflow: hidden auto;
   text-align: center;
   text-shadow: 0 2px 10px rgb(12 10 24);
   view-transition-name: start;
@@ -114,21 +115,21 @@ a:nth-child(5n + 4) {
   transition:
     scale 260ms cubic-bezier(0.3, 1.6, 0.5, 1),
     rotate 260ms,
-    filter 260ms,
-    border-color 260ms;
-  animation: float 5s ease-in-out var(--late) infinite alternate;
+    filter 260ms;
+  /* They come floating and stay: moving all the time would keep the graphics card busy all the time. */
+  animation: settle 900ms cubic-bezier(0.2, 1.3, 0.4, 1) var(--late) backwards;
 }
 a:nth-child(3n + 1) {
   --lean: -2.5deg;
-  --late: -1.2s;
+  --late: 0s;
 }
 a:nth-child(3n + 2) {
   --lean: 1.8deg;
-  --late: -3.4s;
+  --late: 90ms;
 }
 a:nth-child(3n) {
   --lean: -1deg;
-  --late: -4.6s;
+  --late: 180ms;
 }
 .tile img {
   display: block;
@@ -145,9 +146,6 @@ a:nth-child(3n) {
   text-shadow: none;
   /* A little wider than its tile, and then in two lines: with some fonts it would go out of a phone. */
   max-width: calc(100% + 24px);
-  transition:
-    background 260ms,
-    color 260ms;
 }
 .shown .tile {
   border-color: var(--amber);
@@ -175,12 +173,9 @@ a:nth-child(3n) {
     opacity: 1;
   }
 }
-@keyframes float {
+@keyframes settle {
   from {
-    translate: 0 -5px;
-  }
-  to {
-    translate: 0 5px;
+    translate: 0 calc(var(--tile) * 0.2);
   }
 }
 @media (max-width: 780px) {
@@ -204,7 +199,6 @@ a:nth-child(3n) {
     animation: none;
   }
   .tile,
-  .name,
   .behind::after {
     transition: none;
   }
