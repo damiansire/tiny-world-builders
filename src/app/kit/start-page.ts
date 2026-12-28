@@ -3,13 +3,18 @@ import {
   Component,
   computed,
   effect,
+  inject,
   input,
   linkedSignal,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationStart, Router, RouterLink } from '@angular/router';
 import { TEXTS } from './texts';
 import type { WorldLink } from './world-list';
+
+/** A screen where the tall picture is the one that fits. */
+const UPRIGHT = '(max-aspect-ratio: 5/8)';
 
 /** How long a world stays behind when nobody points at any of them. */
 const TURN_MS = 5000;
@@ -45,15 +50,19 @@ function begin(all: readonly Showing[]): readonly Showing[] {
   template: `
     <div class="behind" [class.pointed]="pointed()" aria-hidden="true">
       @for (s of showings(); track s.turn) {
-        <img
-          #picture
-          [src]="'worlds/' + s.id + '-wide.webp'"
-          alt=""
-          [class.loaded]="s.begun"
-          (load)="appear(s.turn, picture)"
-          (error)="change(s.turn, { failed: true })"
-          (animationend)="covered(s.turn)"
-        />
+        <picture>
+          <source [media]="upright" [srcset]="'worlds/' + s.id + '-tall.webp'" />
+          <img
+            #picture
+            [src]="'worlds/' + s.id + '-wide.webp'"
+            alt=""
+            fetchpriority="high"
+            [class.loaded]="s.begun"
+            (load)="appear(s.turn, picture)"
+            (error)="change(s.turn, { failed: true })"
+            (animationend)="covered(s.turn)"
+          />
+        </picture>
       }
     </div>
     <main>
@@ -78,12 +87,7 @@ function begin(all: readonly Showing[]): readonly Showing[] {
             (click)="shown.set(w.id)"
           >
             <span class="tile">
-              <img
-                [src]="'worlds/' + w.id + '.webp'"
-                [srcset]="'worlds/' + w.id + '.webp 480w, worlds/' + w.id + '-wide.webp 1920w'"
-                sizes="(max-width: 780px) 160px, 40vh"
-                alt=""
-              />
+              <img [src]="'worlds/' + w.id + '-tile.webp'" alt="" />
             </span>
             <span class="name">{{ w.name }}</span>
           </a>
@@ -98,6 +102,7 @@ export class StartPage {
   readonly worlds = input.required<readonly WorldLink[]>();
 
   protected readonly texts = TEXTS.start;
+  protected readonly upright = UPRIGHT;
   /** The one under the pointer, and the one that the keyboard is on. */
   protected readonly over = signal<string | null>(null);
   protected readonly focused = signal<string | null>(null);
@@ -136,13 +141,23 @@ export class StartPage {
   });
   /** They are kept here, so that the browser does not let go of them. */
   private ahead: readonly HTMLImageElement[] = [];
+  private readonly leaving = signal(false);
 
   constructor() {
+    // The world that was opened needs the network more than the ones that were not. This page is still here until the
+    // code of that world arrives.
+    inject(Router)
+      .events.pipe(takeUntilDestroyed())
+      .subscribe((e) => {
+        if (!(e instanceof NavigationStart)) return;
+        this.leaving.set(true);
+        for (const picture of this.ahead) picture.src = '';
+      });
     // A finger cannot point without opening: they also pass alone. Not for whoever asked for less movement.
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     effect((onCleanup) => {
       const next = this.next();
-      if (this.pointed() || this.hidden() || this.coming()) return;
+      if (this.pointed() || this.hidden() || this.coming() || this.leaving()) return;
       const turn = setTimeout(() => this.shown.set(next), TURN_MS);
       onCleanup(() => clearTimeout(turn));
     });
@@ -164,20 +179,23 @@ export class StartPage {
     this.focused.set(world.id);
   }
   protected async appear(turn: number, picture: HTMLImageElement): Promise<void> {
-    this.bringTheRest();
     // A picture this big takes a while to be ready after it arrives: until then it would fade in without being seen.
     await picture.decode().catch(() => undefined);
     this.change(turn, { ready: true });
+    this.bringTheRest();
   }
   protected change(turn: number, what: Partial<Showing>): void {
     this.showings.update((all) => begin(all.map((s) => (s.turn === turn ? { ...s, ...what } : s))));
   }
   /** With a pointer any of them can be next, at once. A phone saves its data: they come one by one. */
   private bringTheRest(): void {
-    if (this.ahead.length || !matchMedia('(hover: hover)').matches) return;
-    this.ahead = this.worlds().map(({ id }) =>
-      Object.assign(new Image(), { src: `worlds/${id}-wide.webp` }),
-    );
+    if (this.leaving() || this.ahead.length || !matchMedia('(hover: hover)').matches) return;
+    const shape = matchMedia(UPRIGHT).matches ? 'tall' : 'wide';
+    this.ahead = this.worlds()
+      .filter(({ id }) => id !== this.shown())
+      .map(({ id }) =>
+        Object.assign(new Image(), { fetchPriority: 'low', src: `worlds/${id}-${shape}.webp` }),
+      );
   }
   protected covered(turn: number): void {
     this.showings.update((all) => begin(all.filter((s) => s.turn >= turn)));

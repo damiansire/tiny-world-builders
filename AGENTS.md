@@ -57,8 +57,7 @@ world to build by hand, and the skills that teach how to make one.
    because the page offers it. Try it with an agent that sees nothing but that folder and builds a world
    with another theme: what it had to guess is what the skill is missing.
 4. Its pictures for the start page and the list of worlds. With the app running,
-   `node scripts/picture.mjs http://localhost:4200/ <world>` makes `public/worlds/<world>.webp` and
-   `<world>-wide.webp`.
+   `node scripts/picture.mjs http://localhost:4200/ <world>` makes all of them in `public/worlds/`.
 
 ## Before a pull request
 
