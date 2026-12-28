@@ -11,7 +11,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { TEXTS } from './texts';
 
-/** What a link to a world needs. Its pictures are `public/worlds/<id>.webp` and `<id>-wide.webp`. */
+/** What a link to a world needs. Its pictures are in `public/worlds/`, and `scripts/picture.mjs` makes them. */
 export interface WorldLink {
   readonly id: string;
   readonly name: string;

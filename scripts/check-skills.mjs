@@ -25,7 +25,7 @@ if (!worlds.length || wrong.length) {
 }
 
 const unseen = worlds
-  .flatMap((world) => [world, `${world}-wide`])
+  .flatMap((world) => ['', '-tile', '-wide', '-tall'].map((end) => world + end))
   .filter((picture) => !existsSync(new URL(`public/worlds/${picture}.webp`, root)));
 if (unseen.length) {
   console.error('Pictures of worlds that are missing (scripts/picture.mjs makes them):', unseen);

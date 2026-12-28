@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { page } from 'vitest/browser';
 import { routes } from '../app.routes';
@@ -43,6 +43,7 @@ describe('the start page', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('is what the site opens with, and where an address that is not a world goes', async () => {
@@ -159,6 +160,38 @@ describe('the start page', () => {
     expect(picture.classList).toContain('loaded');
   });
 
+  it('brings the others after the first one, in the shape of the screen, until a world is opened', async () => {
+    for (const shape of ['wide', 'tall']) {
+      TestBed.resetTestingModule();
+      const made: HTMLImageElement[] = [];
+      vi.stubGlobal('Image', function () {
+        return made[made.push(document.createElement('img')) - 1];
+      });
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        (query) =>
+          ({
+            matches: query.includes('hover') || (shape === 'tall' && query.includes('ratio')),
+          }) as MediaQueryList,
+      );
+      const { ready } = await open(),
+        sources = () => made.map((i) => i.getAttribute('src'));
+      expect(sources()).toEqual([]);
+      await ready();
+      expect(sources()).toEqual([`worlds/two-${shape}.webp`, `worlds/three-${shape}.webp`]);
+      // Its code is still to come, and it needs the network.
+      void TestBed.inject(Router).navigateByUrl('/two');
+      expect(sources()).toEqual(['', '']);
+    }
+  });
+
+  it('rests when everything is in its place', async () => {
+    const { host } = await open(),
+      forEver = host
+        .getAnimations({ subtree: true })
+        .filter((a) => a.effect!.getComputedTiming().endTime === Infinity);
+    expect(forEver).toEqual([]);
+  });
+
   it('shows them one by one while nobody points at any', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { fixture, links, behind, seen, send } = await open(),
@@ -184,6 +217,9 @@ describe('the start page', () => {
     expect([await later(), await later()]).toEqual(['three', 'three']);
     hidden.mockRestore();
     await send(document.documentElement, new Event('visibilitychange', { bubbles: true }));
+    expect(await later()).toBe('one');
+    // What is behind is the world that was opened, until its code arrives.
+    void TestBed.inject(Router).navigateByUrl('/two');
     expect(await later()).toBe('one');
     fixture.destroy();
     expect(vi.getTimerCount()).toBe(0);
