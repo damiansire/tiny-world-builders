@@ -1,7 +1,19 @@
 /* An island, painted once in its own picture: rock, ground, water, paths, shadows. */
 import { TAU, TINTA, bola, figura } from '../../../drawings/pincel';
-import { ALTO, K, contornos, hash, recorrer, ruido, ultimo } from './suelo';
-import type { Camino, Escalera, Isla, Lienzo, Linea, Plaza, Punto, Silvestre } from './tipos';
+import { ALTO, K, cajaDe, contornos, dentro, hash, recorrer, ruido, ultimo } from './suelo';
+import { cajaDeEscalera, cajaDePlaza, cajaDeSilvestre, cajaDeSombra, seTocan } from './parche';
+import type {
+  Caja,
+  Camino,
+  Escalera,
+  Isla,
+  Lienzo,
+  Linea,
+  Paso,
+  Plaza,
+  Punto,
+  Silvestre,
+} from './tipos';
 
 /** What is painted on one level of an island: its ground, or its terraces. */
 export interface Nivel {
@@ -47,6 +59,10 @@ const AGUA = {
   orilla: '#ecd9a9',
   barro: '#a5825f',
 };
+
+/** Whether something is seen in what is being painted now. When it is all of the island, everything is. */
+type SeVe = (c: Caja) => boolean;
+const todo: SeVe = () => true;
 
 /** A line of the ground, where it is seen. */
 export const pantalla = (l: Linea, z = 0): Linea => l.map(([x, y]) => [x, y * K - z]);
@@ -135,7 +151,7 @@ function hacerHierba(): { c: HTMLCanvasElement; e: number } {
   x.globalAlpha = 1;
   return { c, e };
 }
-function pasto(ctx: Lienzo): CanvasPattern {
+function hierbaDe(ctx: Lienzo): CanvasPattern {
   hierba ??= hacerHierba();
   const p = ctx.createPattern(hierba.c, 'repeat')!;
   p.setTransform(new DOMMatrix().scale(1 / hierba.e));
@@ -188,10 +204,17 @@ interface Roca {
   readonly claro?: number;
   readonly recto?: boolean;
 }
+export const conMargen = ({ x0, y0, x1, y1 }: Caja, m: number): Caja => ({
+  x0: x0 - m,
+  y0: y0 - m,
+  x1: x1 + m,
+  y1: y1 + m,
+});
 export function roca(
   ctx: Lienzo,
   linea: Linea,
   { fondo, centro, semilla, anillos, tinta = 6, claro = 0, recto = false }: Roca,
+  seVe = todo,
 ): void {
   const n = linea.length,
     norm = normales(linea);
@@ -239,6 +262,7 @@ export function roca(
         d = pts[i][r + 1];
       const luz =
         -nn[0] * 1.5 + nn[1] * 0.35 + (hash(q, r, semilla + 16) - 0.5) * 1.1 + claro - r * 0.42;
+      if (!seVe(conMargen(cajaDe([a, b, c, d]), tinta))) continue;
       caras.push({ p: [a, b, c, d], y: (a[1] + b[1]) / 2 + (r ? 0 : 0.5), r, luz, q });
     }
   });
@@ -280,9 +304,11 @@ function borde(
   ctx: Lienzo,
   linea: Linea,
   { tierra = 24, labio = 11 }: { tierra?: number; labio?: number } = {},
+  seVe = todo,
 ): void {
   const norm = normales(linea);
   for (const t of frentes(norm)) {
+    if (!seVe(conMargen(cajaDe(t.map((k) => linea[k])), 3 * tierra))) continue;
     const fin = (q: number) => Math.min(1, Math.min(q, t.length - 1 - q) / 3.5);
     const tira = (alto: (k: number, u: number) => number): Path2D => {
       const p = new Path2D();
@@ -330,9 +356,11 @@ export function flecos(
   semilla: number,
   alto = 1,
   atras: boolean | null = null,
+  seVe = todo,
 ): void {
   const norm = normales(linea),
-    n = linea.length;
+    n = linea.length,
+    largo = 24 * alto;
   const tonos: [string, Path2D][] = [
     [HIERBA.labioHondo, new Path2D()],
     [HIERBA.mata, new Path2D()],
@@ -351,6 +379,7 @@ export function flecos(
         b = linea[(k + 1) % n],
         x = a[0] + (b[0] - a[0]) * u,
         y = a[1] + (b[1] - a[1]) * u;
+      if (!seVe({ x0: x - largo, y0: y - largo, x1: x + largo, y1: y + largo })) continue;
       const [nx, ny] = norm[k],
         h = (6 + 10 * hash(k, v, semilla + 42)) * alto,
         p = tonos[Math.floor(hash(k, v, semilla + 43) * 4)][1];
@@ -377,7 +406,7 @@ export function flecos(
   }
 }
 
-function enredaderas(ctx: Lienzo, linea: Linea, semilla: number, fondo: number): void {
+function enredaderas(ctx: Lienzo, linea: Linea, semilla: number, fondo: number, seVe: SeVe): void {
   const norm = normales(linea);
   for (let k = 0; k < linea.length; k++) {
     if (norm[k][1] < 0.3 || hash(k, semilla, 50) > 0.15) continue;
@@ -385,6 +414,7 @@ function enredaderas(ctx: Lienzo, linea: Linea, semilla: number, fondo: number):
       l = (0.16 + 0.34 * hash(k, semilla, 51)) * Math.min(fondo, 230),
       raiz = hash(k, semilla, 52) < 0.3,
       hacia = (hash(k, semilla, 53) - 0.5) * 22;
+    if (!seVe({ x0: x - 34, y0: y - 6, x1: x + 34, y1: y + l + 8 })) continue;
     ctx.lineCap = 'round';
     ctx.lineWidth = raiz ? 3.4 : 2.4;
     ctx.strokeStyle = raiz ? '#7a5346' : HIERBA.labioHondo;
@@ -452,56 +482,93 @@ function piedra(
   losa(e.sombra, 3.4);
   losa(e.tonos[Math.floor(hash(n, 3, 60) * 4)], 0);
 }
-function empedrar(ctx: Lienzo, { sombra, tonos }: Empedrado): void {
+function empedrar(ctx: Lienzo, todas: readonly Empedrado[]): void {
   ctx.fillStyle = '#bd9c6a';
-  ctx.fill(sombra);
-  tonos.forEach((p, k) => {
-    ctx.fillStyle = PIEDRAS[k];
-    ctx.fill(p);
+  for (const { sombra } of todas) ctx.fill(sombra);
+  PIEDRAS.forEach((color, k) => {
+    ctx.fillStyle = color;
+    for (const { tonos } of todas) ctx.fill(tonos[k]);
   });
 }
-interface Ruta {
+/** A piece of a path, with the box where it is seen from the ground. */
+interface Tramo {
+  readonly caja: Caja;
   readonly linea: Path2D;
   readonly piedras: Empedrado;
 }
+/** How many rows of stones a piece has. */
+const FILAS = 10,
+  ENTRE_FILAS = 16.5;
 /** A path never changes, it is another one: its hundreds of stones are laid only once. */
-const rutas = new WeakMap<Camino, Ruta>();
-function rutaDe(c: Camino): Ruta {
+const rutas = new WeakMap<Camino, readonly Tramo[]>();
+function rutaDe(c: Camino): readonly Tramo[] {
   const ya = rutas.get(c);
   if (ya) return ya;
   const { puntos } = c,
-    linea = new Path2D(),
-    piedras = nuevoEmpedrado(),
-    suya = Math.round(puntos[0][0] * 7 + puntos[0][1]);
-  puntos.forEach(([x, y], k) => (k ? linea.lineTo(x, y) : linea.moveTo(x, y)));
-  if (puntos.length === 1) linea.lineTo(puntos[0][0] + 0.1, puntos[0][1]);
-  recorrer(puntos, 16.5).forEach((q, k) => {
-    const giro = Math.atan2(q.dy, q.dx),
-      par = k % 2;
-    for (const o of par ? [-15, 0.5, 15] : [-9, 8]) {
-      const n = k * 7 + o + suya,
-        corre = (hash(n, 1, 61) - 0.5) * 4;
-      piedra(
-        piedras,
-        q.x - q.dy * o + q.dx * corre,
-        q.y + q.dx * o + q.dy * corre,
-        11.5 + hash(n, 2, 61) * 3,
-        (par ? 12 : 14) + hash(n, 4, 61) * 2,
-        giro + (hash(n, 5, 61) - 0.5) * 0.3,
-        n,
-      );
+    suya = Math.round(puntos[0][0] * 7 + puntos[0][1]),
+    filas = recorrer(puntos, ENTRE_FILAS),
+    tramos: Tramo[] = [];
+  let k = 0,
+    // How far along the path its next point is.
+    van = 0;
+  for (let f = 0; f === 0 || f < filas.length; f += FILAS) {
+    const linea = new Path2D(),
+      piedras = nuevoEmpedrado(),
+      suyos: Linea = [puntos[k]],
+      hasta = f + FILAS < filas.length ? (f + FILAS) * ENTRE_FILAS : Infinity;
+    // Each piece begins where the one before ends.
+    while (k + 1 < puntos.length && van < hasta) {
+      const a = puntos[k],
+        b = puntos[++k];
+      van += Math.hypot(b[0] - a[0], b[1] - a[1]);
+      suyos.push(b);
     }
-  });
-  const r = { linea, piedras };
-  rutas.set(c, r);
-  return r;
+    suyos.forEach(([x, y], n) => (n ? linea.lineTo(x, y) : linea.moveTo(x, y)));
+    if (suyos.length === 1) linea.lineTo(suyos[0][0] + 0.1, suyos[0][1]);
+    filas.slice(f, f + FILAS).forEach((q, n) => empedrarFila(piedras, q, f + n, suya));
+    const { x0, y0, x1, y1 } = cajaDe([
+      ...suyos,
+      ...filas.slice(f, f + FILAS).map((q): Punto => [q.x, q.y]),
+    ]);
+    tramos.push({
+      caja: conMargen({ x0, y0: y0 * K, x1, y1: y1 * K }, 32),
+      linea,
+      piedras,
+    });
+  }
+  rutas.set(c, tramos);
+  return tramos;
+}
+/** Two stones, and then three. */
+function empedrarFila(piedras: Empedrado, q: Paso, k: number, suya: number): void {
+  const giro = Math.atan2(q.dy, q.dx),
+    par = k % 2;
+  for (const o of par ? [-15, 0.5, 15] : [-9, 8]) {
+    const n = k * 7 + o + suya,
+      corre = (hash(n, 1, 61) - 0.5) * 4;
+    piedra(
+      piedras,
+      q.x - q.dy * o + q.dx * corre,
+      q.y + q.dx * o + q.dy * corre,
+      11.5 + hash(n, 2, 61) * 3,
+      (par ? 12 : 14) + hash(n, 4, 61) * 2,
+      giro + (hash(n, 5, 61) - 0.5) * 0.3,
+      n,
+    );
+  }
 }
 /** Everything of a path is painted on the ground, that is, flattened. */
-function pintarCaminos(ctx: Lienzo, caminos: readonly Camino[], plazas: readonly Plaza[]): void {
+function pintarCaminos(
+  ctx: Lienzo,
+  caminos: readonly Camino[],
+  todas: readonly Plaza[],
+  seVe: SeVe,
+): void {
   ctx.save();
   ctx.scale(1, K);
   ctx.lineCap = ctx.lineJoin = 'round';
-  const suyas = caminos.map(rutaDe);
+  const suyas = caminos.map((c) => rutaDe(c).filter(({ caja }) => seVe(caja))),
+    plazas = todas.filter((p) => seVe(cajaDePlaza(p, 0)));
   const redondel = ({ x, y, r }: Plaza, radio: number): void => {
     ctx.beginPath();
     ctx.arc(x, y, r + radio, 0, TAU);
@@ -515,14 +582,18 @@ function pintarCaminos(ctx: Lienzo, caminos: readonly Camino[], plazas: readonly
     ctx.translate(0, dy);
     ctx.strokeStyle = ctx.fillStyle = color;
     ctx.lineWidth = ancho;
-    for (const { linea } of suyas) ctx.stroke(linea);
+    for (const { linea } of suyas.flat()) ctx.stroke(linea);
     for (const p of plazas) {
       redondel(p, (ancho - 40) / 2);
       ctx.fill();
     }
     ctx.restore();
   }
-  for (const { piedras } of suyas) empedrar(ctx, piedras);
+  for (const tramos of suyas)
+    empedrar(
+      ctx,
+      tramos.map(({ piedras }) => piedras),
+    );
   for (const p of plazas) {
     const { x, y, r } = p,
       piedras = nuevoEmpedrado();
@@ -546,7 +617,7 @@ function pintarCaminos(ctx: Lienzo, caminos: readonly Camino[], plazas: readonly
         );
       }
     }
-    empedrar(ctx, piedras);
+    empedrar(ctx, [piedras]);
     ctx.strokeStyle = '#c99a6a';
     ctx.lineWidth = 7;
     redondel(p, 1);
@@ -561,25 +632,29 @@ function pintarCaminos(ctx: Lienzo, caminos: readonly Camino[], plazas: readonly
   ctx.restore();
 }
 
-function pintarAgua(ctx: Lienzo, lineas: readonly Linea[], hondas: readonly Linea[]): void {
+function pintarAgua(
+  ctx: Lienzo,
+  todas: readonly Linea[],
+  todasLasHondas: readonly Linea[],
+  seVe: SeVe,
+): void {
+  const cerca = (l: Linea): boolean => seVe(conMargen(cajaDe(l), 24)),
+    lineas = todas.map((l) => pantalla(l)).filter(cerca),
+    hondas = todasLasHondas.map((l) => pantalla(l)).filter(cerca);
   if (!lineas.length) return;
-  const agua = new Path2D(),
-    orilla = new Path2D();
-  for (const l of lineas) {
-    curva(pantalla(l), agua);
-    curva(pantalla(l), orilla);
-  }
+  const agua = new Path2D();
+  for (const l of lineas) curva(l, agua);
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.strokeStyle = HIERBA.mata;
   ctx.lineWidth = 25;
-  ctx.stroke(orilla);
+  ctx.stroke(agua);
   ctx.strokeStyle = AGUA.orilla;
   ctx.lineWidth = 21;
-  ctx.stroke(orilla);
+  ctx.stroke(agua);
   ctx.strokeStyle = '#d8bf88';
   ctx.lineWidth = 9;
-  ctx.stroke(orilla);
+  ctx.stroke(agua);
   // The bank at the back is seen, because the water is a little lower than the ground.
   ctx.fillStyle = AGUA.barro;
   ctx.fill(agua, 'evenodd');
@@ -588,7 +663,7 @@ function pintarAgua(ctx: Lienzo, lineas: readonly Linea[], hondas: readonly Line
   ctx.fillStyle = AGUA.base;
   ctx.fill(agua, 'evenodd');
   const hondo = new Path2D();
-  for (const l of hondas) curva(pantalla(l), hondo);
+  for (const l of hondas) curva(l, hondo);
   ctx.fillStyle = AGUA.honda;
   ctx.fill(hondo, 'evenodd');
   ctx.strokeStyle = AGUA.clara;
@@ -602,8 +677,15 @@ function pintarAgua(ctx: Lienzo, lineas: readonly Linea[], hondas: readonly Line
 
 const FLORES = ['#ffffff', '#ffd25e', '#ff9cc4', '#c9a8f2', '#ff8f7a'];
 /** What the meadow has where nobody built. It is flat on the picture of the island: nothing of it moves. */
-function pintarSilvestre(ctx: Lienzo, cosas: readonly Silvestre[], sombra: string): void {
-  for (const { x, y, z, tipo, s } of cosas) {
+function pintarSilvestre(
+  ctx: Lienzo,
+  cosas: readonly Silvestre[],
+  sombra: string,
+  seVe: SeVe,
+): void {
+  for (const cosa of cosas) {
+    if (!seVe(cajaDeSilvestre(cosa))) continue;
+    const { x, y, z, tipo, s } = cosa;
     const sy = y * K - z;
     if (tipo === 'mata') {
       for (let k = 0; k < 6; k++) {
@@ -698,7 +780,8 @@ function pintarSilvestre(ctx: Lienzo, cosas: readonly Silvestre[], sombra: strin
   }
 }
 
-function pintarSombras(ctx: Lienzo, sombras: readonly Sombra[], z: number): void {
+function pintarSombras(ctx: Lienzo, todas: readonly Sombra[], z: number, seVe: SeVe): void {
+  const sombras = todas.filter((s) => seVe(cajaDeSombra(s, z)));
   ctx.fillStyle = SOMBRA;
   // One shape for all: where two shadows meet it does not get darker.
   const p = new Path2D();
@@ -759,118 +842,110 @@ function pintarEscalera(ctx: Lienzo, { x, y, dx, dy, w }: Escalera): void {
 }
 
 /** What is under water, path and plants of one level, in the order it is seen. */
-function pintarNivel(ctx: Lienzo, capa: Nivel, recorte: Path2D, z: number): void {
+function pintarNivel(
+  ctx: Lienzo,
+  capa: Nivel,
+  recorte: Path2D | null,
+  z: number,
+  seVe: SeVe,
+): void {
+  const enSuNivel: SeVe = (c) => seVe({ ...c, y0: c.y0 - z, y1: c.y1 - z });
   ctx.save();
-  ctx.clip(recorte, 'evenodd');
+  if (recorte) ctx.clip(recorte, 'evenodd');
   ctx.translate(0, -z);
-  pintarAgua(ctx, capa.agua, capa.honda);
-  pintarCaminos(ctx, capa.caminos, capa.plazas);
+  pintarAgua(ctx, capa.agua, capa.honda, enSuNivel);
+  pintarCaminos(ctx, capa.caminos, capa.plazas, enSuNivel);
   ctx.restore();
 }
 
-/** Who lays the shadows later asks for them in no color. */
+/** Whether a box is all of it on the grass, far from any edge. */
+export function enElPasto({ puntos, hoyos }: Isla, { x0, y0, x1, y1 }: Caja): boolean {
+  const m = 44,
+    x = (x0 + x1) / 2,
+    y = (y0 + y1) / 2 / K;
+  return (
+    dentro(puntos, x, y) &&
+    !hoyos.some((h) => dentro(h, x, y)) &&
+    [puntos, ...hoyos].every((l) =>
+      l.every(([a, b]) => a < x0 - m || a > x1 + m || b * K < y0 - m || b * K > y1 + m),
+    )
+  );
+}
+
+/**
+ * Who lays the shadows later asks for them in no color. With `zona`, only what is seen in that box is painted, and
+ * the canvas has to be cut by it: what is there is the same as in the whole picture.
+ */
 export function pintarIsla(
   ctx: Lienzo,
   isla: Isla,
   capa: Capa,
   semilla: number,
   sombra = SOMBRA,
+  zona: Caja | null = null,
 ): void {
-  const linea = pantalla(isla.puntos),
-    arriba = conHoyos(isla.puntos, isla.hoyos),
-    centro: Punto = [isla.centro[0], isla.centro[1] * K - 14];
-  const anillos: Anillo[] = [
-    [0, 0],
-    [0.15, 0.004, 0],
-    [0.38, 0.05, 0.03],
-    [0.62, 0.17, 0.08],
-    [0.83, 0.36, 0.17],
-    [1, 0.6, 0.3],
-  ];
-  roca(ctx, linea, { fondo: isla.fondo, centro, semilla, anillos });
-  enredaderas(ctx, linea, semilla, isla.fondo);
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = TINTA;
-  ctx.lineWidth = 6;
-  ctx.stroke(curva(linea));
-  borde(ctx, linea);
-  if (isla.hoyos.length) {
+  const seVe: SeVe = zona ? (c) => seTocan(c, zona) : todo,
+    pasto = hierbaDe(ctx),
+    linea = pantalla(isla.puntos),
+    soloPasto = !!zona && enElPasto(isla, zona),
+    arriba = soloPasto ? null : conHoyos(isla.puntos, isla.hoyos);
+  // What is left out of a patch cannot leave its lines to what comes after.
+  ctx.lineCap = ctx.lineJoin = 'round';
+  if (arriba) pintarOrilla(ctx, isla, linea, semilla, seVe);
+  ctx.fillStyle = pasto;
+  if (arriba) {
+    ctx.fill(arriba, 'evenodd');
+    // The edge catches the light at the back and on the left, and loses it on the other side.
     ctx.save();
-    const h = new Path2D();
-    for (const l of isla.hoyos) curva(pantalla(l), h);
-    ctx.clip(h);
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.fillRect(-4000, -4000, 8000, 8000);
-    ctx.globalCompositeOperation = 'source-over';
-    for (const l of isla.hoyos) {
-      const p = pantalla(l);
-      roca(ctx, p, {
-        fondo: isla.fondo * 0.7,
-        centro: p.reduce<Punto>(
-          (a, q): Punto => [a[0] + q[0] / p.length, a[1] + q[1] / p.length],
-          [0, 0],
-        ),
-        semilla,
-        anillos: [
-          [0, 0],
-          [0.5, 0],
-          [1, 0],
-        ],
-      });
-      borde(ctx, p, { tierra: 14 });
-    }
+    ctx.clip(arriba, 'evenodd');
+    ctx.strokeStyle = 'rgba(214, 240, 178, 0.75)';
+    ctx.lineWidth = 15;
+    ctx.translate(2, 3);
+    ctx.stroke(arriba);
     ctx.restore();
-  }
-  flecos(ctx, linea, semilla, 1.15, true);
-  ctx.fillStyle = pasto(ctx);
-  ctx.fill(arriba, 'evenodd');
-  // The edge catches the light at the back and on the left, and loses it on the other side.
+  } else if (zona) ctx.fillRect(zona.x0, zona.y0, zona.x1 - zona.x0, zona.y1 - zona.y0);
+  pintarNivel(ctx, capa.bajo, arriba, 0, seVe);
   ctx.save();
-  ctx.clip(arriba, 'evenodd');
-  ctx.strokeStyle = 'rgba(214, 240, 178, 0.75)';
-  ctx.lineWidth = 15;
-  ctx.translate(2, 3);
-  ctx.stroke(arriba);
-  ctx.translate(-2, -3);
-  ctx.restore();
-  pintarNivel(ctx, capa.bajo, arriba, 0);
-  ctx.save();
-  ctx.clip(arriba, 'evenodd');
-  pintarSombras(ctx, capa.bajo.sombras, 0);
+  if (arriba) ctx.clip(arriba, 'evenodd');
+  pintarSombras(ctx, capa.bajo.sombras, 0, seVe);
   ctx.fillStyle = sombra;
-  for (const l of isla.lomas) {
-    const s = curva(pantalla(l.puntos));
-    ctx.save();
-    ctx.translate(20, 12);
-    ctx.fill(s);
-    ctx.restore();
+  for (const { puntos } of isla.lomas) {
+    const l = puntos.map(([x, y]): Punto => [x + 20, y * K + 12]);
+    if (seVe(cajaDe(l))) ctx.fill(curva(l));
   }
   ctx.restore();
-  pintarSilvestre(ctx, capa.bajo.silvestre, sombra);
-  for (const h of isla.hoyos) flecos(ctx, pantalla(h).reverse(), semilla + 5, 0.7);
+  pintarSilvestre(ctx, capa.bajo.silvestre, sombra, seVe);
+  for (const h of isla.hoyos) flecos(ctx, pantalla(h).reverse(), semilla + 5, 0.7, null, seVe);
   isla.lomas.forEach((loma, k) => {
     const l = pantalla(loma.puntos, ALTO),
-      c = curva(l),
+      { x0, y0, x1, y1 } = conMargen(cajaDe(l), 30);
+    if (!seVe({ x0, y0, x1, y1: y1 + ALTO })) return;
+    const c = curva(l),
       sem = semilla + 7 + k;
-    roca(ctx, l, {
-      fondo: ALTO,
-      centro: [0, 0],
-      semilla: sem,
-      anillos: [
-        [0, 0],
-        [0.55, 0],
-        [1, 0],
-      ],
-      tinta: 5,
-      claro: 0.45,
-      recto: true,
-    });
+    roca(
+      ctx,
+      l,
+      {
+        fondo: ALTO,
+        centro: [0, 0],
+        semilla: sem,
+        anillos: [
+          [0, 0],
+          [0.55, 0],
+          [1, 0],
+        ],
+        tinta: 5,
+        claro: 0.45,
+        recto: true,
+      },
+      seVe,
+    );
     ctx.strokeStyle = TINTA;
     ctx.lineWidth = 5;
     ctx.stroke(c);
-    borde(ctx, l, { tierra: 13, labio: 10 });
-    flecos(ctx, l, sem, 0.9, true);
-    ctx.fillStyle = pasto(ctx);
+    borde(ctx, l, { tierra: 13, labio: 10 }, seVe);
+    flecos(ctx, l, sem, 0.9, true, seVe);
+    ctx.fillStyle = pasto;
     ctx.fill(c);
     ctx.save();
     ctx.clip(c);
@@ -880,14 +955,71 @@ export function pintarIsla(
     ctx.lineWidth = 13;
     ctx.stroke(c);
     ctx.restore();
-    pintarNivel(ctx, capa.alto, c, ALTO);
+    pintarNivel(ctx, capa.alto, c, ALTO, seVe);
     ctx.save();
     ctx.clip(c);
-    pintarSombras(ctx, capa.alto.sombras, ALTO);
+    pintarSombras(ctx, capa.alto.sombras, ALTO, seVe);
     ctx.restore();
-    flecos(ctx, l, sem, 0.8, false);
+    flecos(ctx, l, sem, 0.8, false, seVe);
   });
-  for (const e of capa.escaleras) pintarEscalera(ctx, e);
-  pintarSilvestre(ctx, capa.alto.silvestre, sombra);
-  flecos(ctx, linea, semilla, 1, false);
+  for (const e of capa.escaleras) if (seVe(cajaDeEscalera(e))) pintarEscalera(ctx, e);
+  pintarSilvestre(ctx, capa.alto.silvestre, sombra, seVe);
+  if (arriba) flecos(ctx, linea, semilla, 1, false, seVe);
+}
+/** Everything that is under the grass, and around it: the rock, what hangs from it, and the holes. */
+function pintarOrilla(
+  ctx: Lienzo,
+  { centro: [cx, cy], fondo, hoyos }: Isla,
+  linea: Linea,
+  semilla: number,
+  seVe: SeVe,
+): void {
+  const anillos: Anillo[] = [
+    [0, 0],
+    [0.15, 0.004, 0],
+    [0.38, 0.05, 0.03],
+    [0.62, 0.17, 0.08],
+    [0.83, 0.36, 0.17],
+    [1, 0.6, 0.3],
+  ];
+  roca(ctx, linea, { fondo, centro: [cx, cy * K - 14], semilla, anillos }, seVe);
+  enredaderas(ctx, linea, semilla, fondo, seVe);
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = TINTA;
+  ctx.lineWidth = 6;
+  ctx.stroke(curva(linea));
+  borde(ctx, linea, {}, seVe);
+  if (hoyos.length) {
+    ctx.save();
+    const h = new Path2D();
+    for (const l of hoyos) curva(pantalla(l), h);
+    ctx.clip(h);
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillRect(-4000, -4000, 8000, 8000);
+    ctx.globalCompositeOperation = 'source-over';
+    for (const l of hoyos) {
+      const p = pantalla(l);
+      roca(
+        ctx,
+        p,
+        {
+          fondo: fondo * 0.7,
+          centro: p.reduce<Punto>(
+            (a, q): Punto => [a[0] + q[0] / p.length, a[1] + q[1] / p.length],
+            [0, 0],
+          ),
+          semilla,
+          anillos: [
+            [0, 0],
+            [0.5, 0],
+            [1, 0],
+          ],
+        },
+        seVe,
+      );
+      borde(ctx, p, { tierra: 14 }, seVe);
+    }
+    ctx.restore();
+  }
+  flecos(ctx, linea, semilla, 1.15, true, seVe);
 }
