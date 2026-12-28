@@ -72,11 +72,15 @@ export function porCerca(
     i1 = Math.min(N - 1, Math.floor((x + r - O) / G)),
     j0 = Math.max(0, Math.ceil((y - r * CP - O) / G)),
     j1 = Math.min(N - 1, Math.floor((y + r * CP - O) / G));
-  for (let j = j0; j <= j1; j++)
+  // As in `lejos`, but the root is only taken of what is inside: it is asked thousands of times.
+  for (let j = j0; j <= j1; j++) {
+    const b = (O + j * G - y) / CP;
     for (let i = i0; i <= i1; i++) {
-      const d = lejos(x, y, O + i * G, O + j * G);
-      if (d < r) fn(j * N + i, d);
+      const a = O + i * G - x,
+        d2 = a * a + b * b;
+      if (d2 < r * r) fn(j * N + i, Math.sqrt(d2));
     }
+  }
 }
 
 /** Everything closer than `r` takes the height of the middle, and `borde` units further it is as it was. */

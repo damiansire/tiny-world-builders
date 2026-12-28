@@ -5,7 +5,7 @@ import { contornos, masCerca, pasaCerca } from './contornos';
 import { azar, mez } from './numeros';
 import { DE_FABRICA, MANCHAS, OBRAS, ORILLAS, SUELTO, TEMBLOR } from './planeta';
 import { puertaDe } from './porte';
-import { CP, FONDO, NIVEL, TECHO, aplanar, campoDe, en, lejos, porCerca } from './suelo';
+import { CP, FONDO, G, N, NIVEL, O, TECHO, aplanar, campoDe, en, lejos, porCerca } from './suelo';
 import type {
   Agua,
   Campo,
@@ -253,6 +253,37 @@ export function casasCerca(casas: readonly Casa[]): readonly Guirnalda[] {
 }
 
 // --- Grass ------------------------------------------------------------------------------------------
+/** How far from the middle of a path its grass is still shorter, and how wide its sand is. */
+const JUNTO_AL_CAMINO = 118,
+  ARENA = 21;
+/** How far the samples around a path are from it, row by row. */
+interface Cercania {
+  readonly i0: number;
+  readonly j0: number;
+  readonly ancho: number;
+  readonly d: Float32Array;
+}
+/** A path that did not change is measured once: while one is drawn, the others are as they were. */
+const medidas = new WeakMap<Linea, Cercania>();
+function cercaDe(linea: Linea): Cercania {
+  let suya = medidas.get(linea);
+  if (suya) return suya;
+  const [x0, y0, x1, y1] = linea.caja,
+    muestra = (v: number): number => limitar(Math.floor((v - O) / G), 0, N - 1),
+    i0 = muestra(x0 - JUNTO_AL_CAMINO),
+    j0 = muestra(y0 - JUNTO_AL_CAMINO),
+    ancho = muestra(x1 + JUNTO_AL_CAMINO) + 1 - i0,
+    alto = muestra(y1 + JUNTO_AL_CAMINO) + 1 - j0,
+    d = new Float32Array(ancho * alto).fill(Infinity);
+  for (const p of linea.puntos)
+    porCerca(...p, JUNTO_AL_CAMINO, (k, s) => {
+      const suyo = (Math.floor(k / N) - j0) * ancho + (k % N) - i0;
+      if (s < d[suyo]) d[suyo] = s;
+    });
+  medidas.set(linea, (suya = { i0, j0, ancho, d }));
+  return suya;
+}
+
 /** The grass gets short by itself next to paths, squares, houses and buildings. */
 export function loQueMide(
   lineas: readonly Linea[],
@@ -264,8 +295,11 @@ export function loQueMide(
   const acerca = (k: number, cuanto: number): void => {
     if (cuanto < d[k]) d[k] = cuanto;
   };
-  for (const { puntos } of lineas)
-    for (const p of puntos) porCerca(...p, 118, (k, s) => acerca(k, s - 21));
+  for (const linea of lineas) {
+    const { i0, j0, ancho, d: suya } = cercaDe(linea);
+    for (let k = 0; k < suya.length; k++)
+      acerca((j0 + Math.floor(k / ancho)) * N + i0 + (k % ancho), suya[k] - ARENA);
+  }
   for (const p of plazas) porCerca(p.x, p.y, p.r + 100, (k, s) => acerca(k, s - p.r - 2));
 
   const l = campoDe((_x, _y, k) => Math.min(MANCHAS[k], escalon(6, 74, d[k] + ORILLAS[k])));

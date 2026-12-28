@@ -70,11 +70,14 @@ export function createGround({
   function near(x, y, r, fn) {
     const from = (v, d) => Math.max(0, Math.ceil((v - d + half) / cell)),
       to = (v, d) => Math.min(n - 1, Math.floor((v + d + half) / cell));
-    for (let j = from(y, r * squash); j <= to(y, r * squash); j++)
+    for (let j = from(y, r * squash); j <= to(y, r * squash); j++) {
+      const b = (j * cell - half - y) / squash;
       for (let i = from(x, r); i <= to(x, r); i++) {
-        const d = distance(x, y, i * cell - half, j * cell - half);
-        if (d < r) fn(j * n + i, d);
+        const a = i * cell - half - x,
+          d = a * a + b * b;
+        if (d < r * r) fn(j * n + i, Math.sqrt(d));
       }
+    }
   }
 
   /**

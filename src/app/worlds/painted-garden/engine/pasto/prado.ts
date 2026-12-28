@@ -45,6 +45,26 @@ export function claridad(z: Campo, x: number, y: number, alto: number): number {
   );
 }
 
+/** What each tuft is like. */
+export interface Matas {
+  readonly Z: Float32Array;
+  readonly clase: Uint8Array;
+  readonly tono: Uint8Array;
+  readonly flujo: Uint8Array;
+  readonly talla: Float32Array;
+  readonly giro: Float32Array;
+  /** The color of its flower, or -1. */
+  readonly flor: Int8Array;
+}
+const crearMatas = (cuantas: number): Matas => ({
+  Z: new Float32Array(cuantas),
+  clase: new Uint8Array(cuantas),
+  tono: new Uint8Array(cuantas),
+  flujo: new Uint8Array(cuantas),
+  talla: new Float32Array(cuantas),
+  giro: new Float32Array(cuantas),
+  flor: new Int8Array(cuantas).fill(-1),
+});
 export type Prado = ReturnType<typeof crearPrado>;
 export function crearPrado() {
   const xs: number[] = [],
@@ -64,15 +84,9 @@ export function crearPrado() {
   const cuantas = xs.length,
     X = Float32Array.from(xs),
     Y = Float32Array.from(ys),
-    Z = new Float32Array(cuantas),
-    clase = new Uint8Array(cuantas),
-    tono = new Uint8Array(cuantas),
-    flujo = new Uint8Array(cuantas),
     variante = Uint8Array.from(xs, (_, k) => Math.floor(azar(k, 3) * VARIOS)),
-    talla = new Float32Array(cuantas),
-    giro = new Float32Array(cuantas),
-    /** The color of its flower, or -1. */
-    flor = new Int8Array(cuantas).fill(-1),
+    /** As they are seen now. */
+    matas = crearMatas(cuantas),
     celdas: number[][] = Array.from({ length: COLUMNAS * FILAS }, () => []);
   for (let k = 0; k < cuantas; k++) celdas[filaDe(Y[k]) * COLUMNAS + columnaDe(X[k])].push(k);
 
@@ -99,15 +113,20 @@ export function crearPrado() {
     cuantas,
     X,
     Y,
-    Z,
-    clase,
-    tono,
-    flujo,
     variante,
-    talla,
-    giro,
-    flor,
+    ...matas,
+    matas,
     celdas,
+    /** Others, for what is painted before anybody sees it. */
+    aparte: (): Matas => crearMatas(cuantas),
+    /** From now on those tufts are seen as they are in `de`. One array after another: a long path has thousands. */
+    mostrar(cuales: Iterable<number>, de: Matas): void {
+      const ks = Uint32Array.from(cuales);
+      for (const que of Object.keys(matas) as (keyof Matas)[]) {
+        const [a, b] = [matas[que], de[que]];
+        for (const k of ks) a[k] = b[k];
+      }
+    },
     /** From which tuft to which one are the rows between two places. */
     entre(y0: number, y1: number): readonly [number, number] {
       const fila = (y: number): number =>
@@ -115,8 +134,9 @@ export function crearPrado() {
       return [fila(y0 - DY), fila(y1 + 2 * DY)];
     },
     /** Looks at the ground again and decides what that tuft is like now. */
-    mirar(k: number, { z, d, l }: Suelo): void {
-      const x = X[k],
+    mirar(k: number, { z, d, l }: Suelo, donde: Matas = matas): void {
+      const { Z, clase, tono, flujo, talla, giro, flor } = donde,
+        x = X[k],
         y = Y[k],
         alto = en(z, x, y);
       Z[k] = alto;
@@ -141,8 +161,8 @@ export function crearPrado() {
     /** The longest grass around a place: `NADA`, `CORTA` or `LARGA`. */
     hayEn(x: number, y: number): number {
       const suyas = celdas[filaDe(y) * COLUMNAS + columnaDe(x)] ?? [];
-      if (suyas.some((k) => clase[k] === LARGA)) return LARGA;
-      return suyas.some((k) => clase[k] === CORTA) ? CORTA : NADA;
+      if (suyas.some((k) => matas.clase[k] === LARGA)) return LARGA;
+      return suyas.some((k) => matas.clase[k] === CORTA) ? CORTA : NADA;
     },
   };
 }

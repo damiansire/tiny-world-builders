@@ -131,6 +131,8 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
     tirando = false,
     faltaLuz = true,
     luzEn = -Infinity,
+    /** The light has already let the ground go first. */
+    cedio = false,
     visibles: readonly Cosa[] = [];
 
   // --- One frame --------------------------------------------------------------------------------------
@@ -177,6 +179,12 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
   function iluminar(ms: number): void {
     faltaLuz ||= tiempos.brotando();
     if (!faltaLuz || ms - luzEn < LUZ_MS) return;
+    // It goes in the frame after the one of the ground: together they do not fit. The first time it cannot wait.
+    if (alDia.pinto() && !cedio && luzEn > 0) {
+      cedio = true;
+      return;
+    }
+    cedio = false;
     luz.mirar(surgir.lista(), mundo.terreno(), ({ clave, tipo }) =>
       tipo === 'casa' ? 1 : tiempos.crece(clave),
     );
@@ -289,7 +297,7 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
     destruir(): void {
       cancelAnimationFrame(pedido);
       mano = null;
-      for (const c of [pintura, hierba, estampas, luz, nubes, humos, vida]) c.destruir();
+      for (const c of [pintura, hierba, estampas, luz, nubes, humos, vida, lente]) c.destruir();
       cielo.olvidar();
       for (const c of [lienzo, ...lente.capas]) {
         c.width = c.height = 0;

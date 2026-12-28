@@ -148,6 +148,9 @@ for (const box of dirty.take(view)) paint(box); // now, what is seen
 for (const box of dirty.take(undefined, 9)) paint(box); // and nine squares more in each frame
 ```
 
+- **Show it whole.** When `paint` takes more than a frame, paint the boxes in another canvas during some frames, and copy
+  all of them to the meadow at once. Otherwise the change is seen arriving in squares. Only what the hand has just moved is
+  painted in its place at once, as a sketch if it has to be.
 - The boxes are pieces of the drawing. `paint(box)` clips to it and stamps **every tuft that touches it**, also the ones
   with their feet out of it: the length of the longest blade more on each side, and the height of the highest hill below.
 - `compare` keeps each sample as it was **painted**, not as it was a moment ago. Compare with the frame before, and a
@@ -189,7 +192,8 @@ A touch sends a ring that pushes the grass outwards while it grows: the cells th
    back and the one of the front, and who crosses goes between them.
 7. What flies: flags, smoke, petals, butterflies.
 8. If you want it to look like a miniature, two blurred copies of the picture over the top and the bottom, a bit and
-   then a lot.
+   then a lot. Blur in canvases of its own, some eight times smaller, one for each pass: a canvas that is drawn over itself
+   has to be copied whole first, and on a phone that alone is half of the frame.
 
 The shadows go over the grass and under what stands. Put all of them in one picture with one color and **then** give it
 its transparency: two shadows that meet must not be darker.
