@@ -70,12 +70,51 @@ function cruzar(id: string, tramo: readonly V3[], a: number, b: number): SobreAg
     });
   return { id, tipo: 'puente', largo, pasos, h };
 }
+/** Where a path is looked at from one edge to the other, and how many steps before and after some water. */
+const A_LO_ANCHO = [-1, -0.5, 0, 0.5, 1],
+  ALREDEDOR = 4;
+/**
+ * Whether the water between the places `i` and `j` of a path goes under it from one edge to the other, also at an
+ * angle. The tip of a pond only gets to one: the path hides the rest of it.
+ */
+function atraviesa(pts: readonly V3[], i: number, j: number, islas: readonly Isla[]): boolean {
+  let desde = i,
+    hasta = j;
+  // Only up to the next water of the path, that is another crossing.
+  while (desde > 0 && i - desde < ALREDEDOR && nivelEn(pts[desde - 1], islas)) desde--;
+  while (hasta < pts.length && hasta - j < ALREDEDOR && nivelEn(pts[hasta], islas)) hasta++;
+  const seco = pasosDe(pts.slice(desde, hasta)).map(({ p, l }) =>
+      A_LO_ANCHO.map((s) => nivelEn(ir(p, l, s * ANCHO), islas) > 0),
+    ),
+    orillas = new Set<number>(),
+    // The water that touches the middle of the path there. What was looked at is as good as dry.
+    agua = pts.slice(i, j).map((_, k) => [i - desde + k, 2]);
+  for (const [k, s] of agua) {
+    if (s === 0 || s === A_LO_ANCHO.length - 1) orillas.add(s);
+    for (const dk of [-1, 0, 1])
+      for (const ds of [-1, 0, 1]) {
+        if (seco[k + dk]?.[s + ds] !== false) continue;
+        seco[k + dk][s + ds] = true;
+        agua.push([k + dk, s + ds]);
+      }
+  }
+  return orillas.size === 2;
+}
 /** Which places of a path are together. */
 function enTiras(pts: readonly V3[], islas: readonly Isla[]): Omit<Tira, 'nombre'>[] {
   const lv = pts.map((p) => nivelEn(p, islas)),
     tiras: Omit<Tira, 'nombre'>[] = [];
-  // One step in a puddle is not a bridge.
-  for (let i = 1; i < lv.length - 1; i++) if (!lv[i] && lv[i - 1] && lv[i + 1]) lv[i] = lv[i - 1];
+  for (let i = 1; i < lv.length; i++) {
+    if (lv[i] || !lv[i - 1]) continue;
+    const j = lv.findIndex((n, k) => k > i && n > 0);
+    if (j < 0) break;
+    // One step in a puddle is not a bridge, and stones on the tip of a pond would be on a dry path.
+    // The shores are somewhere between a step and the next one: half and half, it is the same in both directions.
+    const largo = (largoDe(pts.slice(i - 1, j + 1)) + largoDe(pts.slice(i, j))) / 2;
+    if (j === i + 1 || (largo < 2 * ANCHO && !atraviesa(pts, i, j, islas)))
+      lv.fill(lv[i - 1], i, j);
+    i = j - 1;
+  }
   for (let i = 0; i < pts.length;) {
     let j = i;
     while (j + 1 < pts.length && lv[j + 1] === lv[i]) j++;
@@ -125,25 +164,47 @@ function partirUno(pts: readonly V3[], tiras: readonly Tira[], islas: readonly I
 
 /** Only the paths that are new are cut again, while the ground is the same. */
 export function crearPartir(): (camino: readonly Trazo[], islas: readonly Isla[]) => Tramos {
-  const nombrar = crearNombres('t');
+  const nombrar = crearNombres();
   let suelo: readonly Isla[] | null = null,
     hechos = new Map<Trazo, Parte>();
   return (camino, islas) => {
     const antes = suelo === islas ? hechos : new Map<Trazo, Parte>(),
-      eran = new Map([...hechos].map(([t, { tiras }]) => [t.id, tiras])),
+      eran = new Map([...hechos].map(([t, { tiras }]) => [t.id, tiras.map((q) => q.nombre)])),
       usados = new Set(
         camino.flatMap((t) => antes.get(t)?.tiras.map(({ nombre }) => nombre) ?? []),
+      ),
+      nuevos = camino
+        .filter((t) => !antes.has(t))
+        .map((t) => ({ t, tiras: enTiras(t.pts, islas) })),
+      // All of them together: the eraser makes two paths of one, and the longest is the one that was there.
+      nombres = nombrar(
+        nuevos.flatMap(({ t: { id, pts }, tiras }) =>
+          tiras.map(({ nivel, i, j }, k) => {
+            const letra = nivel ? 't' : 'a',
+              cual = tiras.slice(0, k).filter((q) => !q.nivel === !nivel).length;
+            return {
+              letra,
+              lugares: pts.slice(i, j + 1),
+              // A path that was made smooth has other places, and its second bridge is still the second one.
+              antes: eran.get(id)?.filter((nombre) => nombre.startsWith(letra))[cual],
+            };
+          }),
+        ),
+        usados,
       );
-    function partir({ id, pts }: Trazo): Parte {
-      // A path that was made smooth has other places, and it is the same one.
-      const tiras = enTiras(pts, islas).map((t, k) => ({
-        ...t,
-        nombre: nombrar(pts.slice(t.i, t.j + 1), usados, eran.get(id)?.[k]?.nombre),
-      }));
-      return partirUno(pts, tiras, islas);
-    }
+    let n = 0;
+    const partidos = new Map(
+      nuevos.map(({ t, tiras }) => [
+        t,
+        partirUno(
+          t.pts,
+          tiras.map((tira) => ({ ...tira, nombre: nombres[n++] })),
+          islas,
+        ),
+      ]),
+    );
     suelo = islas;
-    hechos = new Map(camino.map((t) => [t, antes.get(t) ?? partir(t)]));
+    hechos = new Map(camino.map((t) => [t, antes.get(t) ?? partidos.get(t)!]));
     const partes = [...hechos.values()];
     return {
       suelo: partes.flatMap((p) => p.suelo),

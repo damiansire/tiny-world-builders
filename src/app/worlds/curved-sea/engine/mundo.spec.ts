@@ -6,6 +6,8 @@ import { INICIO, OBRAS, PASO, en } from './inicio';
 import type { Motas } from './motas';
 import { crearMundo } from './mundo';
 import { CALADO, crearNave } from './nave';
+import { ANCHO } from './partir';
+import { crearPlatos } from './platos';
 import { ALTURA, ES_ARENA, ES_BAJO, ES_PASTO, altoEn, nivelEn } from './suelo';
 import type { Casa, Empuje, Escrito, Trazo } from './tipos';
 
@@ -143,6 +145,15 @@ describe('the world', () => {
     expect(m.islas().flatMap((i) => i.pasto).length).toBe(0);
   });
 
+  it('is the same island for the longest half when it is cut in two', () => {
+    const m = mundo({ tierra: [0, 1, 2, 3, 4].map((k) => empuje(k * 150 - 300, 0, 110)) }),
+      [{ nombre }] = m.islas();
+    m.tierra.update((l) => l.filter((_, k) => k !== 1));
+    const [corta, larga] = m.islas().toSorted((a, b) => a.pasto[0].n - b.pasto[0].n);
+    expect(larga.nombre).toBe(nombre);
+    expect(corta.nombre).not.toBe(nombre);
+  });
+
   it('keeps each hollow with its own terrace, and the hill inside a hollow apart', () => {
     const [isla] = mundo({
       tierra: [
@@ -217,6 +228,147 @@ describe('what a path turns into', () => {
     const angosta = mundo({ tierra: dosIslas(50), camino: [cruza] });
     expect(angosta.puentes().length).toBe(0);
     expect(angosta.piedras().length).toBe(1);
+  });
+
+  it('nothing where the tip of a pond ends under it', () => {
+    const isla = empuje(0, 0, 420),
+      charca = (y: number) => {
+        const m = mundo({ tierra: [isla, empuje(0, y, 80, 0, true)], camino: [cruza] });
+        return [...m.puentes(), ...m.piedras()];
+      };
+    expect(charca(55)).toEqual([]);
+    // Longer than the path is wide, it is seen, also with ground at one side.
+    expect(charca(50).map((o) => o.tipo)).toEqual(['piedras']);
+  });
+
+  it('a crossing in the same ponds when it is drawn from the other end', () => {
+    const reves = { ...cruza, pts: cruza.pts.toReversed() };
+    for (let y = 44; y < 60; y++) {
+      const [ida, vuelta] = [cruza, reves].map((c) => {
+        const m = mundo({ tierra: [empuje(0, 0, 420), empuje(0, y, 80, 0, true)], camino: [c] });
+        return m.puentes().length + m.piedras().length;
+      });
+      expect(vuelta).toBe(ida);
+    }
+  });
+
+  it('stones over a channel that goes from side to side, also when the path crosses it at an angle', () => {
+    for (const [agua, giro, corre] of [
+      [40, 0, 0],
+      [40, 30, 0],
+      [40, 40, 0],
+      // Only the steps before and after the water show that it gets to both edges.
+      [38, 40, 1.1],
+    ]) {
+      const a = (giro * Math.PI) / 180,
+        [x, y] = [Math.cos(a) * 200, Math.sin(a) * 200],
+        m = mundo({
+          tierra: dosIslas(agua),
+          camino: [camino([corre - x, -y], [corre + x, y])],
+        });
+      expect(m.piedras().length).toBe(1);
+      expect(m.piedras()[0].largo).toBeLessThan(2 * ANCHO);
+    }
+  });
+
+  it('nothing over the tip of a pond, also when a bridge is right beside it', () => {
+    for (const pts of [cruza.pts, cruza.pts.toReversed()]) {
+      const m = mundo({
+        tierra: [empuje(0, 0, 420), empuje(-60, 5, 139, 0, true), empuje(92, 58, 88, 0, true)],
+        camino: [{ ...cruza, pts }],
+      });
+      expect(m.puentes().length).toBe(1);
+      expect(m.piedras()).toEqual([]);
+    }
+  });
+
+  it('a path that is painted whole, also with the tip of a pond under its middle', () => {
+    for (let y = 40; y < 60; y += 2) {
+      const m = mundo({
+          tierra: [empuje(0, 0, 420), empuje(0, y, 70, 0, true)],
+          camino: [camino([-200, 0], [200, 0])],
+        }),
+        platos = crearPlatos(m, () => [])();
+      expect([...platos.values()].flatMap((e) => e.bandas).length).toBe(m.tramos().suelo.length);
+    }
+  });
+
+  it('the same stones when the shore moves a step, because of land that is far away', () => {
+    const m = crearMundo(),
+      sube = (x: number, y: number) =>
+        m.tierra.update((l) => [...l, { ...empuje(0, 0, 190, 1.05), p: en(x, y) }]);
+    sube(510, -150);
+    const antes = m.piedras().map((o) => o.id);
+    expect(antes.length).toBe(1);
+    sube(-300, 420);
+    expect(m.piedras().map((o) => o.id)).toEqual(antes);
+  });
+
+  it('the same ground when water opens in it, and the same bridge farther on', () => {
+    const m = mundo({
+        tierra: [empuje(0, 0, 520), empuje(150, 0, 80, 0, true)],
+        camino: [camino([-300, 0], [300, 0])],
+      }),
+      [{ id: suelo }] = m.tramos().suelo.toSorted((a, b) => b.pasos.length - a.pasos.length),
+      [{ id: puente }] = m.puentes();
+    m.tierra.update((l) => [...l, empuje(-100, 0, 90, 0, true)]);
+    expect(m.puentes().length).toBe(2);
+    expect(m.puentes()[1].id).toBe(puente);
+    expect(m.tramos().suelo.map((b) => b.id)).toContain(suelo);
+  });
+
+  it('the same bridge when half of it was filled, and then opened again as another one', () => {
+    const m = mundo({
+        tierra: [empuje(0, 0, 520), empuje(0, 0, 170, 0, true)],
+        camino: [camino([-400, 0], [400, 0])],
+      }),
+      [{ id: puente }] = m.puentes();
+    m.tierra.update((l) => [...l, empuje(-40, 0, 120)]);
+    expect(m.puentes().map((o) => o.id)).toEqual([puente]);
+    m.tierra.update((l) => [...l, empuje(-80, 0, 100, 0, true)]);
+    expect(m.puentes().length).toBe(2);
+    expect(m.puentes()[1].id).toBe(puente);
+  });
+
+  it('the same bridge when the path is made smooth, also if a hill is new before it', () => {
+    const [isla, otra] = dosIslas(150),
+      m = mundo({
+        tierra: [isla, otra, empuje(-240, 0, 90, 2.05)],
+        camino: [camino([-150, 0], [300, 0])],
+      }),
+      [{ id: puente }] = m.puentes();
+    m.camino.update(([t]) => [{ ...t, pts: camino([-240, 0], [300, 0]).pts }]);
+    expect(m.escaleras().length).toBe(1);
+    expect(m.puentes().map((o) => o.id)).toEqual([puente]);
+  });
+
+  it('the same stairs when the eraser leaves a bit of the path before them', () => {
+    const m = mundo({
+        tierra: [empuje(0, 0, 420), empuje(-150, 0, 200, 2.05)],
+        camino: [camino([-250, 0], [300, 0])],
+      }),
+      escaleras = m.escaleras().map((e) => e.id);
+    expect(escaleras.length).toBe(1);
+    m.camino.update(([t]) => [
+      { ...t, pts: t.pts.slice(0, 3) },
+      { id: ++id, pts: t.pts.slice(5) },
+    ]);
+    expect(m.escaleras().map((e) => e.id)).toEqual(escaleras);
+  });
+
+  it('a bridge where it goes around a pond by the inside, and comes out where it went in', () => {
+    const vuelta = Array.from({ length: 43 }, (_, k): [number, number] => {
+        const grados = k * 10 - 30,
+          a = (grados * Math.PI) / 180,
+          // Its outer edge is always on the ground.
+          r = 36 + Math.max(0, Math.abs(grados - 180) - 125) * 0.6;
+        return [Math.cos(a) * r, Math.sin(a) * r];
+      }),
+      m = mundo({
+        tierra: [empuje(0, 0, 420), empuje(0, 0, 80, 0, true)],
+        camino: [camino(vuelta[0], ...vuelta.slice(1))],
+      });
+    expect(Math.max(...m.puentes().map((o) => o.largo))).toBeGreaterThan(100);
   });
 
   it('a pier where it ends in the sea, with its lamp, that is a bridge when land comes up there', () => {

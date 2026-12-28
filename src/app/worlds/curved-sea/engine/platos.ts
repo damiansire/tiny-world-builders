@@ -8,7 +8,7 @@ import { estaSobre, lazoDe } from './contornos';
 import type { Cosa } from './cosas';
 import { mapa, type V3 } from './esfera';
 import type { Mundo } from './mundo';
-import { ES_ARENA, altoEnIsla, estaEn } from './suelo';
+import { ES_ARENA, altoEnIsla, estaEn, nivelEn } from './suelo';
 import type { Banda, Isla, Lazo } from './tipos';
 
 export interface Plato {
@@ -27,6 +27,16 @@ export function platoDe(p: V3, nivel: number, islas: readonly Isla[]): Plato | n
     // One place of the grid is enough to be next to the line and not inside it.
     k = lomas.length > 1 ? lomas.findIndex((l) => estaSobre(l, p)) : 0;
   return { isla, n: nivel - 3, k: Math.max(0, k) };
+}
+
+/** The step nearest to the middle that is on its ground: right in the middle there may be the tip of a pond. */
+function apoyo({ pasos, nivel }: Banda, islas: readonly Isla[]): V3 {
+  const medio = pasos.length >> 1,
+    cerca = pasos
+      .map(({ p }, k) => ({ p, d: Math.abs(k - medio) }))
+      .sort((a, b) => a.d - b.d)
+      .find(({ p }) => nivelEn(p, islas) === nivel);
+  return cerca?.p ?? pasos[medio].p;
 }
 
 export interface Encima {
@@ -61,7 +71,7 @@ export function crearPlatos(mundo: Mundo, cosas: () => readonly Cosa[]) {
       return e;
     }
     for (const b of [...mundo.tramos().suelo, ...mundo.senderos()])
-      en(b.pasos[b.pasos.length >> 1].p, b.nivel)?.bandas.push(b);
+      en(apoyo(b, islas), b.nivel)?.bandas.push(b);
     for (const z of plazas()) en(z.p, z.nivel)?.plazas.push(z);
     for (const c of cosas()) if (c.sombra) en(c.p, c.nivel)?.cosas.push(c);
     return m;
