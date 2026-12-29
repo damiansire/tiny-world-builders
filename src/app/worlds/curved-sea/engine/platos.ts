@@ -62,6 +62,36 @@ export interface Encima {
   /** What leaves a shadow. */
   readonly cosas: Cosa[];
 }
+/** Something round that lies on the ground, or that is inside of something round. */
+export interface Mancha {
+  readonly p: V3;
+  readonly alto: number;
+  readonly r: number;
+}
+/** What the paths, the shadows and the lights of a plate cover. A shadow is laid to one side. */
+export const manchasDe = ({ bandas, cosas }: Encima, alto: number): Mancha[] => [
+  // The side of a path that is nearer to the eye looks a bit wider than the other one.
+  ...bandas.flatMap(({ w, pasos }) => pasos.map(({ p }) => ({ p, alto, r: w * 1.25 + 6 }))),
+  ...cosas.map((c) => ({ p: c.p, alto: c.alto, r: Math.max(c.sombra * 1.4, c.alumbra ?? 0) })),
+];
+const firmas = new WeakMap<Encima, number>();
+/** A number that changes when something on a plate appears, goes or moves. */
+export function firmaDe(e: Encima): number {
+  let r = firmas.get(e);
+  if (r !== undefined) return r;
+  r = 7;
+  const suma = (...vs: readonly number[]): void => {
+    for (const v of vs) r = (Math.imul(r!, 31) + Math.round(v * 1e6)) | 0;
+  };
+  for (const { w, pasos } of e.bandas) {
+    suma(w, pasos.length);
+    for (const { p } of pasos) suma(...p);
+  }
+  for (const { lazo, radio } of e.plazas) suma(...lazo.c, radio);
+  for (const { p, alto, sombra, alumbra = 0 } of e.cosas) suma(...p, alto, sombra, alumbra);
+  firmas.set(e, r);
+  return r;
+}
 export type Platos = ReturnType<typeof crearPlatos>;
 
 export function crearPlatos(mundo: Mundo, cosas: () => readonly Cosa[]) {

@@ -22,6 +22,7 @@ import { crearNave, type Timon } from './nave';
 import { crearNavio } from './navio';
 import { crearPlatos } from './platos';
 import { crearPuentes } from './puentes';
+import { crearQuietas } from './quietas';
 import { crearTiempos } from './tiempos';
 import { crearTrazos } from './trazos';
 import type { Lienzo } from './tipos';
@@ -57,6 +58,7 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
     trazos = crearTrazos(camara),
     tiempos = crearTiempos(quieto),
     hojas = crearHojas(camara),
+    quietas = crearQuietas(camara, trazos),
     dibujos = crearDibujos(hojas),
     motas = crearMotas(camara, tiempos, quieto),
     flotar = crearFlotar(camara, tiempos);
@@ -89,6 +91,7 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
       mundo,
       tiempos,
       hojas,
+      quietas,
       cosas,
       cielo: crearCielo(camara, trazos, hojas, dibujos),
       agua: crearAgua(camara, trazos),
@@ -181,6 +184,7 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
       cancelAnimationFrame(pedido);
       mano = null;
       hojas.vaciar();
+      quietas.vaciar();
       lienzo.width = lienzo.height = 0;
       lienzo.remove();
     },

@@ -273,6 +273,12 @@ there, the bridges included.
   its light, and never its middle with a fixed margin, or what is long goes away while it is still seen.
 - **In a full town the reflections cost more than the houses**: each one is ten pictures. Do not paint the ones that
   have another house in front, and use three strips when they are small.
+- **While somebody builds, the eye does not move: keep each piece of land as a picture.** The floor, the plain and each
+  terrace, with what lies on it, in a canvas of its size, painted again only when the eye or that piece changes. Its size
+  comes from the same lines that are painted, cut by the horizon and also whole, and from how far its shadows, paths and
+  squares go: a box around some places of the island forgets that the ball bulges, and cuts the far shore. Take two in
+  each frame, and paint the others meanwhile. The foam, the plants and the people go apart, in their order. For
+  it to be still, the eye has to arrive: the last bit of a soft move takes seconds, and nobody sees it.
 - Smoke, drops and sparkles are pictures or one path for all of them, never a path for each one. Far islands take one
   of 2 or 4 points of their lines. Close the pictures that nobody has looked at for some seconds.
 - With nothing in the hand and the ship at rest, half of the frames are enough for the wind.
