@@ -112,7 +112,8 @@ export function crearEncendidas(
       noche = mundo.oscuro() > 0.05,
       huellas = new Map<string, Caja>(),
       sombras: ConSombra[] = [],
-      reflejadas: Reflejada[] = [];
+      reflejadas: Reflejada[] = [],
+      enElAgua: (readonly [Retrato, number])[] = [];
     for (const o of suyas) {
       // A water lily is lying on the water: it has neither.
       const r = o.tipo === 'planta' && o.planta === 'nenufar' ? null : retratoDe(o);
@@ -125,6 +126,7 @@ export function crearEncendidas(
       if (DETRAS.some((d) => enCampo(agua, x, y + d) > 4)) {
         const otra = { ...suya, estampa: () => estampas.de(r.clave, r.caja, r.dibujar, x) };
         reflejadas.push(otra);
+        enElAgua.push([r, x]);
         huellas.set(`reflejo ${nombre}`, reflejoDe(otra));
       }
     }
@@ -150,9 +152,11 @@ export function crearEncendidas(
         antes && antes.w !== de.w && Math.abs(antes.cw / antes.w - cw / de.w) < 0.01 ? 1.08 : 1,
       c = cabe ? antes.c : nuevoLienzo(cw * crece, ch * crece),
       aguas: Aguas = new Map(vieja?.aguas);
-    estampas.conTiempo(() =>
-      alumbrarIsla(c.getContext('2d')!, p, de, sombras, reflejadas, faros, aguas, cambia?.zona),
-    );
+    estampas.conTiempo(() => {
+      // What is seen in the water needs its light before.
+      estampas.preparar(enElAgua);
+      alumbrarIsla(c.getContext('2d')!, p, de, sombras, reflejadas, faros, aguas, cambia?.zona);
+    });
     const nueva = { ...ahora, hoja: { ...de, c }, aguas, turno: turno++ };
     if (vieja) soltar(vieja, nueva);
     return nueva;

@@ -3,6 +3,8 @@ import type { Lienzo, Rect } from './tipos';
 
 export interface Estampa {
   readonly c: HTMLCanvasElement;
+  /** Where it is in its canvas, when there are others in it. */
+  readonly en?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
   readonly x: number;
   readonly y: number;
   readonly w: number;
@@ -18,7 +20,10 @@ export interface Estampas {
   vaciar(): void;
 }
 
-export const poner = (ctx: Lienzo, s: Estampa): void => ctx.drawImage(s.c, s.x, s.y, s.w, s.h);
+export function poner(ctx: Lienzo, { c, en, x, y, w, h }: Estampa): void {
+  if (en) ctx.drawImage(c, en.x, en.y, en.w, en.h, x, y, w, h);
+  else ctx.drawImage(c, x, y, w, h);
+}
 
 export function crearEstampas(): Estampas {
   let nuevas = new Map<string, Estampa>(),

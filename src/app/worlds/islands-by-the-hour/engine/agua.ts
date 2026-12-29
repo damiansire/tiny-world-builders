@@ -1,5 +1,6 @@
 /* The water of an island: it has the color of the sky, small waves, and what is behind it upside down. */
 import { TAU } from '../../../drawings/pincel';
+import { poner } from '../../floating-islands/engine/estampas';
 import { seTocan } from '../../floating-islands/engine/parche';
 import { curva, pantalla } from '../../floating-islands/engine/pintar';
 import type { Hoja, Pintada } from '../../floating-islands/engine/pintura';
@@ -194,7 +195,7 @@ export function crearAgua(mundo: Mundo, talleres: Talleres) {
           const s = o.estampa();
           q.save();
           q.transform(1, 0, 0, -0.62, o.x, o.y * K - z + 2);
-          q.drawImage(s.c, s.x, s.y, s.w, s.h);
+          poner(q, s);
           q.restore();
         }
         if (noche > 0.05) for (const f of faros) if (f.z === z && seTiende(f)) columna(q, f, noche);

@@ -51,6 +51,11 @@ function nueva(mundo: Mundo, mas: readonly Faro[] = []) {
       estampas.cuadro(1000);
       avanzar(pintura.pintadas());
     },
+    /** All the ground, when nobody has lit yet the things that stand on it. */
+    soloElSuelo(): void {
+      estampas.cuadro(10);
+      avanzar(pintura.pintadas());
+    },
     /** Lights again a box of each island, as if something had been painted there. */
     alumbrar(cajaDe: (de: Hoja) => Caja): void {
       const de = veces++;
@@ -174,6 +179,19 @@ describe('the light of the islands', () => {
     mundo.volver(antes);
     await todo.alDia();
     await comprobar();
+  });
+
+  it('has in its water the light of now, also when the things are late', async () => {
+    const mundo = crearMundo(),
+      todo = nueva(mundo),
+      deCero = nueva(mundo);
+    creadas.push(todo, deCero);
+    mundo.hora.set(12);
+    await todo.alDia();
+    mundo.hora.set(20.5);
+    todo.soloElSuelo();
+    await deCero.alDia();
+    expect(distintos(todo, deCero)).toBe(0);
   });
 
   it.each([

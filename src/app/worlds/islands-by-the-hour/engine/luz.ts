@@ -109,6 +109,17 @@ export function crearLuz(
       aire.preparar();
     }
     if (ambos) leTocaAlAire = !leTocaAlAire;
+    // Nothing has its light yet: all together, or each thing would go alone through all the canvases.
+    if (todo)
+      estampas.preparar(
+        cosas()
+          .flat()
+          .flatMap((o) => {
+            const r = retratoDe(o);
+            return r ? [[r, o.x] as const] : [];
+          }),
+      );
+    estampas.alDia(todo ? 'todas' : 'algunas');
     islas.avanzar(pintadas(), cosas(), faros(), completos, todo);
   }
 
