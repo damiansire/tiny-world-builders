@@ -115,11 +115,18 @@ points down on the screen. Go on a bit past the sides, or the ends of the island
 
 - Cut it to the land, a bit inside: `terrace[n] = min(terrace[n], land[n] - 26)`, or a bite leaves a piece of it
   in the air.
-- If somebody bites its middle, draw the pit. What stands there has to be at the height that is seen.
+- Somebody will bite its middle. `pieces` gives each pit in `holes`: draw it, or a house in there stands lower than
+  what is seen. Through its mouth there is the ground of the island, and the wall at the back.
+- All the terraces have the same height, so a wall is never in front of a top. Paint the walls of all the edges
+  together, the ones of the pits too, sorted by the `y` of their edge; then the tops, with their holes. It is also
+  right for a terrace that stands in a pit.
 - The smallest terrace can be smaller than the smallest island. Then give the same size to both functions:
   `sweep(terrace, 3400)` and `pieces(terrace, 3400)`.
-- It covers a strip of ground behind it, `60 / K` units deep. What stands in that strip would be drawn on top of
-  the terrace: keep it empty, or cut the shape of the terrace out when you draw it.
+- It covers a strip of ground behind it, `60 / K` units deep: at its back, and at the front edge of a pit. What stands
+  in that strip would be drawn on top of the terrace. Cut it in thin columns, each one down to the first edge that is
+  lower than `y * K - 60` in that place. Falling water is the same, from the place where it begins. Clip to rectangles
+  of whole pixels: a clip with another shape for each thing, in each frame, makes a phone slow. Stairs are in the
+  picture of the island: there the shape can be the exact one, only for the ones that have a terrace before them.
 
 ## 5. The order of one frame
 
@@ -237,6 +244,7 @@ timers and the subscriptions, and takes the canvases out. Nothing lives in `wind
 - [ ] Undo until the beginning: it has to be exactly the first world.
 - [ ] Join two islands, bite one in two, make a hole, and arrive at the end of the world.
 - [ ] A path from a terrace to another island, over a river.
+- [ ] Bite the middle of a terrace, and take a path, a river and a tree down there. Then undo it.
 - [ ] Forty clicks as fast as possible, a drag that leaves the window, another tool in the middle of a drag.
 - [ ] A phone: one finger draws, two move, and the hints fit.
 - [ ] Look at a picture of it, big. Say what the worst part is, and fix it.
