@@ -28,6 +28,12 @@ import type { Isla } from './tipos';
 /** How near and how far it can go: at 1 the whole planet is seen. */
 const CERCA_DEL_BARCO = -0.12,
   CERCA_DEL_SUELO = 0.02;
+/** Nearer than this, it has arrived: it would take seconds to do what nobody sees, and the view would not be still. */
+const NADA = 3e-4,
+  /** The same for a place, in units. */
+  AL_LADO = 0.03;
+const llegar = (de: number, a: number, k: number): number =>
+  Math.abs(a - de) < NADA ? a : de + (a - de) * k;
 export type Mirada = ReturnType<typeof crearMirada>;
 
 export function crearMirada({ cam, armar, tocar }: Camara, nave: Barco, quieto: () => boolean) {
@@ -55,9 +61,11 @@ export function crearMirada({ cam, armar, tocar }: Camara, nave: Barco, quieto: 
     sujeta = conLaMano;
     if (sujeta) return poner();
     const k = quieto() ? 1 : 1 - Math.exp(-dt * 3.6),
-      foco = construye
-        ? medio(m.foco, m.obra, k)
-        : medio(m.foco, nave.p, quieto() ? 1 : 1 - Math.exp(-dt * 7));
+      foco = !construye
+        ? medio(m.foco, nave.p, quieto() ? 1 : 1 - Math.exp(-dt * 7))
+        : lejos(m.foco, m.obra) < AL_LADO
+          ? m.obra
+          : medio(m.foco, m.obra, k);
     m.f = llevar(m.f, m.foco, foco);
     m.foco = foco;
     let a = gira;
@@ -68,11 +76,11 @@ export function crearMirada({ cam, armar, tocar }: Camara, nave: Barco, quieto: 
     }
     m.f = girar(m.f, foco, a);
     m.rumbo += a;
-    m.z += ((construye ? m.zConstruye : m.zNavega) - m.z) * k;
-    m.construye += ((construye ? 1 : 0) - m.construye) * k;
+    m.z = llegar(m.z, construye ? m.zConstruye : m.zNavega, k);
+    m.construye = llegar(m.construye, construye ? 1 : 0, k);
     // With the ship at rest there is room for what is ahead.
     const aUnLado = !construye && nave.quieta >= 1.2 && cam.W > cam.H ? 0.13 : 0;
-    lado += (aUnLado - lado) * (quieto() ? 1 : 1 - Math.exp(-dt * 1.4));
+    lado = llegar(lado, aUnLado, quieto() ? 1 : 1 - Math.exp(-dt * 1.4));
     poner();
   }
   /** The eye goes up and forward at the same time, until it is over the planet looking straight down. */

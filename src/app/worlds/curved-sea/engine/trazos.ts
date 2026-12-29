@@ -259,7 +259,11 @@ export function crearTrazos({ cam, P, ver }: Camara) {
     });
     sale();
   }
-  return { deAlto, abajo, arriba, trazar, lazo, llenar, paredes, aro, aroDe, franja };
+  /** Where `lazo` paints a line. It is there until the next one. */
+  const contorno = (l: Lazo, h: number, corta: boolean): Proyeccion =>
+    proyectar(abajo, l, h, 0, corta);
+
+  return { deAlto, abajo, arriba, trazar, lazo, contorno, llenar, paredes, aro, aroDe, franja };
 }
 
 /** Keeps what has its number `cual` over `limite`, with new places right at the cut. */

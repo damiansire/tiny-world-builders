@@ -21,6 +21,7 @@ import type { Barco } from './nave';
 import type { Navio } from './navio';
 import { crearOrden, type Terraza, type Turno } from './orden';
 import type { Puentes } from './puentes';
+import type { Quietas } from './quietas';
 import { ALTURA, ES_CLARO, altoEn } from './suelo';
 import type { Tiempos } from './tiempos';
 import type { Lazo, Lienzo, SobreAgua } from './tipos';
@@ -40,6 +41,7 @@ export interface Partes {
   readonly mundo: Mundo;
   readonly tiempos: Tiempos;
   readonly hojas: Hojas;
+  readonly quietas: Quietas;
   readonly cielo: Cielo;
   readonly agua: Agua;
   readonly isla: Pintor;
@@ -56,13 +58,84 @@ export interface Partes {
   readonly cosas: () => readonly Cosa[];
 }
 
-export function crearCuadro({ camara, mundo, tiempos, hojas, ...x }: Partes) {
+export function crearCuadro({ camara, mundo, tiempos, hojas, quietas, ...x }: Partes) {
   const { cam, P, ver, parado, seVe, enPantalla, asoma } = camara,
     { isla, puentes, enPie, navio } = x,
     ordenar = crearOrden(camara, hojas);
   /** The angle from the place under the eye to the middle of something, and to where it ends. */
   const angulo = (k: number) => Math.acos(Math.min(1, k)),
     fin = (l: Lazo) => angulo(punto(l.c, cam.u)) + l.radio / R;
+
+  /** What is painted on the pixels of the canvas, and not standing on a place. */
+  const recto = (c: Lienzo): void => c.setTransform(1, 0, 0, 1, 0, 0);
+  /** The beach and the grass. With `corta` false it is past the horizon: it has no foam, and nothing on it. */
+  function suelo(c: Lienzo, v: Vista, corta: boolean): void {
+    recto(c);
+    if (corta) isla.espuma(c, v);
+    if (!quietas.sirven()) return isla.suelo(c, v, corta);
+    const pisos = corta ? [-2, -1].map((n) => ({ isla: v.isla, n, k: 0 })) : [],
+      encima = pisos.map(isla.firma);
+    quietas.pintar(
+      c,
+      `suelo ${v.isla.id} ${corta}`,
+      encima.includes(null) ? null : [v, ...encima],
+      {
+        lazos: [v.arena, v.pasto, v.luz, v.sombra, ...pisos.map(isla.plazas)].flat(),
+        alturas: [0, ALTURA[2]],
+        corta,
+        manchas: () => pisos.flatMap(isla.manchas),
+      },
+      (q) => isla.suelo(q, v, corta),
+    );
+  }
+  function terraza(c: Lienzo, v: Vista, n: number, k: number, corta: boolean): void {
+    recto(c);
+    if (!quietas.sirven()) return isla.terraza(c, v, n, k, corta);
+    const piso = { isla: v.isla, n, k },
+      encima = corta ? isla.firma(piso) : 0;
+    quietas.pintar(
+      c,
+      `terraza ${v.isla.id} ${n} ${k} ${corta}`,
+      encima === null ? null : [v, encima],
+      {
+        lazos: [...v.lomas[n][k], ...isla.plazas(piso)],
+        alturas: [ALTURA[n + 2], ALTURA[n + 3]],
+        corta,
+        manchas: () => (corta ? isla.manchas(piso) : []),
+      },
+      (q) => isla.terraza(q, v, n, k, corta),
+    );
+  }
+  function mar(c: Lienzo): void {
+    recto(c);
+    if (quietas.sirven()) quietas.pintar(c, 'mar', [], null, x.agua.fondo);
+    else x.agua.fondo(c);
+  }
+  /** Under the water. */
+  function fondo(c: Lienzo, v: Vista): void {
+    recto(c);
+    isla.rizos(c, v);
+    if (!quietas.sirven()) return isla.fondo(c, v);
+    quietas.pintar(
+      c,
+      `fondo ${v.isla.id}`,
+      [v],
+      { lazos: [...v.bajo, ...v.claro], alturas: [0, 0], corta: true },
+      (q) => isla.fondo(q, v),
+    );
+  }
+  /** What of an island is seen in the water. */
+  function reflejo(c: Lienzo, v: Vista): void {
+    recto(c);
+    if (!quietas.sirven()) return isla.reflejo(c, v);
+    quietas.pintar(
+      c,
+      `reflejo ${v.isla.id}`,
+      [v],
+      { lazos: [v.pasto, ...v.lomas.flat()].flat(), alturas: [-ALTURA[5], 0], corta: true },
+      (q) => isla.reflejo(q, v),
+    );
+  }
 
   /** The islands in sight, with as many points as they need, in the queue of each side. */
   function repartirIslas(detras: Turno[], delante: Turno[], terrazas: Terraza[]): Vista[] {
@@ -77,27 +150,27 @@ export function crearCuadro({ camara, mundo, tiempos, hojas, ...x }: Partes) {
         v = isla.aLaDistancia(i, px > 6 ? 1 : px > 3 ? 2 : 4),
         clave = Math.cos(Math.min(Math.PI, a + m)) - DEBAJO;
       if (a + m > caida) {
-        detras.push({ clave, pintar: (c) => isla.suelo(c, v, false) });
+        detras.push({ clave, pintar: (c) => suelo(c, v, false) });
         v.lomas.forEach((ls, n) => {
           ls.forEach(([l], k) => {
             if (fin(l) > caida)
               detras.push({
                 clave: Math.cos(fin(l)),
-                pintar: (c) => isla.terraza(c, v, n, k, false),
+                pintar: (c) => terraza(c, v, n, k, false),
               });
           });
         });
       }
       if (a - m >= caida) continue;
       cerca.push(v);
-      delante.push({ clave, pintar: (c) => isla.suelo(c, v, true) });
+      delante.push({ clave, pintar: (c) => suelo(c, v, true) });
       v.lomas.forEach((ls, n) => {
         ls.forEach((pieza, k) => {
           const [l] = pieza;
           if (fin(l) - (2 * l.radio) / R >= caida) return;
           const [clave, cerca] = extremos(l);
           terrazas.push({ pieza, lejos: clave, cerca, h1: ALTURA[n + 3] });
-          delante.push({ clave, pintar: (c) => isla.terraza(c, v, n, k, true) });
+          delante.push({ clave, pintar: (c) => terraza(c, v, n, k, true) });
         });
       });
     }
@@ -183,6 +256,7 @@ export function crearCuadro({ camara, mundo, tiempos, hojas, ...x }: Partes) {
   }
 
   return (c: Lienzo): void => {
+    quietas.mirar();
     const t = tiempos.t(),
       detras: Turno[] = [],
       delante: Turno[] = [],
@@ -206,9 +280,9 @@ export function crearCuadro({ camara, mundo, tiempos, hojas, ...x }: Partes) {
     x.cielo.pintar(c, t, { rumbo: x.mirada.rumbo, avance: x.barco.avance });
     for (const o of detras.sort(deLejos)) o.pintar(c);
 
-    x.agua.fondo(c);
-    for (const v of cerca) isla.fondo(c, v);
-    for (const v of cerca) isla.reflejo(c, v);
+    mar(c);
+    for (const v of cerca) fondo(c, v);
+    for (const v of cerca) reflejo(c, v);
     for (const o of sobreAgua) if (o.tipo !== 'piedras') puentes.sombra(c, o);
     if (cam.alto < SIN_REFLEJOS) for (const s of enElAgua) reflejar(c, s);
     x.agua.luces(c, t, x.mirada.rumbo, mundo.mojones());

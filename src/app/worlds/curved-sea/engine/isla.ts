@@ -19,7 +19,7 @@ import {
 } from './colores';
 import { menosPuntos } from './contornos';
 import { R, punto, type V3 } from './esfera';
-import { claveDe, type Encima, type Plato } from './platos';
+import { claveDe, firmaDe, manchasDe, type Encima, type Mancha, type Plato } from './platos';
 import { ALTURA } from './suelo';
 import type { Tiempos } from './tiempos';
 import type { Isla, Lazo, Lienzo, Lineas } from './tipos';
@@ -233,16 +233,35 @@ export function crearIsla(
 
   return {
     aLaDistancia,
+    // What moves with the sea.
+    rizos,
+    espuma,
+    /**
+     * All that a plate has on it, as a number: with the same one, it is painted the same. Null while something is
+     * still coming out of the ground there.
+     */
+    firma(plato: Plato): number | null {
+      const e = encima().get(claveDe(plato));
+      if (!e) return 0;
+      return e.cosas.some((s) => tiempos.edad(s.clave) * 3 < 1) ? null : firmaDe(e);
+    },
+    /** The squares that a plate has on it, that may go out of its line. */
+    plazas: (plato: Plato): readonly Lazo[] =>
+      encima()
+        .get(claveDe(plato))
+        ?.plazas.map((z) => z.lazo) ?? [],
+    /** The places that are covered by the paths, the shadows and the lights that it has. */
+    manchas(plato: Plato): readonly Mancha[] {
+      const e = encima().get(claveDe(plato));
+      return e ? manchasDe(e, ALTURA[plato.n + 3]) : [];
+    },
     /** The floor that shows through the water. */
     fondo(c: Lienzo, v: Vista): void {
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      rizos(c, v);
       llenar(c, v.bajo, 0, 0, MAR.bajo);
       llenar(c, v.claro, 0, 0, MAR.orilla);
     },
     /** Upside down in the water. */
     reflejo(c: Lienzo, { pasto, lomas }: Vista): void {
-      c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalAlpha = 0.3;
       llenar(c, pasto, -13, 3, '#2f7f8f');
       c.globalAlpha = 0.24;
@@ -252,8 +271,6 @@ export function crearIsla(
     /** The beach and the grass. With `corta` false it is past the horizon: the sea will cover its foot. */
     suelo(c: Lienzo, v: Vista, corta: boolean): void {
       const { arena, pasto, luz, sombra, lejos, isla } = v;
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      if (corta) espuma(c, v);
       llenar(c, arena, 0, 1.8, ARENA.linea, corta);
       paredes(c, arena, [0, PLAYA], ARENA.pared, corta);
       llenar(c, arena, PLAYA, 0, ARENA.borde, corta);
@@ -275,7 +292,6 @@ export function crearIsla(
         h0 = ALTURA[n + 2],
         h1 = ALTURA[n + 3],
         nieve = n === 2;
-      c.setTransform(1, 0, 0, 1, 0, 0);
       llenar(c, l, h0, 14, 'rgba(38, 34, 92, 0.2)', corta);
       llenar(c, l, h0, FILO_ABAJO, FILO, corta);
       paredes(c, l, [h0, h1], PARED[n + 1], corta, 5);
