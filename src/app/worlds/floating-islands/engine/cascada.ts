@@ -54,6 +54,8 @@ export function dibujarCascada(
   ctx.beginPath();
   for (const q of p) ctx.lineTo(q[0], q[1] - 3);
   ctx.quadraticCurveTo(b[0] + abre * 0.3, b[1] + L * 0.3, b[0] + abre, b[1] + L);
+  // On the ground, its foot goes as the edge does.
+  if (!enVacio) for (const q of p.slice(1, -1).reverse()) ctx.lineTo(q[0], q[1] + L);
   ctx.lineTo(a[0] - abre, a[1] + L);
   ctx.quadraticCurveTo(a[0] - abre * 0.3, a[1] + L * 0.3, a[0], a[1] - 3);
   ctx.closePath();

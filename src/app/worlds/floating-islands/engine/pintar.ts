@@ -1,6 +1,6 @@
 /* An island, painted once in its own picture: rock, ground, water, paths, shadows. */
 import { TAU, TINTA, bola, figura } from '../../../drawings/pincel';
-import { ALTO, K, cajaDe, contornos, dentro, hash, recorrer, ruido, ultimo } from './suelo';
+import { ALTO, K, LARGO, cajaDe, contornos, dentro, hash, recorrer, ruido, ultimo } from './suelo';
 import { cajaDeEscalera, cajaDePlaza, cajaDeSilvestre, cajaDeSombra, seTocan } from './parche';
 import type {
   Caja,
@@ -9,6 +9,7 @@ import type {
   Isla,
   Lienzo,
   Linea,
+  Loma,
   Paso,
   Plaza,
   Punto,
@@ -27,7 +28,8 @@ export interface Nivel {
 export interface Capa {
   readonly bajo: Nivel;
   readonly alto: Nivel;
-  readonly escaleras: readonly Escalera[];
+  /** With where each one is seen: the terrace can be in front of it. */
+  readonly escaleras: readonly (readonly [Escalera, Ventanas])[];
 }
 /** The shadow of something: a shape of its own, or an ellipse. */
 export interface Sombra {
@@ -75,11 +77,22 @@ export function curva(l: Linea, camino = new Path2D()): Path2D {
   camino.closePath();
   return camino;
 }
-const conHoyos = (l: Linea, hoyos: readonly Linea[], z = 0): Path2D => {
+export const conHoyos = (l: Linea, hoyos: readonly Linea[], z = 0): Path2D => {
   const p = curva(pantalla(l, z));
   for (const h of hoyos) curva(pantalla(h, z), p);
   return p;
 };
+
+/** Shapes, filled with `evenodd`: what is seen of something is inside all of them. Without any, it is seen whole. */
+export type Ventanas = readonly Path2D[];
+export function por<T>(ctx: Lienzo, ventanas: Ventanas, dibujar: () => T): T {
+  if (!ventanas.length) return dibujar();
+  ctx.save();
+  for (const v of ventanas) ctx.clip(v, 'evenodd');
+  const r = dibujar();
+  ctx.restore();
+  return r;
+}
 
 /** The meadow is one picture that repeats: painting an island is filling its shape with it. */
 const TW = 1200,
@@ -210,12 +223,23 @@ export const conMargen = ({ x0, y0, x1, y1 }: Caja, m: number): Caja => ({
   x1: x1 + m,
   y1: y1 + m,
 });
-export function roca(
-  ctx: Lienzo,
+/** One of its flat faces, that is painted after the ones with a smaller `y`. */
+interface Cara {
+  readonly p: Linea;
+  readonly y: number;
+  readonly r: number;
+  readonly luz: number;
+  readonly q: number;
+  readonly semilla: number;
+}
+export function roca(ctx: Lienzo, linea: Linea, como: Roca, seVe = todo): void {
+  pintarCaras(ctx, carasDe(linea, como, seVe), como.tinta);
+}
+function carasDe(
   linea: Linea,
   { fondo, centro, semilla, anillos, tinta = 6, claro = 0, recto = false }: Roca,
-  seVe = todo,
-): void {
+  seVe: SeVe,
+): Cara[] {
   const n = linea.length,
     norm = normales(linea);
   const x0 = Math.min(...linea.map((p) => p[0])),
@@ -249,7 +273,7 @@ export function roca(
       ];
     });
   });
-  const caras: { p: Linea; y: number; r: number; luz: number; q: number }[] = [];
+  const caras: Cara[] = [];
   columnas.forEach((k, i) => {
     const q = suya[i],
       s = (i + 1) % columnas.length,
@@ -263,9 +287,16 @@ export function roca(
       const luz =
         -nn[0] * 1.5 + nn[1] * 0.35 + (hash(q, r, semilla + 16) - 0.5) * 1.1 + claro - r * 0.42;
       if (!seVe(conMargen(cajaDe([a, b, c, d]), tinta))) continue;
-      caras.push({ p: [a, b, c, d], y: (a[1] + b[1]) / 2 + (r ? 0 : 0.5), r, luz, q });
+      // A straight wall hides all that is behind its edge, down to its foot.
+      const y = recto
+        ? (pts[i][0][1] + pts[s][0][1]) / 2 + r / 100
+        : (a[1] + b[1]) / 2 + (r ? 0 : 0.5);
+      caras.push({ p: [a, b, c, d], y, r, luz, q, semilla });
     }
   });
+  return caras;
+}
+function pintarCaras(ctx: Lienzo, caras: Cara[], tinta = 6): void {
   caras.sort((a, b) => a.y - b.y || b.r - a.r);
   const ruta = (p: Linea): void => {
     ctx.beginPath();
@@ -279,7 +310,7 @@ export function roca(
     ruta(c.p);
     ctx.stroke();
   }
-  for (const { p, r, luz, q } of caras) {
+  for (const { p, r, luz, q, semilla } of caras) {
     const tono = (v: number) =>
       ROCA[Math.max(0, Math.min(ROCA.length - 1, Math.round(2.6 - v * 1.25)))];
     ruta(p);
@@ -801,7 +832,7 @@ function pintarSombras(ctx: Lienzo, todas: readonly Sombra[], z: number, seVe: S
 
 function pintarEscalera(ctx: Lienzo, { x, y, dx, dy, w }: Escalera): void {
   const n = 6,
-    largo = 78,
+    largo = LARGO,
     h = ALTO / n,
     cx = (-dy * w) / 2,
     cy = (dx * w) / 2,
@@ -909,62 +940,80 @@ export function pintarIsla(
   if (arriba) ctx.clip(arriba, 'evenodd');
   pintarSombras(ctx, capa.bajo.sombras, 0, seVe);
   ctx.fillStyle = sombra;
-  for (const { puntos } of isla.lomas) {
-    const l = puntos.map(([x, y]): Punto => [x + 20, y * K + 12]);
-    if (seVe(cajaDe(l))) ctx.fill(curva(l));
-  }
+  ctx.translate(20, 12);
+  for (const { puntos, hoyos } of isla.lomas)
+    if (seVe(conMargen(cajaDe(pantalla(puntos)), 20))) ctx.fill(conHoyos(puntos, hoyos), 'evenodd');
   ctx.restore();
   pintarSilvestre(ctx, capa.bajo.silvestre, sombra, seVe);
   for (const h of isla.hoyos) flecos(ctx, pantalla(h).reverse(), semilla + 5, 0.7, null, seVe);
-  isla.lomas.forEach((loma, k) => {
-    const l = pantalla(loma.puntos, ALTO),
-      { x0, y0, x1, y1 } = conMargen(cajaDe(l), 30);
-    if (!seVe({ x0, y0, x1, y1: y1 + ALTO })) return;
-    const c = curva(l),
-      sem = semilla + 7 + k;
-    roca(
-      ctx,
-      l,
-      {
-        fondo: ALTO,
-        centro: [0, 0],
-        semilla: sem,
-        anillos: [
-          [0, 0],
-          [0.55, 0],
-          [1, 0],
-        ],
-        tinta: 5,
-        claro: 0.45,
-        recto: true,
-      },
-      seVe,
-    );
-    ctx.strokeStyle = TINTA;
-    ctx.lineWidth = 5;
-    ctx.stroke(c);
-    borde(ctx, l, { tierra: 13, labio: 10 }, seVe);
-    flecos(ctx, l, sem, 0.9, true, seVe);
-    ctx.fillStyle = pasto;
-    ctx.fill(c);
-    ctx.save();
-    ctx.clip(c);
-    ctx.fillStyle = 'rgba(226, 246, 184, 0.28)';
-    ctx.fill(c);
-    ctx.strokeStyle = 'rgba(224, 246, 186, 0.8)';
-    ctx.lineWidth = 13;
-    ctx.stroke(c);
-    ctx.restore();
-    pintarNivel(ctx, capa.alto, c, ALTO, seVe);
-    ctx.save();
-    ctx.clip(c);
-    pintarSombras(ctx, capa.alto.sombras, ALTO, seVe);
-    ctx.restore();
-    flecos(ctx, l, sem, 0.8, false, seVe);
-  });
-  for (const e of capa.escaleras) if (seVe(cajaDeEscalera(e))) pintarEscalera(ctx, e);
+  pintarLomas(ctx, isla.lomas, capa.alto, semilla, seVe);
+  for (const [e, ventanas] of capa.escaleras)
+    if (seVe(cajaDeEscalera(e))) por(ctx, ventanas, () => pintarEscalera(ctx, e));
   pintarSilvestre(ctx, capa.alto.silvestre, sombra, seVe);
   if (arriba) flecos(ctx, linea, semilla, 1, false, seVe);
+}
+/** The wall of a terrace. */
+const MURO: Omit<Roca, 'semilla'> = {
+  fondo: ALTO,
+  centro: [0, 0],
+  anillos: [
+    [0, 0],
+    [0.55, 0],
+    [1, 0],
+  ],
+  tinta: 5,
+  claro: 0.45,
+  recto: true,
+};
+/**
+ * All of them have the same height, so a wall is never seen over a top. First go the walls, from the back to the front:
+ * the one of a pit is behind what stands in it, and behind the wall of the terrace. The tops cover what is left over.
+ */
+function pintarLomas(
+  ctx: Lienzo,
+  todas: readonly Loma[],
+  capa: Nivel,
+  semilla: number,
+  seVe: SeVe,
+): void {
+  const lomas = todas.flatMap(({ puntos, hoyos }, k) => {
+    const bordes = [puntos, ...hoyos].map((l) => pantalla(l, ALTO)),
+      { x0, y0, x1, y1 } = conMargen(cajaDe(bordes[0]), 30);
+    if (!seVe({ x0, y0, x1, y1: y1 + ALTO })) return [];
+    return [{ bordes, techo: conHoyos(puntos, hoyos, ALTO), sem: semilla + 7 + k }];
+  });
+  pintarCaras(
+    ctx,
+    lomas.flatMap(({ bordes, sem }) =>
+      bordes.flatMap((l) => carasDe(l, { ...MURO, semilla: sem }, seVe)),
+    ),
+    MURO.tinta,
+  );
+  for (const { bordes, techo, sem } of lomas) {
+    ctx.strokeStyle = TINTA;
+    ctx.lineWidth = 5;
+    ctx.stroke(techo);
+    for (const l of bordes) {
+      borde(ctx, l, { tierra: 13, labio: 10 }, seVe);
+      flecos(ctx, l, sem, 0.9, true, seVe);
+    }
+  }
+  for (const { bordes, techo, sem } of lomas) {
+    ctx.fillStyle = hierbaDe(ctx);
+    ctx.fill(techo, 'evenodd');
+    ctx.save();
+    ctx.clip(techo, 'evenodd');
+    ctx.fillStyle = 'rgba(226, 246, 184, 0.28)';
+    ctx.fill(techo, 'evenodd');
+    ctx.strokeStyle = 'rgba(224, 246, 186, 0.8)';
+    ctx.lineWidth = 13;
+    ctx.stroke(techo);
+    // All of it in the same clip: to cut by this shape again takes as long as what is painted in it.
+    pintarNivel(ctx, capa, null, ALTO, seVe);
+    pintarSombras(ctx, capa.sombras, ALTO, seVe);
+    ctx.restore();
+    for (const l of bordes) flecos(ctx, l, sem, 0.8, false, seVe);
+  }
 }
 /** Everything that is under the grass, and around it: the rock, what hangs from it, and the holes. */
 function pintarOrilla(

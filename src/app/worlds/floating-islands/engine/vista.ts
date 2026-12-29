@@ -4,8 +4,9 @@ import { limitar } from '../../../drawings/azar';
 import { salePasado } from '../../../drawings/pincel';
 import { crearCamara } from './camara';
 import { crearCosas, type Cosa } from './cosas';
-import { nivelEn } from './derivar';
-import type { Momento } from './dibujar-cosa';
+import { nivelEn, tapado } from './derivar';
+import { alguienALaVista, cascadaALaVista, crearDetras, enColumnas, planoDe } from './detras';
+import { conLineas, type Momento } from './dibujar-cosa';
 import { crearGente, type Alguien } from './gente';
 import { luzFija, type SeVe } from './luz';
 import { crearMotas, type Punado } from './motas';
@@ -43,7 +44,8 @@ export function crearVista(escena: HTMLElement, mundo: Mundo, alumbrar = luzFija
   const camara = crearCamara(),
     { cam, va } = camara;
   const motas = crearMotas(),
-    cosas = crearCosas(mundo);
+    cosas = crearCosas(mundo),
+    detras = crearDetras(mundo);
   const luz = alumbrar({ mundo, camara, cosas, ctx, cielo, pintadas: () => pintura.pintadas() }),
     { estampas, fondo } = luz;
   const pintura = crearPintura(
@@ -79,7 +81,10 @@ export function crearVista(escena: HTMLElement, mundo: Mundo, alumbrar = luzFija
       if (a.puntos.length > 1)
         for (const q of recorrer(a.puntos, 10)) {
           const i =
-            enCampo(suelo.tierra, q.x, q.y) > 0 && enCampo(mojado, q.x, q.y) > 12
+            enCampo(suelo.tierra, q.x, q.y) > 0 &&
+            enCampo(mojado, q.x, q.y) > 12 &&
+            // It is painted 8 lower, and the grass of the edge before it is some 16 high.
+            !tapado(suelo, q.x, q.y, 8 + 16)
               ? islaEn(islas, q.x, q.y)
               : -1;
           if (i < 0) {
@@ -107,7 +112,12 @@ export function crearVista(escena: HTMLElement, mundo: Mundo, alumbrar = luzFija
     return r;
   });
   const caen = computed(() =>
-    mundo.islas().map((_, i) => mundo.cascadas().filter((c) => c.isla === i)),
+    mundo.islas().map((isla, i) =>
+      mundo
+        .cascadas()
+        .filter((c) => c.isla === i)
+        .map((c) => [c, cascadaALaVista(isla, c)] as const),
+    ),
   );
 
   // --- One frame ------------------------------------------------------------------------------------
@@ -215,7 +225,9 @@ export function crearVista(escena: HTMLElement, mundo: Mundo, alumbrar = luzFija
     ctx.lineDashOffset = -t * 34;
     ctx.stroke(corrientes()[i]);
     ctx.setLineDash([]);
-    for (const c of caen()[i]) luz.cascada(c, t);
+    const plano = planoDe(ctx, dpr);
+    for (const [c, columnas] of caen()[i])
+      enColumnas(ctx, plano, columnas, () => luz.cascada(c, t), true);
     ctx.restore();
   }
   const flota = (i: number): number => pintura.pintadas()[i]?.vaiven.dy ?? 0;
@@ -239,20 +251,25 @@ export function crearVista(escena: HTMLElement, mundo: Mundo, alumbrar = luzFija
   }
   /** What stands and who walks, one behind the other. */
   function encimaDe(suyas: readonly Cosa[], i: number, m: Momento, seVe: SeVe): void {
-    const pasan = gente.filter((g) => g.i === i && !g.p).sort((a, b) => a.y - b.y);
+    const isla = mundo.islas()[i],
+      plano = planoDe(ctx, dpr),
+      pasan = gente.filter((g) => g.i === i && !g.p).sort((a, b) => a.y - b.y);
     let k = 0;
     const hasta = (y: number): void => {
-      for (; k < pasan.length && pasan[k].y <= y; k++) persona(pasan[k], pasan[k].z, m);
+      for (; k < pasan.length && pasan[k].y <= y; k++) {
+        const g = pasan[k];
+        enColumnas(ctx, plano, alguienALaVista(isla, g), () => persona(g, g.z, m));
+      }
     };
     for (const o of suyas) {
       hasta(o.y);
       const sy = o.y * K - o.z,
         ancha = o.tipo === 'luces' || o.tipo === 'puente' ? 700 : 200;
-      if (
-        seVe(o.x - ancha, sy - 320 - ancha / 2, o.x + ancha, sy + 60 + ancha / 2) &&
-        luz.dibujarCosa(o, edadDe(o.clave), tocada === o.clave, m)
-      )
-        despierta(0.1);
+      if (!seVe(o.x - ancha, sy - 320 - ancha / 2, o.x + ancha, sy + 60 + ancha / 2)) continue;
+      // It is born although a terrace hides all of it.
+      const edad = edadDe(o.clave),
+        dibujar = () => luz.dibujarCosa(o, edad, tocada === o.clave, m);
+      if (enColumnas(ctx, plano, detras(i, o), dibujar, conLineas(o, edad))) despierta(0.1);
     }
     hasta(Infinity);
   }

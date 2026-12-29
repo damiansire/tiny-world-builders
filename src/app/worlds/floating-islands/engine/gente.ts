@@ -13,7 +13,7 @@ import { conFuente } from './derivar';
 import type { Mundo } from './mundo';
 import { SOMBRA } from './pintar';
 import { alturaDelPuente } from './puentes';
-import { ALTO, enCampo, hash, islaEn, recorrer } from './suelo';
+import { ALTO, LARGO, enCampo, hash, islaEn, recorrer } from './suelo';
 import type { Colgante, Lienzo } from './tipos';
 
 /** How many ships can be out at once. The rest stay at home. */
@@ -132,7 +132,7 @@ function tejer(mundo: Mundo): Nudo[] {
     if (i < 0) return null;
     let z = enCampo(suelo.loma, x, y) > 0 ? ALTO : 0;
     for (const e of escaleras) {
-      const u = ((x - e.x) * e.dx + (y - e.y) * e.dy) / 78;
+      const u = ((x - e.x) * e.dx + (y - e.y) * e.dy) / LARGO;
       if (u > -0.05 && u < 1 && Math.hypot(x - e.x, y - e.y) < 84) z = ALTO * (1 - Math.max(0, u));
     }
     for (const b of puentes) {

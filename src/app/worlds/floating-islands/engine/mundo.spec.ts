@@ -89,12 +89,59 @@ describe('the world', () => {
         signo: -1,
         nivel: 0,
       };
-      const m = crearMundo({ ...VACIO, tierra: [tierra(0, 0, 300), hoyo] });
+      const m = crearMundo({ ...VACIO, tierra: [tierra(0, 0, 300), hoyo] }),
+        // The same bite, in a terrace.
+        alto = crearMundo({
+          ...VACIO,
+          tierra: [tierra(0, 0, 420), tierra(0, 0, 300, { nivel: 1 }), { ...hoyo, nivel: 1 }],
+        }),
+        [isla] = alto.islas();
       for (let y = -200; y <= 200; y += 10)
-        for (let x = -200; x <= 200; x += 10)
+        for (let x = -200; x <= 200; x += 10) {
           // Near the shore they may differ: the line that is drawn is softer.
           if (enCampo(m.suelo().tierra, x, y) < -9) expect(islaEn(m.islas(), x, y)).toBeLessThan(0);
+          const l = enCampo(alto.suelo().loma, x, y);
+          if (Math.abs(l) > 9) expect(isla.lomas[0].hoyos.some((h) => dentro(h, x, y))).toBe(l < 0);
+        }
     }
+  });
+
+  it('has a terrace in the pit of another, and each pit belongs to its own', () => {
+    const m = crearMundo({
+        ...VACIO,
+        tierra: [
+          tierra(0, 0, 700),
+          tierra(0, 0, 600, { nivel: 1 }),
+          tierra(0, 0, 420, { nivel: 1, signo: -1 }),
+          tierra(0, 0, 260, { nivel: 1 }),
+          tierra(0, 0, 90, { nivel: 1, signo: -1 }),
+        ],
+      }),
+      [isla] = m.islas(),
+      [chica, grande] = [...isla.lomas].sort((a, b) => a.area - b.area);
+    expect(isla.lomas.length).toBe(2);
+    expect([chica.hoyos.length, grande.hoyos.length]).toEqual([1, 1]);
+    expect(dentro(chica.hoyos[0], 0, 0)).toBe(true);
+    expect(dentro(chica.hoyos[0], 180, 0)).toBe(false);
+    expect(dentro(grande.hoyos[0], 340, 0)).toBe(true);
+    expect(dentro(grande.hoyos[0], 500, 0)).toBe(false);
+  });
+
+  it('lets the water fall into a pit, and takes the stairs down to it', () => {
+    const m = crearMundo({
+      ...VACIO,
+      tierra: [
+        tierra(0, 0, 420),
+        tierra(0, 0, 330, { nivel: 1 }),
+        tierra(0, 0, 190, { nivel: 1, signo: -1 }),
+      ],
+      agua: [{ puntos: [[0, -270, 34], [0, 0, 34]] }], // prettier-ignore
+      camino: [{ puntos: [[100, -270], [100, 0]] }], // prettier-ignore
+    });
+    const [{ hoyos }] = m.islas()[0].lomas;
+    expect(m.cascadas().map((c) => c.z)).toEqual([ALTO]);
+    for (const p of m.cascadas()[0].borde) expect(hoyos[0]).toContain(p);
+    expect(m.escaleras().length).toBe(1);
   });
 
   it('hangs no bridge over a hole that nobody sees', () => {

@@ -3,7 +3,7 @@
  * apart, at half its size because light has no detail, and the picture is multiplied by it.
  */
 import { seTocan } from '../../floating-islands/engine/parche';
-import { conMargen, curva, enElPasto, pantalla } from '../../floating-islands/engine/pintar';
+import { conHoyos, conMargen, enElPasto } from '../../floating-islands/engine/pintar';
 import type { Estampa } from '../../floating-islands/engine/estampas';
 import type { Hoja, Pintada } from '../../floating-islands/engine/pintura';
 import { ALTO, K } from '../../floating-islands/engine/suelo';
@@ -28,20 +28,18 @@ export interface Reflejada extends ConSombra {
 }
 /** The shapes of an island, that the light is cut by. */
 export interface Siluetas {
-  /** With its holes. */
+  // With their holes, that turn the other way: filled as always, what is in them stays empty.
   readonly suelo: Path2D;
   readonly lomas: readonly { readonly techo: Path2D; readonly pared: readonly Path2D[] }[];
 }
 const PARED = 6;
 function siluetasDe({ puntos, hoyos, lomas }: Isla): Siluetas {
-  const suelo = curva(pantalla(puntos));
-  for (const h of hoyos) curva(pantalla(h), suelo);
   return {
-    suelo,
+    suelo: conHoyos(puntos, hoyos),
     lomas: lomas.map((m) => ({
-      techo: curva(pantalla(m.puntos, ALTO)),
+      techo: conHoyos(m.puntos, m.hoyos, ALTO),
       pared: Array.from({ length: PARED + 1 }, (_, k) =>
-        curva(pantalla(m.puntos, (ALTO * k) / PARED)),
+        conHoyos(m.puntos, m.hoyos, (ALTO * k) / PARED),
       ),
     })),
   };
@@ -216,15 +214,18 @@ export function crearLuzDeIsla(mundo: Mundo, talleres: Talleres) {
       const en = (z: number) => sombrasDe(p, a, vista, z, cosas, mira, deLuz);
       echar(g, p, a, vista, formas.suelo, 0, en(0), faros, mira);
       let arriba: HTMLCanvasElement | null = null;
-      formas.lomas.forEach(({ techo, pared }, n) => {
+      const lomas = formas.lomas.filter((_, n) => {
         const { x0, y0, x1, y1 } = isla.lomas[n].caja;
-        if (mira && !seTocan(mira, { x0, y0: y0 * K - ALTO, x1, y1: y1 * K })) return;
-        g.fillStyle = css(mezclar(l.roca[0], l.roca[1], 0.62));
-        for (const q of pared) g.fill(q);
+        return !mira || seTocan(mira, { x0, y0: y0 * K - ALTO, x1, y1: y1 * K });
+      });
+      // A wall is never over a top, also when one of them stands in the pit of another.
+      g.fillStyle = css(mezclar(l.roca[0], l.roca[1], 0.62));
+      for (const { pared } of lomas) for (const q of pared) g.fill(q);
+      for (const { techo } of lomas) {
         // The same ones for all the terraces.
         arriba ??= en(ALTO);
         echar(g, p, a, vista, techo, ALTO, arriba, faros, mira);
-      });
+      }
     });
 
     const aLoGrande = (q: HTMLCanvasElement) => c.drawImage(q, 0, 0, W, H, 0, 0, W * 2, H * 2);

@@ -6,6 +6,8 @@ import type { Caja, Campo, Isla, Linea, Loma, Paso, Punto, Suelo, Toque } from '
 export const K = 0.56;
 /** How high a terrace is over the ground of its island. */
 export const ALTO = 60;
+/** How far from the edge of a terrace its stairs arrive to the ground. */
+export const LARGO = 78;
 const C = 16,
   X0 = -2000,
   Y0 = -1520,
@@ -369,10 +371,7 @@ export const cajaDe = (l: Linea): Caja =>
 /** What is smaller than `area` is not an island, or not a terrace. `paso` is how its line is drawn. */
 export const ISLA = { area: 5200, paso: 15 },
   LOMA = { area: 3400, paso: 13 };
-/**
- * A smaller hole is not drawn. In a terrace no hole is, so a bigger pit there is in the field and nobody sees it:
- * it is known, and drawing it is still to be done.
- */
+/** A smaller hole is not drawn, in an island or in a terrace. */
 const HOYO = 900;
 /**
  * The lines of a field are asked for twice, to clean it and to draw it, and most of the times it was clean. So a
@@ -433,6 +432,12 @@ export function sinMigas(campo: Campo, { area, paso }: typeof ISLA): Campo {
   for (const l of migas) llenar(limpio, l, -TOPE);
   return limpio;
 }
+/** Of the pieces of ground that a line is inside of, the smallest. */
+const deQuien = <T extends { readonly puntos: Linea; readonly area: number }>(
+  todas: readonly T[],
+  l: Linea,
+): T | undefined =>
+  todas.filter((s) => dentro(s.puntos, l[0][0], l[0][1])).sort((a, b) => a.area - b.area)[0];
 /** One island for each piece of ground that does not touch another, the ones in front last. */
 export function separar({ tierra, loma }: Suelo): Isla[] {
   const lineas = lineasDe(tierra).map((l) => parejo(l, ISLA.paso));
@@ -457,13 +462,15 @@ export function separar({ tierra, loma }: Suelo): Isla[] {
         fondo: 58 + 0.21 * Math.sqrt(area),
       };
     });
-  const deQuien = (l: Linea) =>
-    islas.filter((s) => dentro(s.puntos, l[0][0], l[0][1])).sort((a, b) => a.area - b.area)[0];
-  for (const l of lineas) if (areaDe(l) < -HOYO) deQuien(l)?.hoyos.push(l);
-  for (const l of lineasDe(loma).map((x) => parejo(x, LOMA.paso))) {
+  for (const l of lineas) if (areaDe(l) < -HOYO) deQuien(islas, l)?.hoyos.push(l);
+  const deLomas = lineasDe(loma).map((l) => parejo(l, LOMA.paso));
+  for (const l of deLomas) {
     const a = areaDe(l);
-    if (a > LOMA.area) deQuien(l)?.lomas.push({ puntos: l, caja: cajaDe(l) });
+    if (a > LOMA.area)
+      deQuien(islas, l)?.lomas.push({ puntos: l, caja: cajaDe(l), area: a, hoyos: [] });
   }
+  const lomas = islas.flatMap((s) => s.lomas);
+  for (const l of deLomas) if (areaDe(l) < -HOYO) deQuien(lomas, l)?.hoyos.push(l);
   return islas.sort((a, b) => a.caja.y1 - b.caja.y1);
 }
 export const islaEn = (islas: readonly Isla[], x: number, y: number): number =>

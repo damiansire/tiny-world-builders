@@ -5,6 +5,7 @@ import type { crearCosas } from './cosas';
 import type { Mundo } from './mundo';
 import { OBRAS } from './obras';
 import { sombraDeCasa } from './casas';
+import { escaleraALaVista } from './detras';
 import { juntas, loQueCambia } from './parche';
 import { pintarIsla, type Capa, type Nivel, type Sombra } from './pintar';
 import { PLANTAS } from './plantas';
@@ -296,7 +297,14 @@ function capaDe(mundo: Mundo, isla: Isla, suyas: readonly Cosa[]): Capa {
       .map(sombraDe)
       .filter((s) => s !== null),
   });
-  return { bajo: nivel(0), alto: nivel(ALTO), escaleras: mundo.escaleras().filter(suya) };
+  return {
+    bajo: nivel(0),
+    alto: nivel(ALTO),
+    escaleras: mundo
+      .escaleras()
+      .filter(suya)
+      .map((e) => [e, escaleraALaVista(isla, e)]),
+  };
 }
 /** A number that changes when something that is painted changes. */
 function firmaDe(
@@ -319,7 +327,7 @@ function firmaDe(
   suma(n);
   linea(puntos);
   lineas(hoyos);
-  lineas(lomas.map((l) => l.puntos));
+  lineas(lomas.flatMap((l) => [l.puntos, ...l.hoyos]));
   lineas(bajo.agua as Linea[]);
   lineas(bajo.honda as Linea[]);
   suma(bajo.caminos.length);
@@ -342,7 +350,7 @@ function firmaDe(
     suma(silvestre.length);
     for (const s of silvestre) suma(s.s);
   }
-  for (const e of escaleras) {
+  for (const [e] of escaleras) {
     suma(e.x);
     suma(e.y);
     suma(e.dx);
