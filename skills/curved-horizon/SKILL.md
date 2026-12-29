@@ -222,8 +222,14 @@ one color, lying down with a skewed transform.
 - **One picture for each kind of thing:** each tree, each house by its size and floors, each tuft of grass.
   Also for what moves a lot and is small: a puff of smoke, a butterfly in eight positions of its wings, the
   body of whoever lives there. A hundred little `arc` with their ink cost more than all the houses.
-- **When the view stops,** each terrace becomes a picture until something changes, and half of the frames are
-  enough. With `prefers-reduced-motion`, nothing sways and the planet does not arrive turning.
+- **Never stamp the tufts inside a clip.** On a phone, hundreds of small pictures cost some ten times more there. Clip to
+  the terrace for its tones, its water and its paths, take the clip away, stamp the grass, and clip again for the shadows.
+  In a canvas that has only the ground, `source-atop` does the same as a clip for what is big, but not for the grass.
+- **When the view stops,** each terrace becomes a picture until **it** changes, and not until anything does: keep with it
+  what it was painted with (its outlines, its grass, the shadows that fall on it) and compare. Half of the frames are
+  enough then. With `prefers-reduced-motion`, nothing sways and the planet does not arrive turning.
+- What is past the horizon is still drawn, and nearly all of it is under the line. Leave out a wall when none of its top
+  comes over that line.
 - Fewer tufts where `k` is small: seen from its side, the ground is covered with half of them.
 - Do not draw a pebble smaller than a pixel. Limit `devicePixelRatio` to 2.
 - `project` writes in one object. A new object for each point is thousands in a frame, and the pauses to clean

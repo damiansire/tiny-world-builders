@@ -26,6 +26,8 @@ world to build by hand, and the skills that teach how to make one.
   them is not in `engine/mundo.ts`.
 - **2D canvas only.** No WebGL and no 3D library. What does not change is kept as a picture and stamped.
 - **Measure it full.** A world is tried with hundreds of things in it before it is called done.
+- **On a phone, a clip, another canvas and each separate fill have a price.** Hundreds of stamps never go inside a clip, a
+  canvas is never drawn over itself, and what the hand changes is painted again only where it changed.
 - What the page says goes in `texts.ts`, in English and in Spanish.
 - Comments, commits, documentation and the kit are in English. The names inside `engine/` and `drawings/`
   are in Spanish, because they come from

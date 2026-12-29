@@ -299,14 +299,18 @@ export function crearCamara() {
       ctx.closePath();
     }
   }
-  /** Any polygon, already in the turn that is in sight. */
+  /** Adds any polygon to a path, already in the turn that is in sight. */
+  function sumar(a: CanvasPath, puntos: readonly Punto3[], doblar = true): void {
+    puntos.forEach(([u, v, h], k) => {
+      en(u, v, h, doblar);
+      if (k) a.lineTo(P.x, P.y);
+      else a.moveTo(P.x, P.y);
+    });
+    if (puntos.length) a.closePath();
+  }
   function poligono(ctx: Lienzo, puntos: readonly Punto3[], doblar = true): void {
     ctx.beginPath();
-    for (const [u, v, h] of puntos) {
-      en(u, v, h, doblar);
-      ctx.lineTo(P.x, P.y);
-    }
-    ctx.closePath();
+    sumar(ctx, puntos, doblar);
   }
 
   return {
@@ -324,6 +328,7 @@ export function crearCamara() {
     seVe,
     proyectado,
     trazar,
+    sumar,
     poligono,
   };
 }

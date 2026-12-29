@@ -126,4 +126,63 @@ describe('the view of the horizon', () => {
     for (; t < 12 && !pisa(); t += 0.05) vista.gente.andar(0.05, t);
     expect(t).toBeLessThan(12);
   });
+
+  it('paints the same when it keeps the ground that did not change', async () => {
+    const calma = vi
+      .spyOn(window, 'matchMedia')
+      .mockReturnValue({ matches: true } as MediaQueryList);
+    try {
+      const alta = caja([24, 14, 28, 17]),
+        mundo = await ver({
+          tierra: Int8Array.from(alta),
+          fuentes: caja([31, 12, 33, 13]),
+          camino: caja([20, 11, 22, 11]),
+          semillas: [{ id: 1, u: 34 * C, v: 16 * C }] as unknown as Escrito['semillas'],
+        });
+      /** The plain, and all that is over it. */
+      const pixeles = (): Uint8ClampedArray[] =>
+        [...stage.querySelectorAll('canvas')]
+          .slice(2, 4)
+          .map((c) => c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data);
+      const esperar = async (n: number): Promise<void> => {
+        for (let k = 0; k < n; k++) await cuadro();
+      };
+      await esperar(6);
+      /** As it is now, and as somebody who has just arrived sees it. */
+      const comprobar = async (): Promise<void> => {
+        await esperar(6);
+        const depoco = pixeles(),
+          suya = vista,
+          escena = stage;
+        stage = escena.cloneNode() as HTMLElement;
+        escena.after(stage);
+        vista = crearVista(stage, mundo);
+        vista.giro.llegar();
+        await esperar(90);
+        const deUna = pixeles();
+        vista.destruir();
+        stage.remove();
+        [stage, vista] = [escena, suya];
+        depoco.forEach((a, q) => {
+          const otros = a.reduce((n, x, k) => n + (Math.abs(x - deUna[q][k]) > 24 ? 1 : 0), 0);
+          expect(otros).toBeLessThan(150);
+        });
+      };
+      const cambiar = (que: 'camino' | 'fuentes', i: number, j: number): void =>
+        mundo[que].update((m) => m.map((x, c) => (c === celda(i, j) ? 1 : x)));
+      await esperar(90);
+      // On the plain, on the terrace, and water that falls from it.
+      for (let i = 23; i < 31; i++) {
+        cambiar('camino', i, 11);
+        await esperar(1);
+      }
+      await comprobar();
+      cambiar('camino', 26, 15);
+      await comprobar();
+      cambiar('fuentes', 25, 14);
+      await comprobar();
+    } finally {
+      calma.mockRestore();
+    }
+  });
 });

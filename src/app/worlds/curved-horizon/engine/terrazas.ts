@@ -68,16 +68,21 @@ export function crearTerrazas(camara: Camara, { suelto }: Plano, suelo: Suelo, s
     ctx.fillStyle = luz;
     ctx.fill();
     ctx.save();
-    ctx.clip();
+    // There is nothing else in its canvas: to paint only over what there is does the same as a clip, without its mask.
+    ctx.globalCompositeOperation = 'source-atop';
     suelo.pintar(ctx, g.llano, g);
-    sombras.pintar(ctx, g.llano);
-    ctx.restore();
+    ctx.globalCompositeOperation = 'source-over';
+    // Under the grass that stands over it.
     ctx.beginPath();
     lineaDelHorizonte(ctx);
     ctx.lineJoin = 'round';
     ctx.lineWidth = 3.4 * cam.S;
     ctx.strokeStyle = TINTA;
     ctx.stroke();
+    suelo.matas(ctx, g.llano, g);
+    ctx.globalCompositeOperation = 'source-atop';
+    sombras.pintar(ctx, g.llano);
+    ctx.restore();
   }
 
   /** A loop with all of its height, also past the horizon. */
@@ -92,6 +97,12 @@ export function crearTerrazas(camara: Camara, { suelto }: Plano, suelo: Suelo, s
       d.push(P.d);
     }
     return { x, y, d };
+  }
+  /** Whether a point of it, with room for its ink, comes over the line of the horizon, that covers all the rest. */
+  function sobresale(l: Lazo, k: number, { y, d }: EnPantalla): boolean {
+    if (d[k] <= 0) return true;
+    en(l.u[k], l.v[k], 0, true);
+    return y[k] < P.y + 6 * cam.S;
   }
   /**
    * The walls that look at us, as cut stone: each facet has its own tone. With `lejos`, only what is past the
@@ -108,10 +119,13 @@ export function crearTerrazas(camara: Camara, { suelto }: Plano, suelo: Suelo, s
     for (const l of borde) {
       if (!lejos && !seVe(l)) continue;
       const a = lejos ? pasado(l, h0) : proyectado(l, h0),
-        b = lejos ? pasado(l, h1) : proyectado(l, h1),
-        hay = (q: number): boolean => (lejos ? a.d[q] >= -0.012 && a.d[q] <= 0.75 : a.d[q] <= 0);
+        hay = (q: number): boolean =>
+          lejos ? a.d[q] >= -0.012 && a.d[q] <= 0.75 && sobresale(l, q, a) : a.d[q] <= 0,
+        seVen = Array.from({ length: l.n }, (_, q) => hay(q));
+      if (!seVen.includes(true)) continue;
+      const b = lejos ? pasado(l, h1) : proyectado(l, h1);
       for (const tramo of frentes(a, b, l.n, 2.5 * cam.S, !lejos)) {
-        if (!tramo.some(hay)) continue;
+        if (!tramo.some((q) => seVen[q])) continue;
         const arriba = tramo.map((q): Pixel => [a.x[q], a.y[q]]),
           abajo = tramo.map((q): Pixel => [b.x[q], b.y[q]]);
         if (abajo.every(([, y]) => y < -20) || arriba.every(([, y]) => y > cam.H + 10)) continue;
@@ -143,6 +157,9 @@ export function crearTerrazas(camara: Camara, { suelto }: Plano, suelo: Suelo, s
     ctx.fill(cuerpo);
     ctx.save();
     ctx.clip(cuerpo);
+    // The facets of the same tone in one stroke: a wall has dozens, and each fill has its price.
+    const caras = roca.map(() => new Path2D()),
+      brillos = roca.map(() => new Path2D());
     let desde = 0;
     for (let q = 1; q <= ultimo; q++) {
       const c = tramo[q],
@@ -152,26 +169,29 @@ export function crearTerrazas(camara: Camara, { suelto }: Plano, suelo: Suelo, s
       const a = tramo[desde],
         mira = (l.v[c] - l.v[a]) / Math.max(4, l.u[c] - l.u[a]),
         tono = limitar(Math.round(1 + mira * 1.3 + (s - 0.5) * 1.8), 0, 3),
-        sesgo = (azar(s * 99) - 0.5) * 16 * S;
-      ctx.beginPath();
-      for (let w = desde; w <= q; w++) ctx.lineTo(arriba[w][0], arriba[w][1] - 1);
-      ctx.lineTo(abajo[q][0] + sesgo, abajo[q][1] + 3);
-      ctx.lineTo(abajo[desde][0], abajo[desde][1] + 3);
-      ctx.closePath();
-      ctx.fillStyle = roca[tono];
-      ctx.fill();
+        sesgo = (azar(s * 99) - 0.5) * 16 * S,
+        cara = caras[tono];
+      cara.moveTo(arriba[desde][0], arriba[desde][1] - 1);
+      for (let w = desde + 1; w <= q; w++) cara.lineTo(arriba[w][0], arriba[w][1] - 1);
+      cara.lineTo(abajo[q][0] + sesgo, abajo[q][1] + 3);
+      cara.lineTo(abajo[desde][0], abajo[desde][1] + 3);
+      cara.closePath();
       if (s > 0.3) {
         // A chip of light on some edges.
-        const [x, y] = arriba[q];
-        ctx.fillStyle = roca[Math.max(0, tono - 1)];
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x - 13 * S, y);
-        ctx.lineTo(x + sesgo * 0.6 - 2, y + (abajo[q][1] - y) * 0.72);
-        ctx.fill();
+        const [x, y] = arriba[q],
+          brillo = brillos[Math.max(0, tono - 1)];
+        brillo.moveTo(x, y);
+        brillo.lineTo(x - 13 * S, y);
+        brillo.lineTo(x + sesgo * 0.6 - 2, y + (abajo[q][1] - y) * 0.72);
+        brillo.closePath();
       }
       desde = q;
     }
+    for (const de of [caras, brillos])
+      de.forEach((p, k) => {
+        ctx.fillStyle = roca[k];
+        ctx.fill(p);
+      });
     // Darker near the foot.
     ctx.fillStyle = 'rgba(66, 44, 92, 0.2)';
     ctx.beginPath();
@@ -208,54 +228,74 @@ export function crearTerrazas(camara: Camara, { suelto }: Plano, suelo: Suelo, s
     ctx.fill(labio);
   }
 
+  /** Where a terrace goes over the horizon it has its own rim. */
+  function sobreElHorizonte(ctx: Lienzo, z: Pieza, g: Relieve): void {
+    const cual = g.lugarDe[z.nivel];
+    let pluma = false;
+    ctx.beginPath();
+    for (let u = cam.u - cam.uMedio; u <= cam.u + cam.uMedio; u += 20) {
+      const v = bordeEn(u),
+        i = Math.floor(u / C) - g.i0,
+        j = Math.floor(v / C) - g.j0;
+      if (i < 0 || j < 0 || i >= NU || j >= NV || cual[j * NU + i] !== z.lugar) {
+        pluma = false;
+        continue;
+      }
+      en(u, v, z.nivel * ALZA, true);
+      if (pluma) ctx.lineTo(P.x, P.y);
+      else ctx.moveTo(P.x, P.y);
+      pluma = true;
+    }
+    ctx.lineWidth = 3.4 * cam.S;
+    ctx.strokeStyle = TINTA;
+    ctx.stroke();
+  }
+
   return {
     anillo,
     llano,
     paredes,
-    pintar(ctx: Lienzo, z: Pieza, g: Relieve): void {
+    /** With `sola`, there is nothing else in that canvas. */
+    pintar(ctx: Lienzo, z: Pieza, g: Relieve, sola: boolean): void {
       const h = z.nivel * ALZA,
         S = cam.S;
+      const contorno = (): void => {
+        ctx.beginPath();
+        trazar(ctx, z.borde, h, 0, true);
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 5 * S;
+        ctx.strokeStyle = TINTA;
+        ctx.stroke();
+      };
       suelto(ctx);
-      ctx.beginPath();
-      trazar(ctx, z.borde, h, 0, true);
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = 5 * S;
-      ctx.strokeStyle = TINTA;
-      ctx.stroke();
+      if (!sola) contorno();
       ctx.beginPath();
       trazar(ctx, z.borde, h);
       ctx.fillStyle = VERDES[z.nivel];
       ctx.fill();
       ctx.save();
-      ctx.clip();
+      if (sola) ctx.globalCompositeOperation = 'source-atop';
+      else ctx.clip();
       ctx.beginPath();
       trazar(ctx, z.borde, h, 3, true);
       ctx.lineWidth = 9 * S;
       ctx.strokeStyle = claroDe(z.nivel);
       ctx.stroke();
       suelo.pintar(ctx, z, g);
+      if (sola) {
+        ctx.globalCompositeOperation = 'destination-over';
+        contorno();
+      }
+      ctx.restore();
+      // All the ink goes under the grass that stands over it.
+      sobreElHorizonte(ctx, z, g);
+      suelo.matas(ctx, z, g);
+      ctx.save();
+      ctx.beginPath();
+      trazar(ctx, z.borde, h);
+      ctx.clip();
       sombras.pintar(ctx, z);
       ctx.restore();
-      // Where it goes over the horizon it has its own rim.
-      ctx.beginPath();
-      const cual = g.lugarDe[z.nivel];
-      let pluma = false;
-      for (let u = cam.u - cam.uMedio; u <= cam.u + cam.uMedio; u += 20) {
-        const v = bordeEn(u),
-          i = Math.floor(u / C) - g.i0,
-          j = Math.floor(v / C) - g.j0;
-        if (i < 0 || j < 0 || i >= NU || j >= NV || cual[j * NU + i] !== z.lugar) {
-          pluma = false;
-          continue;
-        }
-        en(u, v, h, true);
-        if (pluma) ctx.lineTo(P.x, P.y);
-        else ctx.moveTo(P.x, P.y);
-        pluma = true;
-      }
-      ctx.lineWidth = 3.4 * S;
-      ctx.strokeStyle = TINTA;
-      ctx.stroke();
       paredes(ctx, z, false);
     },
     /** A piece of ground on its way up or down. */

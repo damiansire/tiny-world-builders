@@ -215,6 +215,11 @@ export function crearPasto(
     });
   });
   return {
+    /** What grows in each cell of that piece: a cell that did not change has the same list. */
+    de(z: Pieza, g: Relieve): readonly unknown[] {
+      const todo = pasto();
+      return z.suyas.map((k) => todo[g.de[k]]);
+    },
     pintar(ctx: Lienzo, z: Pieza, g: Relieve): void {
       const todo = pasto(),
         h = z.nivel * ALZA,

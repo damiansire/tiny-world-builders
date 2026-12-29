@@ -64,27 +64,35 @@ export function crearSuelo(
     orilla(ctx, agua, '#7fb286', 34, h);
     orilla(ctx, agua, '#f0dfb2', 27, h);
     orilla(ctx, agua, '#fbeecb', 12, h);
-    // The bed, and the water a little lower.
+    // Its edge, and the water a little lower.
     ctx.beginPath();
     trazar(ctx, agua, h);
-    ctx.fillStyle = '#c79a78';
-    ctx.fill();
     ctx.lineWidth = 3 * cam.S;
     ctx.strokeStyle = TINTA;
     ctx.stroke();
     ctx.save();
     ctx.clip();
-    orilla(ctx, agua, '#a87a66', 5, h, 8);
-    ctx.save();
     ctx.beginPath();
     trazar(ctx, agua, h, 11);
     ctx.fillStyle = '#4bb0c0';
     ctx.fill();
-    ctx.clip();
     orilla(ctx, agua, '#6cc7cf', 62, h, 11);
     orilla(ctx, agua, '#8fdde0', 34, h, 11);
     orilla(ctx, agua, '#c6f0ec', 14, h, 11);
-    ctx.restore();
+    // The bank goes over it: what is in one of two outlines, one lower than the other, and not in both. A second
+    // clip would do it too, but each one is a mask of all the water. From the ground down to the water, that is 11
+    // under it: all of the bank, its damp part, and its edge in ink.
+    for (const [de, a, color] of [
+      [0, 11, '#c79a78'],
+      [5.5, 10.5, '#a87a66'],
+      [0, 1.5, TINTA],
+    ] as const) {
+      ctx.beginPath();
+      trazar(ctx, agua, h, de);
+      trazar(ctx, agua, h, a);
+      ctx.fillStyle = color;
+      ctx.fill('evenodd');
+    }
     orilla(ctx, agua, '#ffffff', 3.2, h, 11);
     ctx.restore();
   }
@@ -210,6 +218,23 @@ export function crearSuelo(
   }
 
   return {
+    /** All that decides how a piece of ground looks while the camera is still. */
+    partes(z: Pieza, g: Relieve): unknown[] {
+      // The outlines of the same cells are the same list.
+      const con = (l: readonly Lazo[]) => (l.length ? l : null),
+        en = <T extends { readonly nivel: number }>(l: readonly T[], f: (o: T) => unknown) =>
+          l
+            .filter((o) => o.nivel === z.nivel)
+            .map(f)
+            .join(' ');
+      return [
+        ...[z.borde, z.agua, z.camino, z.plaza, z.claro, z.hondo].map(con),
+        ...z.hijos.map((h) => h.borde),
+        en(mundo.senderos(), (s) => [s.de, s.a].join()),
+        en(mundo.plazas(), (p) => [p.u, p.v, p.radio].join()),
+        ...pasto.de(z, g),
+      ];
+    },
     pintar(ctx: Lienzo, z: Pieza, g: Relieve): void {
       const h = z.nivel * ALZA;
       suelto(ctx);
@@ -221,8 +246,9 @@ export function crearSuelo(
       if (z.camino.length) pintarSenda(ctx, z, h, g);
       if (z.plaza.length) pintarPlazas(ctx, z, h);
       pintarSenderos(ctx, z.nivel, h);
-      pasto.pintar(ctx, z, g);
     },
+    /** Never inside a clip: hundreds of small stamps cost ten times more there, on a phone. */
+    matas: pasto.pintar,
   };
 }
 /** The outline of a flagstone: which of its sides, and how far from the middle of the square. */

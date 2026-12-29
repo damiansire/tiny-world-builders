@@ -31,7 +31,7 @@ export function altoDelPuente(q: Puente, u: number, v: number): number {
 export type Puentes = ReturnType<typeof crearPuentes>;
 
 export function crearPuentes(
-  { cam, P, en, sitios, poligono }: Camara,
+  { cam, P, en, sitios, sumar, poligono }: Camara,
   { suelto }: Plano,
   tiempos: Tiempos,
   quieto: () => boolean,
@@ -45,18 +45,47 @@ export function crearPuentes(
     ctx.fillStyle = color;
     ctx.fill();
   }
-  function vara(ctx: Lienzo, puntos: readonly Punto3[], color: string, ancho: number): void {
+  /** Some of them that do not cross each other, all at once. */
+  function varas(
+    ctx: Lienzo,
+    todas: readonly (readonly Punto3[])[],
+    color: string,
+    ancho: number,
+  ): void {
     ctx.beginPath();
-    for (const p of sitios(puntos, true)) {
-      en(...p);
-      ctx.lineTo(P.x, P.y);
-    }
+    for (const puntos of todas)
+      sitios(puntos, true).forEach((p, k) => {
+        en(...p);
+        if (k) ctx.lineTo(P.x, P.y);
+        else ctx.moveTo(P.x, P.y);
+      });
     ctx.lineCap = ctx.lineJoin = 'round';
     ctx.lineWidth = (ancho + 3.6) * cam.S;
     ctx.strokeStyle = TINTA;
     ctx.stroke();
     ctx.lineWidth = ancho * cam.S;
     ctx.strokeStyle = color;
+    ctx.stroke();
+  }
+  /** The planks when all of them are in their place, by tone. */
+  function tablas(ctx: Lienzo, todas: readonly (readonly Punto3[])[], suyo: number): void {
+    const trazar = (cuales: readonly (readonly Punto3[])[]): void => {
+      ctx.beginPath();
+      for (const puntos of cuales) sumar(ctx, sitios(puntos), false);
+    };
+    trazar(todas);
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 1.8 * cam.S * 1.3;
+    ctx.strokeStyle = TINTA;
+    ctx.stroke();
+    for (const color of TABLAS) {
+      trazar(todas.filter((_, k) => tono(k, suyo) === color));
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+    // The line between two of them.
+    trazar(todas);
+    ctx.lineWidth /= 2;
     ctx.stroke();
   }
   function sombra(ctx: Lienzo, puntos: readonly Punto3[]): void {
@@ -84,14 +113,17 @@ export function crearPuentes(
     const lugar = (k: number) => mezcla(a, b, k / n);
     const baranda = (lado: number): void => {
       if (edad < 0.8) return;
-      for (let k = n - (n % 3); k >= 0; k -= 3) {
-        const x = mezcla(a + 3, b - 3, k / n);
-        vara(ctx, [en3(x, lado, alto(x)), en3(x, lado, alto(x) + 25)], POSTE, 4);
-      }
+      const postes = Array.from({ length: Math.floor(n / 3) + 1 }, (_, k): Punto3[] => {
+        const x = mezcla(a + 3, b - 3, (3 * k) / n);
+        return [en3(x, lado, alto(x)), en3(x, lado, alto(x) + 25)];
+      });
+      // Like its planks: at the horizon the posts of one that goes away from us are one over the other.
+      if (largo) varas(ctx, postes, POSTE, 4);
+      else for (const poste of postes.reverse()) varas(ctx, [poste], POSTE, 4);
       const arriba = Array.from({ length: n + 1 }, (_, k) =>
         en3(lugar(k), lado, alto(lugar(k)) + 26),
       );
-      vara(ctx, arriba, BARANDA, 4.4);
+      varas(ctx, [arriba], BARANDA, 4.4);
     };
     if (delante) {
       baranda(c0 + 2);
@@ -133,21 +165,27 @@ export function crearPuentes(
       cara(ctx, puntos, VIGA, 2);
     };
     if (largo) viga();
-    // The planks fall in their place from the middle to the shores, the farthest first.
-    for (let k = n - 1; k >= 0; k--) {
-      const llega = limitar((edad / 0.75) * 1.6 - Math.abs((k + 0.5) / n - 0.5) * 1.2, 0, 1);
-      if (llega <= 0) continue;
-      const cae = 60 * (1 - salePasado(llega)),
-        x0 = lugar(k),
+    const tabla = (k: number, cae: number): Punto3[] => {
+      const x0 = lugar(k),
         x1 = lugar(k + 1),
         z0 = alto(x0) + cae,
         z1 = alto(x1) + cae;
-      cara(
+      return [en3(x0, c0, z0), en3(x1, c0, z1), en3(x1, c1, z1), en3(x0, c1, z0)];
+    };
+    // One that goes away from us folds behind its own arch at the horizon: its planks hide each other.
+    if (largo && edad > 0.75)
+      tablas(
         ctx,
-        [en3(x0, c0, z0), en3(x1, c0, z1), en3(x1, c1, z1), en3(x0, c1, z0)],
-        tono(k, suyo),
+        Array.from({ length: n }, (_, k) => tabla(k, 0)),
+        suyo,
       );
-    }
+    // The planks fall in their place from the middle to the shores, the farthest first.
+    else
+      for (let k = n - 1; k >= 0; k--) {
+        const llega = limitar((edad / 0.75) * 1.6 - Math.abs((k + 0.5) / n - 0.5) * 1.2, 0, 1);
+        if (llega <= 0) continue;
+        cara(ctx, tabla(k, 60 * (1 - salePasado(llega))), tono(k, suyo));
+      }
     if (largo) baranda(c1 - 1);
     else {
       viga();
@@ -190,16 +228,15 @@ export function crearPuentes(
         VIGA,
         2,
       );
-      for (const u of [u0 + 6, u1 - 6])
-        vara(
-          ctx,
-          [
-            [u, v, h - 14],
-            [u, v, h + 9],
-          ],
-          POSTE,
-          6,
-        );
+      varas(
+        ctx,
+        [u0 + 6, u1 - 6].map((u): Punto3[] => [
+          [u, v, h - 14],
+          [u, v, h + 9],
+        ]),
+        POSTE,
+        6,
+      );
     }
   }
 
