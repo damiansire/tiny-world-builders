@@ -3,7 +3,7 @@ import { crearMundo, type Mundo } from './mundo';
 import { crearOleada } from './oleada';
 import { loQueEnsucia, pintarSuelo, type Caja, type Terreno } from './suelo';
 import { alrededor } from './tablero';
-import { MARCO } from './terreno';
+import { MARCO, crearTerreno } from './terreno';
 import type { Escrito, Lienzo, Mano } from './tipos';
 
 const E = 0.5;
@@ -125,5 +125,26 @@ describe('the ground', () => {
         yield [borrada, con('camino')];
       }, solas);
     }
+  });
+
+  it('is painted at once the first time, that is less work, and then in strips', () => {
+    const suelo = crearTerreno(crearOleada(crearMundo(INICIO), () => true)),
+      rellenar = vi.spyOn(OffscreenCanvasRenderingContext2D.prototype, 'fill'),
+      trazos = (hacer: () => void): number => {
+        rellenar.mockClear();
+        hacer();
+        return rellenar.mock.calls.length;
+      };
+    const primera = trazos(() => suelo.afinar(0.5));
+    expect(suelo.ocupado()).toBe(false);
+    // The rock is painted again here.
+    suelo.afinar(0.6);
+    const tiras: number[] = [];
+    for (let t = 1; suelo.ocupado(); t++) tiras.push(trazos(() => suelo.avanzar(t, true)));
+    expect(tiras.length).toBeGreaterThan(5);
+    expect(Math.max(...tiras)).toBeLessThan(primera / 2);
+    expect(primera).toBeLessThan(tiras.reduce((a, b) => a + b) * 0.7);
+    vi.restoreAllMocks();
+    suelo.destruir();
   });
 });

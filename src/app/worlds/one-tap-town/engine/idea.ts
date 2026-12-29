@@ -135,7 +135,7 @@ export function crearIdea(
       for (const a of adornosDe(c, d)) {
         if (d.que && a.planta === 'pasto') continue;
         const [px, py] = ver(a.x, a.y, a.h),
-          s = estampas.de(a.planta, a.v, E);
+          s = estampas.de(a.planta, a.v, E, true);
         g.drawImage(s.img, px + s.x * a.e, py + s.y * a.e, s.w * a.e, s.h * a.e);
       }
     });
