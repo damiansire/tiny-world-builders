@@ -38,7 +38,7 @@ export type Vista = ReturnType<typeof crearVista>;
  * In milliseconds: what the pictures can take of a frame, and how long the camera is still before they begin. More
  * at the beginning does not have the town there sooner: the browser paints them later, all at once, and stops.
  */
-const PARA_RETRATOS = 7,
+const PARA_RETRATOS = 3,
   AL_EMPEZAR = 14,
   REPOSA = 160;
 /** With nothing new, the wind and the walks are fine at half of the frames. If the world is still, much less. */
@@ -163,6 +163,7 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
       suelo.ocupado() ||
       oleada.corre() ||
       motas.hay() ||
+      estampas.faltan() ||
       pintor.tiembla() ||
       vecinos.vuelan() ||
       !!mano?.ocupada();
@@ -180,6 +181,7 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
   function pintar(t: number, viento: number, dt: number): void {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, lienzo.width, lienzo.height);
+    estampas.empezar();
     pintor.enElPlaneta();
     angie.pedirPoses(ctx);
     dibujarNubes(ctx, false, viento);

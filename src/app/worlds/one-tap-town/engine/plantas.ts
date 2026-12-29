@@ -170,34 +170,47 @@ export interface Estampa {
   readonly w: number;
   readonly h: number;
 }
+/** How many are painted again in a frame for another size: all of them would stop a phone. */
+const POR_CUADRO = 3;
 /** Each plant is painted once for each size of the camera, and stamped as many times as there are. */
 export function crearEstampas() {
-  const hechas = new Map<string, Estampa>();
-  let tamano = 0;
-  const olvidar = (): void => {
-    for (const { img } of hechas.values()) img.close();
-    hechas.clear();
-  };
+  const hechas = new Map<string, Estampa & { readonly E: number }>();
+  let quedan = POR_CUADRO,
+    faltan = false;
   return {
-    de(planta: NombreDePlanta, v: number, E: number): Estampa {
-      if (E !== tamano) {
-        olvidar();
-        tamano = E;
-      }
+    /** Once in each frame. */
+    empezar(): void {
+      quedan = POR_CUADRO;
+      faltan = false;
+    },
+    /** Some were stamped stretched: the next frame goes on. */
+    faltan: () => faltan,
+    /** `yaMismo` when it goes into another picture, where a stretched one would stay. */
+    de(planta: NombreDePlanta, v: number, E: number, yaMismo = false): Estampa {
       const llave = `${planta}${v}`,
         ya = hechas.get(llave);
-      if (ya) return ya;
+      if (ya) {
+        if (ya.E === E) return ya;
+        if (!yaMismo && quedan-- <= 0) {
+          faltan = true;
+          return ya;
+        }
+        ya.img.close();
+      }
       const [a, arriba, abajo] = PORTES[planta].caja;
       const img = fotografiar(a * 2 * E, (arriba + abajo) * E, (ctx) => {
         ctx.setTransform(E, 0, 0, E, a * E, arriba * E);
         const dibujar: Planta = DIBUJOS[planta];
         dibujar(ctx, v);
       });
-      const nueva = { img, x: -a, y: -arriba, w: img.width / E, h: img.height / E };
+      const nueva = { img, E, x: -a, y: -arriba, w: img.width / E, h: img.height / E };
       hechas.set(llave, nueva);
       return nueva;
     },
-    olvidar,
+    olvidar(): void {
+      for (const { img } of hechas.values()) img.close();
+      hechas.clear();
+    },
   };
 }
 export type Estampas = ReturnType<typeof crearEstampas>;

@@ -224,7 +224,9 @@ tenths later, the farther the later. Keep `seen[i]`, the sheet that is on the sc
   changes, paint again only the box around it, clipped, and rest after it for some times what it took. Two boxes that
   are far apart stay apart. What is scattered (stones, tufts) comes from its place, never from counting along an
   outline: a change here would move it over there. Test that the boxes give the same ground as painting it whole.
-- **A budget by frame** for the pictures that are missing, some milliseconds, the visible ones first. While they
+- **A budget by frame** for the pictures that are missing, some 3 milliseconds, the visible ones first: a phone needs
+  several times that to put them on the screen. Of the trees, three in each frame. The ground goes in strips, but the first
+  time all at once, because there is nothing to show meanwhile and the strips together are more work. While they
   arrive, stretch the old one. Each time that the view moved and rests, close the ones out of sight, even if none is
   missing: from near, the ones of a whole town do not fit in a phone.
 - Leave out what is out of sight by the box of all that a piece draws (tower, trees, falling water), kept with its

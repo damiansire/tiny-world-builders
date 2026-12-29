@@ -14,7 +14,7 @@ const MARCO_DE_ROCA: Caja = { x: -1120, y: 60, w: 2240, h: 880 };
 /** Larger than this they would take too much memory, and nobody sees the difference. */
 const NITIDEZ = 2,
   NITIDEZ_DE_ROCA = 1.4;
-const TIRAS = 8;
+const TIRAS = 24;
 /**
  * In seconds. The wave arrives piece by piece: painting the ground for each one would take every frame. After a
  * part that was slow to paint it rests for some times what it took, so the hand never waits for the grass.
@@ -91,8 +91,8 @@ export function crearTerreno({ terreno }: Oleada) {
       if (hecha?.e === e) return;
       nueva = { ...crearLamina(e), tiras: 0 };
       if (hecha) return;
-      // The first time there is nothing to show meanwhile.
-      while (nueva.tiras < TIRAS) tira(nueva);
+      // The first time there is nothing to show meanwhile. And all at once is less work than in strips.
+      pintar(nueva, MARCO);
       hecha = nueva;
       nueva = null;
     },
