@@ -2,7 +2,7 @@ import { escalon } from '../../../drawings/pincel';
 import { puntaEn } from './apuntar';
 import { crearCamara } from './camara';
 import { brotar } from './crecer';
-import { ALCANCE } from './derivar';
+import { ALCANCE, crearLagos } from './derivar';
 import { crearMundo } from './mundo';
 import { OBRAS } from './planeta';
 import { casaNueva, ocupado } from './sitio';
@@ -48,6 +48,58 @@ describe('the garden at the beginning', () => {
 
     for (const { x, y } of [...m.plantas(), ...m.faroles()])
       expect(OBRAS.some((o) => lejos(o.x, o.y, x, y) < o.r * 0.7)).toBe(false);
+  });
+});
+
+describe('the lakes', () => {
+  it('are the same object while only dry ground is pulled', () => {
+    const m = crearMundo(),
+      agua = m.agua(),
+      [x, y] = LLANO;
+    for (const alto of [12, 60, 110]) {
+      m.tierra.set([{ x, y, alto }]);
+      expect(m.agua()).toBe(agua);
+    }
+  });
+
+  it('change with any of the four samples around one that is wet', () => {
+    const seco = new Float32Array(N * N).fill(20),
+      k = 90 * N + 90;
+    seco[k] = NIVEL - 30;
+    for (const lado of [1, -1, N, -N]) {
+      const lagos = crearLagos(),
+        otro = seco.slice();
+      otro[k + lado] = 60;
+      expect(lagos(seco).orilla.length).toBe(1);
+      expect(lagos(otro)).toEqual(crearLagos()(otro));
+      expect(lagos(otro)).not.toEqual(lagos(seco));
+    }
+  });
+
+  it('are the ones of a garden that was always like that', () => {
+    const m = crearMundo();
+    let s = 7,
+      nuevos = 0;
+    const azar = (): number => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let vez = 0; vez < 40; vez++) {
+      const base = m.tierra(),
+        orillas = m.agua().orilla.flat(),
+        // Every other time beside some water.
+        [ox, oy] = vez % 2 ? orillas[Math.floor(azar() * orillas.length)] : [0, 0],
+        lejania = vez % 2 ? 200 : 1300,
+        x = ox + (azar() - 0.5) * lejania,
+        y = oy + (azar() - 0.5) * lejania,
+        hasta = azar() * 190 - 78;
+      for (const parte of [0.1, 0.5, 1]) {
+        const antes = m.agua();
+        m.tierra.set([...base, { x, y, alto: hasta * parte }]);
+        expect(m.agua()).toEqual(crearMundo(m.foto()).agua());
+        nuevos += Number(m.agua() !== antes);
+      }
+      if (vez % 3 === 0) m.tierra.set(base);
+    }
+    expect(nuevos).toBeGreaterThan(30);
+    expect(nuevos).toBeLessThan(110);
   });
 });
 

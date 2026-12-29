@@ -9,12 +9,12 @@ import {
   cadaTanto,
   casasCerca,
   cruces,
+  crearLagos,
   cuestas,
   deLaPuertaAlCamino,
   dondeSeJuntan,
   enElAgua,
   enSeco,
-  lagos,
   loQueMide,
   relieve,
   sinMojar,
@@ -52,7 +52,8 @@ function crearAlisar(): (t: Trazo) => Linea {
 }
 
 export function crearMundo(inicio: Escrito = INICIO) {
-  const alisar = crearAlisar();
+  const alisar = crearAlisar(),
+    lagos = crearLagos();
 
   // --- What the hand writes -------------------------------------------------------------------------
   const tierra = signal(inicio.tierra);

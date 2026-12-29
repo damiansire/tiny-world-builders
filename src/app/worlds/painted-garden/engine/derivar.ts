@@ -43,11 +43,32 @@ export function relieve(tierra: readonly Tiron[], casas: readonly Casa[]): Campo
 }
 export const enElAgua = ({ x, y }: Lugar, terreno: Campo): boolean => en(terreno, x, y) < NIVEL + 3;
 
-export const lagos = (terreno: Campo): Agua => ({
+const lagosDe = (terreno: Campo): Agua => ({
   orilla: contornos(terreno, NIVEL),
   media: contornos(terreno, NIVEL - 9),
   honda: contornos(terreno, NIVEL - 20),
 });
+/** The lakes. They are the same object while the ground only changes where it is dry, as with most of the hills. */
+export function crearLagos(): (terreno: Campo) => Agua {
+  let antes: Campo | null = null,
+    ultimos: Agua | null = null;
+  return (terreno) => {
+    if (!ultimos || !antes || cambiaElAgua(terreno, antes)) ultimos = lagosDe(terreno);
+    antes = terreno;
+    return ultimos;
+  };
+}
+/**
+ * Whether a sample that changed is under the water, or was, or is next to one that is. A shore goes between a wet sample
+ * and a dry one of the same row or column, and the two deeper lines are always inside of it.
+ */
+function cambiaElAgua(z: Campo, antes: Campo): boolean {
+  const moja = (k: number): boolean => z[k] < NIVEL || antes[k] < NIVEL;
+  for (let k = 0; k < z.length; k++)
+    if (z[k] !== antes[k] && (moja(k) || moja(k - 1) || moja(k + 1) || moja(k - N) || moja(k + N)))
+      return true;
+  return false;
+}
 
 // --- Paths ------------------------------------------------------------------------------------------
 /** Under this length, a path steps over the water. */
