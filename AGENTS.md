@@ -86,9 +86,19 @@ graphics card makes it later: the time of the code tells little, and a computer 
 
 ## Before a pull request
 
+On your computer, only what the change touches. `--include` takes a spec or a folder:
+
 ```bash
-npm run lint && npm run format:check && npm test && npm run build
+npx ng test --watch=false --include <spec>
+npx eslint --max-warnings 0 --no-warn-ignored <files> && npx prettier --check --ignore-unknown <files>
 ```
+
+The module of a skill has its test in `scripts/` (`node --test scripts/<module>.test.mjs`), and a notice or a
+skill has its check (`node scripts/check-notices.mjs`, `node scripts/check-skills.mjs`).
+
+Everything together runs on GitHub Actions, on the branch: open the pull request as a draft, wait with
+`gh pr checks --watch`, and mark it with `gh pr ready` when the checks are green. If one is red, only that
+part is run on your computer to fix it.
 
 `main` only takes pull requests, merged with rebase, so every commit has to work alone. Commits follow
 [Conventional Commits](https://www.conventionalcommits.org/) with the area as the scope: `kit`,
