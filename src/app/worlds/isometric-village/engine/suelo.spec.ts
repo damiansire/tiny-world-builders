@@ -54,4 +54,61 @@ describe('the picture of the ground', () => {
     retocado.destruir();
     entero.destruir();
   });
+
+  it('is the same painted in parts at another scale, though something changes meanwhile', () => {
+    const m = crearMundo(),
+      enPartes = sueloDe(m),
+      entero = sueloDe(m);
+    enPartes.entero(0.5);
+    enPartes.empezar(0.93);
+    expect([enPartes.escala(), enPartes.escalaQueViene()]).toEqual([0.5, 0.93]);
+    let pasos = 0;
+    while (!enPartes.seguir()) {
+      pasos++;
+      // Half of it is painted already, and it is seen in the old one at once.
+      if (pasos === 12) {
+        CAMBIOS['a tall hill'](m);
+        CAMBIOS['a house less'](m);
+        expect(enPartes.retocar()).not.toBeNull();
+      }
+      expect(pasos).toBeLessThan(200);
+    }
+    expect(pasos).toBeGreaterThan(12);
+    expect(enPartes.falta()).toBe(false);
+    entero.entero(0.93);
+    // The soft edge of a shape can change a bit where two parts meet. A line would be of two thousand pixels.
+    expect(costura(enPartes.dibujo, entero.dibujo)).toBeLessThan(120);
+    enPartes.destruir();
+    entero.destruir();
+  });
+
+  it('is as sharp as before when a zoom goes back before the other one is whole', () => {
+    // In the middle of the slab, that is not seen yet; right after it, and with nearly all of the drawing done.
+    for (const [hasta, deNuevo] of [
+      [1, false],
+      [4, true],
+      [13, true],
+    ] as const) {
+      const m = crearMundo(),
+        devuelto = sueloDe(m),
+        entero = sueloDe(m);
+      devuelto.entero(1.4);
+      devuelto.empezar(0.9);
+      for (let k = 0; k < hasta; k++) expect(devuelto.seguir()).toBe(false);
+      devuelto.empezar(1.4);
+      expect(devuelto.falta(), `after ${hasta}`).toBe(deNuevo);
+      // At the edge of the land, where the side of the slab is seen.
+      CAMBIOS['water that falls'](m);
+      expect(devuelto.retocar()).not.toBeNull();
+      for (let k = 0; devuelto.falta(); k++) {
+        devuelto.seguir();
+        expect(k).toBeLessThan(200);
+      }
+      entero.entero(1.4);
+      expect(devuelto.escala()).toBe(1.4);
+      expect(costura(devuelto.dibujo, entero.dibujo), `after ${hasta}`).toBeLessThan(120);
+      devuelto.destruir();
+      entero.destruir();
+    }
+  });
 });

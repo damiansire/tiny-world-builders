@@ -17,8 +17,8 @@ interface Guardado extends Sello {
   /** The frame in which it was stamped for the last time. */
   visto: number;
 }
-/** For how long pictures can be drawn in one frame. */
-const PRESUPUESTO_MS = 9;
+/** For how long pictures can be drawn in one frame. The graphics card of a phone needs some three times as much. */
+const PRESUPUESTO_MS = 3;
 /** How many pixels are kept, with four bytes in each one, besides the ones that are being seen. */
 const CABEN = 32e6;
 export type Sellos = ReturnType<typeof crearSellos>;

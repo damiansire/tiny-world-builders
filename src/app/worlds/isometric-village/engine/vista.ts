@@ -44,6 +44,8 @@ export interface EnCadaCuadro {
   muestra(t: number): { readonly en: Apuntado | null; readonly marcas: readonly Ser[] };
   /** While it is, every frame is drawn. */
   ocupada(): boolean;
+  /** It is down: it draws, or it moves the view. */
+  toca(): boolean;
 }
 
 export function crearVista(escena: HTMLElement, mundo: Mundo) {
@@ -82,6 +84,7 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
     /** What stood there, and the raised ground, the last time that everything was put up to date. */
     puestas: readonly unknown[] = [],
     listo = false,
+    descansa = false,
     claves: ReadonlySet<string> | null = null;
   /** It is asked in the frame, after the hand wrote: what the hand does is seen whole in that same frame. */
   const cambio = (): boolean => cosas.todas() !== puestas[0] || cosas.tapas() !== puestas[1];
@@ -99,9 +102,10 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
   function otraEscala(): void {
     sellos.escala(camara.escala());
     const e = Math.min(camara.escala(), ESCALA_DEL_SUELO);
-    if (e === suelo.escala()) return;
-    suelo.entero(e);
-    trozos.olvidar();
+    if (e === suelo.escalaQueViene()) return;
+    // The first one cannot wait. Then the one that there is is stretched, until the new one is whole.
+    if (suelo.escala()) suelo.empezar(e);
+    else suelo.entero(e);
   }
   function medir(): boolean {
     const W = escena.clientWidth,
@@ -149,6 +153,7 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
     const vista = camara.vista(),
       { en, marcas } = mano?.muestra(t) ?? { en: null, marcas: [] };
     sellos.empezar();
+    trozos.empezar();
     estampas.empezar();
     flotar(nubes(t, true, vista));
     estampas.suelo(suelo, vista);
@@ -163,7 +168,7 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
       ].sort((a, b) => a.orden - b.orden),
       tapas = cosas.tapas();
     const tapar = (tapa: Tapa): void => {
-      if (!estampas.tapa(trozos, tapa, suelo.escala(), vista)) return;
+      if (!estampas.tapa(trozos, tapa, vista)) return;
       enUnidades();
       guia.sobreTapa(c, tapa.celda);
     };
@@ -207,17 +212,24 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
     // Also with the hand, that does not wait for the camera.
     cielo.mover();
     const asienta = camara.asentar();
+    /** The ground at the new scale is whole: it is seen now, and not in the next frame that has something else. */
+    let otroSuelo = false;
     if (asienta) otraEscala();
+    // While a finger or the view moves, half of the frames are only for it.
+    else if (!(mueve || mano?.toca()) || (descansa = !descansa)) otroSuelo = suelo.seguir();
     const cambia = cambio();
     if (cambia) ponerAlDia();
     const activa =
       mueve ||
+      otroSuelo ||
       asienta ||
       cambia ||
       motas.hay() ||
       tiempos.hayAlgo() ||
       guia.ocupada() ||
       sellos.faltan() ||
+      suelo.falta() ||
+      trozos.faltan() ||
       gente.llegando(tiempos.ahora()) ||
       !!mano?.ocupada();
     if (!activa && ms - ultimo < (quieto() ? QUIETO_MS : REPOSO_MS)) {

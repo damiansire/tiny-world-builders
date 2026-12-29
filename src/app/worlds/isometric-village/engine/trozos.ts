@@ -12,11 +12,15 @@ import type { Recuadro, Suelo } from './suelo';
 
 interface Trozo {
   readonly img: ImageBitmap;
+  /** How many pixels it has for each unit. */
+  readonly e: number;
   readonly nivel: number;
   /** Its corner, in units of the drawing. */
   readonly x: number;
   readonly y: number;
 }
+/** How many are cut again in a frame because of their scale. Meanwhile, the one that there is is stretched. */
+const POR_CUADRO = 3;
 /** Half of a square on the screen, and a bit more: the pieces overlap, so that no line is seen between them. */
 const LADO = U + 0.8,
   PUNTA = U / 2 + 0.6;
@@ -54,12 +58,23 @@ export function crearTrozos(suelo: Suelo, relieve: Relieve) {
       c.globalCompositeOperation = 'source-in';
       c.drawImage(suelo.dibujo, Math.round((CAJA.x0 - x) * e), Math.round((CAJA.y0 - y) * e));
     });
-    return { img, nivel, x, y };
+    return { img, e, nivel, x, y };
   }
+  let quedan = POR_CUADRO,
+    faltan = false;
   return {
+    /** Once in each frame. */
+    empezar(): void {
+      quedan = POR_CUADRO;
+      faltan = false;
+    },
+    /** Some are still from another scale. */
+    faltan: () => faltan,
     trozo(tapa: Tapa): Trozo {
       let t = hechos.get(tapa.celda);
-      if (t && t.nivel !== tapa.nivel) {
+      const deOtra = t?.nivel === tapa.nivel && t.e !== suelo.escala();
+      if (deOtra && quedan <= 0) faltan = true;
+      if (t && (t.nivel !== tapa.nivel || (deOtra && quedan-- > 0))) {
         soltar(tapa.celda);
         t = undefined;
       }

@@ -247,8 +247,15 @@ once and not square by square. Then a smaller, darker shape right around each fo
   outlines of the streets, and not the ones of the water or the hills. Only the pieces of hill inside of the rectangle
   are cut again, and a house is another picture only when its floors, its door or its stakes change.
 - **One picture for each kind of thing,** at the scale of the view, painted again when a zoom or a resize ends, and
-  meanwhile stretched. Some 9 ms for each frame, and the rest in the next one. From near, one house is some megabytes:
+  meanwhile stretched. Some 3 ms for each frame, and the rest in the next one: the graphics card of a phone needs several
+  times what the page takes. From near, one house is some megabytes:
   past a limit, close the ones that were not seen for longest.
+- **The ground at another scale is painted in parts,** squares of some 512 pixels, one in each frame, in a canvas that is
+  shown when it is whole. What changes meanwhile is painted in the old one, and its squares go back to the queue. The
+  pieces of hill are cut again little by little too. A zoom that goes back in the middle starts again: what was painted
+  meanwhile has the slab of the other scale. And the frame that ends it is drawn, though nothing else moves.
+- **Never pile up big shapes to make one.** The side of the slab is its outline, worked out once: all of its cuts,
+  each one as big as the picture, one over the other, look the same and stop a phone, also when they are in one path.
 - Stamp the feet on whole pixels. The wind is the same picture with a bit of skew. A box that is a bit short
   cuts a chimney flat: measure every picture in a test.
 - What is drawn live (water, people) is the only cost of each frame. Smoke and clouds are pictures too. Do not draw

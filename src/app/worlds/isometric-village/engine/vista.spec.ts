@@ -71,12 +71,43 @@ describe('the view', () => {
       avanza: () => mundo.semillas.set(new Set([c])),
       conHerramienta: () => false,
       ocupada: () => false,
+      toca: () => false,
       muestra: () => ({ en: null, marcas: [] }),
     });
     cuadro(ms);
     const { clave } = vista.cosas.todas().find((o) => o.planta?.celda === c)!;
     // It has begun to grow: it is not at its whole size for one frame.
     expect(vista.tiempos.postura(clave).talla).toBeLessThan(0.5);
+  });
+  it('shows the ground after a zoom in the frame in which it is whole', async () => {
+    await pasan(1);
+    const puestos: number[] = [],
+      { drawImage } = CanvasRenderingContext2D.prototype;
+    vi.spyOn(CanvasRenderingContext2D.prototype, 'drawImage').mockImplementation(function (
+      this: CanvasRenderingContext2D,
+      ...que: unknown[]
+    ) {
+      // The biggest picture that is laid on the page is the one of the ground.
+      const q = que[0] as HTMLCanvasElement;
+      if (this.canvas === vista.lienzo && q.width > 600) puestos.push(q.width);
+      (drawImage as (...q: unknown[]) => void).apply(this, que);
+    });
+    cuadro(ms);
+    const antes = puestos.at(-1);
+    vista.camara.pellizcar(0.85, 300, 200);
+    /** How many frames were not drawn, right before the last one that was. */
+    let vacios = 0,
+      seguidos = 0;
+    for (let k = 0; k < 400 && (puestos.at(-1) ?? antes) === antes; k++) {
+      const van = puestos.length;
+      cuadro((ms += 1000 / 60));
+      // Nothing else moves: with less movement, the next frame would be a quarter of a second later.
+      if (puestos.length === van) seguidos++;
+      else [vacios, seguidos] = [seguidos, 0];
+      await Promise.resolve();
+    }
+    expect(puestos.at(-1)).not.toBe(antes);
+    expect(vacios).toBe(0);
   });
   it('shows the ship of a new house, whatever was chosen before', async () => {
     const todos = vi.spyOn(vista.gente, 'todos'),
