@@ -64,6 +64,8 @@ graphics card makes it later: the time of the code tells little, and a computer 
   gives the same as `source-in` without going. What cannot be avoided is done once for a whole sheet.
 - **What gets old all at once takes turns:** one job in each frame, in a round, and the oldest one first.
 - **Hundreds of stamps never go inside a clip with the shape of something.** Inside a rectangle of whole pixels they can.
+  Nor has each thing its own shape to be cut with: it goes in columns of whole pixels. And what is cut with the same shape
+  goes together, in one clip.
 - **Shapes of one color go in one path,** all turning the same way, unless one hides the ink of another from some side: then
   they go one by one, the farthest first. Big ones are not piled up to see only their edges: the edge is drawn.
 - **What is left to paint when a gesture ends goes in parts,** one in each frame, and is shown when it is whole. What changes
