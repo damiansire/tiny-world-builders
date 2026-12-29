@@ -2,7 +2,7 @@
  * The ground is a number at each place of the ball: how high it is. The hand only pushes it, and the islands
  * are the lines where that number goes through some heights.
  */
-import { punto, type V3 } from './esfera';
+import { R, lejos, mas, punto, unidad, type V3 } from './esfera';
 import type { Isla } from './tipos';
 
 /** From which height there is each thing: a floor that shows through the water, a beach, grass, terraces. */
@@ -49,3 +49,32 @@ export function altoEn(p: V3, islas: readonly Isla[]): number {
   return f;
 }
 export const nivelEn = (p: V3, islas: readonly Isla[]): Nivel => nivelDe(altoEn(p, islas));
+
+export const iguales = <T>(a: readonly T[], b: readonly T[]): boolean =>
+  a.length === b.length && a.every((v, k) => v === b[k]);
+/** A circle on the ball around some places. */
+export interface Ruedo {
+  readonly c: V3;
+  readonly r: number;
+}
+export function ruedoDe(ps: readonly V3[]): Ruedo {
+  const c = unidad(ps.reduce((s: V3, p) => mas(s, p), [0, 0, 0]));
+  return { c, r: Math.max(...ps.map((p) => lejos(c, p))) };
+}
+/**
+ * From some islands, a function that gives the ones that may be at less than `margen` units from a circle. It is asked
+ * for hundreds of things: the angles of the islands are worked out only once.
+ */
+export function vecinas(islas: readonly Isla[], margen: number): (q: Ruedo) => readonly Isla[] {
+  const angulos = islas.map((i) => (i.rad + margen) / R),
+    cos = angulos.map(Math.cos),
+    sen = angulos.map(Math.sin);
+  return ({ c, r }) => {
+    const a = r / R,
+      co = Math.cos(a),
+      se = Math.sin(a);
+    return islas.filter(
+      (i, k) => angulos[k] + a >= Math.PI || punto(c, i.c) > cos[k] * co - sen[k] * se,
+    );
+  };
+}

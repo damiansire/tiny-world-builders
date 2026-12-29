@@ -131,11 +131,6 @@ export function brotar(s: Semilla, islas: readonly Isla[], plazas: readonly Plaz
   }
   return { ...s, que: que(), nivel, e: 0.86 + azar(s.id * 7.1) * 0.34 };
 }
-export const brotes = (
-  semillas: readonly Semilla[],
-  islas: readonly Isla[],
-  plazas: readonly Plaza[],
-): Planta[] => semillas.map((s) => brotar(s, islas, plazas));
 
 // --- Lights -----------------------------------------------------------------------------------------
 /** Two lamps are never nearer than this, and along a path there is one every so many steps. */

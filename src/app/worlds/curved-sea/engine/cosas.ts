@@ -8,7 +8,7 @@ import type { Caja, Hoja, Hojas } from './hojas';
 import { OBRAS } from './inicio';
 import type { Mundo } from './mundo';
 import { ALTURA, nivelEn } from './suelo';
-import type { CasaEnPie } from './tipos';
+import type { CasaEnPie, Detalle, Planta } from './tipos';
 
 export interface Cosa {
   /** It is the same thing while this does not change. */
@@ -44,9 +44,18 @@ export const claveDeCasa = (id: number): string => `casa${id}`;
 const CON_HAZ: Caja = [-170, -152, 170, 12];
 const EN_EL_AGUA = ['nenufar', 'coral', 'junco'];
 
+/** What comes out of an object that never changes, only once. */
+function deCada<A extends object, B>(f: (a: A) => B): (a: A) => B {
+  const hechos = new WeakMap<A, { readonly b: B }>();
+  return (a) => {
+    let h = hechos.get(a);
+    if (!h) hechos.set(a, (h = { b: f(a) }));
+    return h.b;
+  };
+}
+
 export function crearCosas(mundo: Mundo, dibujos: Dibujos, hojas: Hojas): () => readonly Cosa[] {
-  const detalles = computed(() =>
-    mundo.detalle().map(({ k, p, que, alto, e }): Cosa => {
+  const deDetalle = deCada(({ k, p, que, alto, e }: Detalle): Cosa => {
       const hoja = dibujos.detalle(que, k),
         roca = que === 'roca';
       return {
@@ -64,9 +73,7 @@ export function crearCosas(mundo: Mundo, dibujos: Dibujos, hojas: Hojas): () => 
         chica: true,
       };
     }),
-  );
-  const plantas = computed(() =>
-    mundo.plantas().map(({ id, p, que, nivel, e }): Cosa => {
+    dePlanta = deCada(({ id, p, que, nivel, e }: Planta): Cosa => {
       const hoja = dibujos.planta(que, id),
         arbol = !EN_EL_AGUA.includes(que),
         bajo = que === 'arbusto';
@@ -84,9 +91,7 @@ export function crearCosas(mundo: Mundo, dibujos: Dibujos, hojas: Hojas): () => 
         tapa: 40,
       };
     }),
-  );
-  const casas = computed(() =>
-    mundo.enPie().map((casa): Cosa => {
+    deCasa = deCada((casa: CasaEnPie): Cosa => {
       const hoja = dibujos.casa(casa);
       return {
         clave: claveDeCasa(casa.id),
@@ -100,8 +105,10 @@ export function crearCosas(mundo: Mundo, dibujos: Dibujos, hojas: Hojas): () => 
         tapa: casa.ancho * 0.6,
         casa,
       };
-    }),
-  );
+    });
+  const detalles = computed(() => mundo.detalle().map(deDetalle)),
+    plantas = computed(() => mundo.plantas().map(dePlanta)),
+    casas = computed(() => mundo.enPie().map(deCasa));
   const construido = computed((): Cosa[] => {
     const islas = mundo.islas(),
       en = (p: V3) => {
