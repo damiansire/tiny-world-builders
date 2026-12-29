@@ -89,7 +89,8 @@ const toScreen = (x, y, z = 0) => [x, y * K - z]; // y goes to the front, z goes
   `(0.42, -0.36)` on the screen. Use the same numbers and the same side for the light everywhere.
 - **From the pointer to the ground** you undo it: `y = (sy + z) / K`. Try the terrace first, because it covers
   what is behind it, and take away how far the island is floating at this moment. On the wall of a terrace
-  neither is right: send it to the foot. A tool that paints an area keeps the level where it began.
+  neither is right: send it to the foot. A tool that paints an area keeps the level where it began, and also how far
+  that place was from the pointer: without it, a stroke that begins on a wall jumps behind the edge.
 - **One light.** Choose where it comes from, once. The lit edge, the dark faces and the shadows obey it.
 
 **The cliff** is what makes it float. Only the part of the shore that looks at us has one: there, the normal

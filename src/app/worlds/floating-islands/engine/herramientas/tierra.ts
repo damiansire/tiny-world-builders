@@ -28,6 +28,8 @@ type Modo =
 interface Gesto {
   readonly modo: Modo;
   readonly desde: Lugar;
+  /** How far from the pointer that place is, towards us: when it is on a wall, the place is the foot of the wall. */
+  readonly alPie: number;
   /** How many things had lost their ground before it started. */
   readonly caidos: number;
   signo: Golpe['signo'] | 0;
@@ -39,7 +41,15 @@ interface Gesto {
   aviso: string;
 }
 
-export function crearTierra({ mundo, vista, frame, puntero, no, despues }: Taller): Herramienta {
+export function crearTierra({
+  mundo,
+  vista,
+  frame,
+  puntero,
+  sueloEn,
+  no,
+  despues,
+}: Taller): Herramienta {
   let g: Gesto | null = null,
     quito = false;
 
@@ -90,6 +100,14 @@ export function crearTierra({ mundo, vista, frame, puntero, no, despues }: Talle
       enCampo(f, x, y + 12) - enCampo(f, x, y - 12),
     ];
 
+  /**
+   * Where the hand takes the stroke now. The ground changes under it, so it is not the place that is there: it stays at
+   * the height where it began, and as far from the pointer. Only new land goes down to its own height.
+   */
+  function lleva({ desde, modo, signo, alPie }: Gesto): Lugar {
+    const p = sueloEn(puntero.x, puntero.y, signo > 0 && !modo.nivel ? 0 : desde.z);
+    return { ...p, y: p.y + alPie };
+  }
   function escribe(gesto: Gesto, puntos: Toque[]): void {
     if (!gesto.signo) return;
     const antes = mundo.tierra(),
@@ -115,6 +133,7 @@ export function crearTierra({ mundo, vista, frame, puntero, no, despues }: Talle
       g = {
         modo,
         desde: p,
+        alPie: p.y - sueloEn(puntero.x, puntero.y, p.z).y,
         signo,
         r,
         atras: 0,
@@ -126,8 +145,9 @@ export function crearTierra({ mundo, vista, frame, puntero, no, despues }: Talle
       escribe(g, [[p.x, p.y, r]]);
       return true;
     },
-    sigue(p) {
+    sigue() {
       if (!g) return;
+      let p = lleva(g);
       if (!g.signo && g.modo.que === 'borde') {
         const { x, y } = g.desde,
           dx = p.x - x,
@@ -141,6 +161,7 @@ export function crearTierra({ mundo, vista, frame, puntero, no, despues }: Talle
         g.atras = g.signo > 0 ? 34 : 26;
         const a = g.signo > 0 ? 20 : -g.r * 0.6;
         g.puntos = [[x + (gx / l) * a, y + (gy / l) * a, g.r]];
+        p = lleva(g);
       }
       const u = ultimo(g.puntos) ?? [g.desde.x, g.desde.y, g.r],
         dx = p.x - u[0],
@@ -155,7 +176,7 @@ export function crearTierra({ mundo, vista, frame, puntero, no, despues }: Talle
       }
       escribe(g, [...g.puntos, nuevo]);
       if (!g.aviso && hash(g.puntos.length, 1, 300) > 0.45)
-        vista.soltar(nuevo[0], nuevo[1] * K, 3, {
+        vista.soltar(nuevo[0], nuevo[1] * K - p.z, 3, {
           colores: g.signo > 0 ? HOJAS : POLVO,
           r: 5,
           hoja: g.signo > 0,
