@@ -38,8 +38,8 @@ world to build by hand, and the skills that teach how to make one.
   - `one-tap-town/board.js`: `reja.ts`, `tablero.ts` and `contorno.ts`
   - `pop-up-book/paper.js`: `campo.ts`, `camara.ts` and `giro.ts`
   - `painted-garden/meadow.js`: `suelo.ts`, `contornos.ts` and the numbers of `pasto/`
-  - `islands-by-the-hour/light.js`: `color.ts`, `luz-del-dia.ts`, `derivar.ts`, `alumbrar.ts`, `tenir.ts`, `talleres.ts`,
-    `estampas.ts`, `encendidas.ts`, `isla.ts` and `aire.ts`
+  - `islands-by-the-hour/light.js`: `color.ts`, `luz-del-dia.ts`, `derivar.ts`, `alumbrar.ts`, `pliegos.ts`, `tenir.ts`,
+    `talleres.ts`, `estampas.ts`, `encendidas.ts`, `isla.ts` and `aire.ts`
   - `curved-horizon/barrel.js`: `mapa.ts` and `camara.ts`
   - `inside-the-house/dollhouse.js`: `proyeccion.ts`, `derivar.ts`, `cabe.ts` and `fachada/abrir.ts`
   - `curved-sea/ball.js`: `esfera.ts`, `camara.ts`, `trazos.ts`, `orden.ts`, `red.ts`, `contornos.ts`, `levantar.ts` and
@@ -58,7 +58,11 @@ graphics card makes it later: the time of the code tells little, and a computer 
   pixels, and all that touches it is painted again inside of it, also what did not change.
 - **What decorates and never ends does not ask for every frame.** With nobody touching it, a world draws half of them.
 - **The pictures that are taken in one frame go in one sheet.** To go to another canvas and come back costs as much as many
-  drawings. And a canvas is never drawn over itself: it is copied each time.
+  drawings. With some empty pixels around each one: when it is stamped, the ones beside its edge are looked at too. And a
+  canvas is never drawn over itself: it is copied each time.
+- **`source-in` and `destination-in` go to a hidden canvas and come back.** With a color that hides all, `source-atop`
+  gives the same as `source-in` without going. What cannot be avoided is done once for a whole sheet.
+- **What gets old all at once takes turns:** one job in each frame, in a round, and the oldest one first.
 - **Hundreds of stamps never go inside a clip with the shape of something.** Inside a rectangle of whole pixels they can.
 - **Shapes of one color go in one path,** all turning the same way, unless one hides the ink of another from some side: then
   they go one by one, the farthest first. Big ones are not piled up to see only their edges: the edge is drawn.

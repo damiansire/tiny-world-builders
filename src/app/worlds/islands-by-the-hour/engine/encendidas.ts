@@ -12,7 +12,7 @@ import { conMargen, enElPasto } from '../../floating-islands/engine/pintar';
 import { enCampo } from '../../floating-islands/engine/suelo';
 import type { Caja } from '../../floating-islands/engine/tipos';
 import { columnaDe, reflejoDe, type Aguas } from './agua';
-import type { EstampasConLuz } from './estampas';
+import type { Cuantas, EstampasConLuz } from './estampas';
 import type { Faro } from './faros';
 import { charcoDe, crearLuzDeIsla, type ConSombra, type Reflejada } from './isla';
 import type { Mundo } from './mundo';
@@ -32,8 +32,13 @@ interface Encendida {
   readonly sello: number;
   readonly turno: number;
 }
-/** How many are lit again in a frame because of the hour. */
-const POR_CUADRO = 2;
+/** One that has the light of another hour. */
+interface Vieja {
+  readonly seVe: boolean;
+  readonly turno: number;
+  readonly mide: number;
+  encender(): void;
+}
 /** From the edge of the window, in units of the world: what is seen, with all that falls from it and floats. */
 const SE_VE = [10, 320] as const,
   /** Here the hand can bring it in a moment. */
@@ -164,16 +169,16 @@ export function crearEncendidas(
 
   return {
     hojaDe: ({ vaiven: { n } }: Pintada): Hoja | null => hechas.get(n)?.hoja ?? null,
-    /** With `todo`, none of them waits. */
+    /** What the hour changed waits for its turn, unless it is `todo`. */
     avanzar(
       pintadas: readonly Pintada[],
       cosas: readonly (readonly Cosa[])[],
       faros: readonly (readonly Faro[])[],
       completos: boolean,
-      todo: boolean,
+      cuantas: Cuantas,
     ): void {
       const antes = hechas,
-        viejas: { readonly turno: number; encender(): void }[] = [];
+        viejas: Vieja[] = [];
       hechas = new Map();
       pintadas.forEach((p, i) => {
         const { hoja, escala, vaiven } = p,
@@ -183,21 +188,33 @@ export function crearEncendidas(
         if (ya) hechas.set(vaiven.n, ya);
         if (!hoja) return;
         const firma = firmaDe(suyas) + (completos ? 1 : 0),
+          seVe = aMenosDe(SE_VE, hoja),
           encenderla = () =>
             hechas.set(
               vaiven.n,
               encender(p, hoja, suyas, faros[i] ?? [], { firma, completos }, ya),
             );
         // At scale 0 it is about to be painted again: then it will have its light.
-        if (ya ? escala && (ya.de !== hoja || ya.firma !== firma) : aMenosDe(SE_VE, hoja))
-          encenderla();
+        if (ya ? escala && (ya.de !== hoja || ya.firma !== firma) : seVe) encenderla();
         else if (escala && ya?.sello !== mundo.paso())
-          viejas.push({ turno: ya?.turno ?? -1, encender: encenderla });
+          viejas.push({
+            seVe,
+            turno: ya?.turno ?? -1,
+            mide: hoja.cw * hoja.ch,
+            encender: encenderla,
+          });
       });
       for (const [n, v] of antes) if (!hechas.has(n)) soltar(v);
+      if (cuantas === 'ninguna') return;
       // The one that has waited longest goes first: if the hand does not stop, all of them move forward.
-      viejas.sort((a, b) => a.turno - b.turno);
-      for (const v of viejas.slice(0, todo ? undefined : POR_CUADRO)) v.encender();
+      viejas.sort((a, b) => Number(b.seVe) - Number(a.seVe) || a.turno - b.turno);
+      // In each frame as much ground as the biggest one has: the small ones go together.
+      let caben = cuantas === 'todas' ? Infinity : Math.max(...viejas.map((v) => v.mide));
+      for (const v of viejas) {
+        caben -= v.mide;
+        if (caben < 0) break;
+        v.encender();
+      }
     },
     destruir(): void {
       for (const v of hechas.values()) soltar(v);

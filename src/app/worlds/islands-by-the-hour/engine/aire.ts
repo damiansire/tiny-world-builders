@@ -8,7 +8,7 @@ import { hash } from '../../floating-islands/engine/suelo';
 import type { Lienzo } from '../../floating-islands/engine/tipos';
 import { css } from './color';
 import type { Mundo } from './mundo';
-import { modo, nuevoLienzo, type Talleres } from './talleres';
+import { deUnColor, modo, nuevoLienzo, type Talleres } from './talleres';
 
 interface Mapa {
   readonly x: number;
@@ -93,9 +93,7 @@ export function crearAire(mundo: Mundo, talleres: Talleres) {
       [1, 'rgba(0,0,0,0)'],
     ]);
     todo(a);
-    modo(a, 'source-in');
-    a.fillStyle = css(mundo.luz().rayo);
-    todo(a);
+    deUnColor(a, css(mundo.luz().rayo), W, H);
     return a.canvas;
   }
 
