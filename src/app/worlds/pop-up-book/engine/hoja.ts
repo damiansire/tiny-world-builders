@@ -71,6 +71,24 @@ export function blando(g: Lienzo, p: readonly (readonly [number, number])[]): vo
   g.closePath();
 }
 
+/** What the lines cover when they go down so many units: a small wall for each piece, all of them turning one way. */
+function canto(g: Lienzo, lineas: readonly Linea[], h: number, baja: number): void {
+  g.beginPath();
+  for (const l of lineas) {
+    let [u0, v0] = P0(...l[l.length - 1], h);
+    for (const [x, z] of l) {
+      const [u1, v1] = P0(x, z, h),
+        [[a, b], [c, d]] = u0 < u1 ? [[u0, v0], [u1, v1]] : [[u1, v1], [u0, v0]]; // prettier-ignore
+      g.moveTo(a, b);
+      g.lineTo(c, d);
+      g.lineTo(c, d + baja);
+      g.lineTo(a, b + baja);
+      g.closePath();
+      [u0, v0] = [u1, v1];
+    }
+  }
+}
+
 /** The color of its face, of the ply under it and of the one in the shadow. */
 export type Colores = readonly [cara: string, claro: string, oscuro: string];
 /** The land, from the first sheet to the snow. */
@@ -107,10 +125,14 @@ export function pegarHoja(
   g.strokeStyle = TINTA;
   g.lineWidth = 3.4;
   g.stroke();
-  for (let y = grosor; y > 0; y -= 2.4) {
-    forma(0, y);
-    g.fillStyle = y > grosor * 0.5 ? oscuro : claro;
-    g.fill('evenodd');
+  // Only its edge, one ply over the other: the face covers the rest, and a sheet is nearly as big as the page.
+  for (const [baja, color] of [
+    [grosor, oscuro],
+    [grosor * 0.5, claro],
+  ] as const) {
+    canto(g, lineas, h, baja);
+    g.fillStyle = color;
+    g.fill();
   }
   forma();
   g.lineWidth = 3;

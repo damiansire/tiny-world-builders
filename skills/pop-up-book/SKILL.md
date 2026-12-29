@@ -97,7 +97,9 @@ sheets.pick(field, (h) => stage.toPlane(view, X, Y, h), thick); // the sheet tha
 Paint each sheet with `project`, from below, each one in this order. With a sheet some 29 units thick:
 
 1. Two soft shadows of its shape, moved `(15, 9)` and `(7, 4)`: to the right and towards the reader.
-2. Its thickness: the same shape some 10 times, 2.4 lower each time. The lower half is darker: it is the second ply.
+2. Its thickness: for each piece of its lines, a small wall that goes down, all of them in one path and turning the same way.
+   First the whole height, dark, and then the upper half, lighter: they are two plies. Do not stamp the whole shape lower
+   and lower: a sheet is nearly as big as the page, and ten of them stop a phone.
 3. One line of ink around the whole, before the plies, and another around its face.
 4. Its face, and clipped to it all that is **printed**: paths, stains, the light circle where a thing stands. What is
    printed goes under the wet ink of the hand.
@@ -238,7 +240,7 @@ seen, and behind it the ground. `createOpening({ depth })` gives where the roll 
   the whole frame.
 - A cut-out is shared by all that look the same: three or four looks for each tree, chosen by its number. Look for
   neighbours in blocks of the page, and not in the whole list for each seed.
-- After a zoom, paint again at most eight cut-outs in each frame, and stamp the old ones meanwhile. Remember that some
+- After a zoom, paint again at most three cut-outs in each frame, and stamp the old ones meanwhile. Remember that some
   are old, or they stay blurry forever.
 - Everything big is a job in a queue, one for each frame. Put limits to `devicePixelRatio` (2) and to the size of the
   sheets, and give the memory back: `canvas.width = 0`. The air around a cut-out is memory too, and what is out of the
