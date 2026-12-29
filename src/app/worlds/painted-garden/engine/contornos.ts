@@ -28,45 +28,61 @@ const LADOS: Readonly<Record<number, readonly (readonly [Lado, Lado])[]>> = {
 };
 type Lado = 'izq' | 'der' | 'sup' | 'inf';
 
-/** The closed lines around everything that is lower than `nivel`. */
-export function contornos(campo: Campo, nivel: number): Punto[][] {
-  /** Each cut goes to the next one. A cut is the number of the side of the square where it is. */
-  const sigue = new Map<number, number>(),
-    cortes = new Map<number, Punto>();
-  function corte(i: number, j: number, baja: boolean): number {
-    const lado = 2 * (j * N + i) + (baja ? 1 : 0);
-    if (!cortes.has(lado)) {
-      const a = campo[j * N + i],
-        b = campo[baja ? (j + 1) * N + i : j * N + i + 1],
-        t = (nivel - a) / (b - a);
-      cortes.set(lado, baja ? [O + i * G, O + (j + t) * G] : [O + (i + t) * G, O + j * G]);
-    }
-    return lado;
-  }
+/** For each height, the closed lines around everything that is lower. */
+export function contornos(campo: Campo, niveles: readonly number[]): Punto[][][] {
+  const celdas = cortadas(campo, niveles);
+  return niveles.map((nivel, cual) => vueltasDe(campo, nivel, celdas[cual]));
+}
+/** For each height, the squares with some corners under it and some over it. All of them are looked at once. */
+function cortadas(campo: Campo, niveles: readonly number[]): number[][] {
+  const porNivel: number[][] = niveles.map(() => []),
+    alta = Math.max(...niveles);
   for (let j = 0; j < N - 1; j++) {
-    /** The two corners on the right of a square are the ones on the left of the next. */
-    let izquierda = (campo[j * N] < nivel ? 1 : 0) | (campo[(j + 1) * N] < nivel ? 8 : 0);
-    for (let i = 0; i < N - 1; i++) {
-      const k = j * N + i,
-        arriba = campo[k + 1] < nivel,
-        abajo = campo[k + N + 1] < nivel,
-        caso = izquierda | (arriba ? 2 : 0) | (abajo ? 4 : 0);
-      izquierda = (arriba ? 1 : 0) | (abajo ? 8 : 0);
-      if (caso === 0 || caso === 15) continue;
-      const donde = (l: Lado): number =>
-        l === 'sup'
-          ? corte(i, j, false)
-          : l === 'inf'
-            ? corte(i, j + 1, false)
-            : corte(l === 'izq' ? i : i + 1, j, true);
-      for (const [de, a] of LADOS[caso]) sigue.set(donde(de), donde(a));
+    // The corners of a square, from the first one and clockwise. The two on its right are on the left of the next.
+    let a = campo[j * N],
+      d = campo[(j + 1) * N];
+    for (let k = j * N; k < j * N + N - 1; k++) {
+      const b = campo[k + 1],
+        c = campo[k + N + 1];
+      // Most of the ground is dry.
+      if (a < alta || b < alta || c < alta || d < alta) {
+        const menos = Math.min(a, b, c, d),
+          mas = Math.max(a, b, c, d);
+        for (let i = 0; i < niveles.length; i++)
+          if (menos < niveles[i] && mas >= niveles[i]) porNivel[i].push(k);
+      }
+      a = b;
+      d = c;
     }
+  }
+  return porNivel;
+}
+function vueltasDe(campo: Campo, nivel: number, celdas: readonly number[]): Punto[][] {
+  /** Each cut goes to the next one. A cut is the number of the side of the square where it is. */
+  const sigue = new Map<number, number>();
+  /** Where a side is cut: the odd ones go down, and the others to the right. */
+  function corte(lado: number): Punto {
+    const k = lado >> 1,
+      i = k % N,
+      j = (k - i) / N,
+      a = campo[k],
+      t = (nivel - a) / (campo[lado & 1 ? k + N : k + 1] - a);
+    return lado & 1 ? [O + i * G, O + (j + t) * G] : [O + (i + t) * G, O + j * G];
+  }
+  for (const k of celdas) {
+    const caso =
+        (campo[k] < nivel ? 1 : 0) |
+        (campo[k + 1] < nivel ? 2 : 0) |
+        (campo[k + N + 1] < nivel ? 4 : 0) |
+        (campo[k + N] < nivel ? 8 : 0),
+      lados = { sup: 2 * k, inf: 2 * (k + N), izq: 2 * k + 1, der: 2 * (k + 1) + 1 };
+    for (const [de, a] of LADOS[caso]) sigue.set(lados[de], lados[a]);
   }
   const vueltas: Punto[][] = [];
   for (const [desde] of sigue) {
     const vuelta: Punto[] = [];
     for (let e: number | undefined = desde; e !== undefined && sigue.has(e);) {
-      vuelta.push(cortes.get(e)!);
+      vuelta.push(corte(e));
       const proximo: number | undefined = sigue.get(e);
       sigue.delete(e);
       e = proximo;
