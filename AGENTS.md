@@ -26,8 +26,6 @@ world to build by hand, and the skills that teach how to make one.
   them is not in `engine/mundo.ts`.
 - **2D canvas only.** No WebGL and no 3D library. What does not change is kept as a picture and stamped.
 - **Measure it full.** A world is tried with hundreds of things in it before it is called done.
-- **On a phone, a clip, another canvas and each separate fill have a price.** Hundreds of stamps never go inside a clip, a
-  canvas is never drawn over itself, and what the hand changes is painted again only where it changed.
 - What the page says goes in `texts.ts`, in English and in Spanish.
 - Comments, commits, documentation and the kit are in English. The names inside `engine/` and `drawings/`
   are in Spanish, because they come from
@@ -49,6 +47,31 @@ world to build by hand, and the skills that teach how to make one.
   - `spinning-planet/globe.js`: `vector.ts`, `malla.ts`, `region.ts`, `camara.ts`, `giro.ts`, `apuntar.ts`, `trazo.ts`,
     `volumen.ts`, `orden.ts` and `fotos.ts`
 - No number that nobody regenerates goes in the documentation.
+
+## Smooth on a phone
+
+A step of the hand costs what changed, and not what there is in the world. The code only asks for a drawing, and the
+graphics card makes it later: the time of the code tells little, and a computer hides the rest.
+
+- **Only what changed is painted again.** A picture is kept with what it was painted with, to know which box of it is
+  another one. That box also holds the shadow, the reflection and the light of what changed. It is cleared in whole
+  pixels, and all that touches it is painted again inside of it, also what did not change.
+- **What decorates and never ends does not ask for every frame.** With nobody touching it, a world draws half of them.
+- **The pictures that are taken in one frame go in one sheet.** To go to another canvas and come back costs as much as many
+  drawings. And a canvas is never drawn over itself: it is copied each time.
+- **Hundreds of stamps never go inside a clip with the shape of something.** Inside a rectangle of whole pixels they can.
+- **Shapes of one color go in one path,** all turning the same way, unless one hides the ink of another from some side: then
+  they go one by one, the farthest first. Big ones are not piled up to see only their edges: the edge is drawn.
+- **What is left to paint when a gesture ends goes in parts,** one in each frame, and is shown when it is whole. What changes
+  meanwhile is painted in both pictures. The first time, if there is nothing to show meanwhile, it goes at once: the parts
+  together are more work.
+- **A test compares it with the slow way:** in parts and all at once, one by one and together, from many sides, and
+  interrupted in the middle. It has to be seen to fail when what it looks at is broken: a smaller box, or all the
+  shapes together.
+- **It is measured on a real phone:** when the world opens, at rest and with each gesture, empty and full. The two versions
+  go one after the other, with gestures that the page makes by itself. `Tracing` of the DevTools protocol, through
+  `adb forward`, tells how long `CrGpuMain` works. The pull request says so when it was not measured. And somebody looks at
+  the pictures: a change can be faster, pass every test and leave a house out.
 
 ## Adding a world
 
