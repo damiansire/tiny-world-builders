@@ -3,7 +3,9 @@
  *
  *   const day = createDay(keys, { sets: 400, faded: { discA: 0, shadowA: 0, beamA: 0 } });
  *   const light = day(18.4);                      // all the light of that hour
- *   relight(out, { c: picture }, light, towardSide(sideOf(light.from, x), light.from), work);
+ *   const [sheet] = onSheets([{ c: picture, toward: towardSide(sideOf(light.from, x), light.from) }]);
+ *   relight(out, sheet, light, [flat, rim]);      // all the pictures of the sheet at once
+ *   const { c, x, y } = sheet.places[0];          // where it is in the canvas of `out`, `c.width` by `c.height`
  */
 
 // --- Colors, as three numbers from 0 to 255 -----------------------------------------------------------
@@ -146,59 +148,116 @@ const mode = (g, how, a = 1) => {
   g.globalCompositeOperation = how;
   g.globalAlpha = a;
 };
-/** The edge that looks at the light: the shape, without the same shape a little further from the light. */
-export function edge(work, picture, [hx, hy], thick, color) {
-  const { width: w, height: h } = picture;
-  work.setTransform(1, 0, 0, 1, 0, 0);
-  mode(work, 'source-over');
-  work.clearRect(0, 0, work.canvas.width, work.canvas.height);
-  work.drawImage(picture, 0, 0);
-  mode(work, 'destination-out');
-  work.drawImage(picture, -hx * thick, -hy * thick);
-  mode(work, 'source-in');
-  work.fillStyle = color;
-  work.fillRect(0, 0, w, h);
-  return work.canvas;
+/** Paints all that there is with a color that hides all, as `source-in` does, but without the canvas that it needs. */
+function oneColor(g, color, w, h) {
+  mode(g, 'source-atop');
+  g.fillStyle = color;
+  g.fillRect(0, 0, w, h);
+}
+/** At least so big, and with nothing in it. */
+function clean(g, w, h) {
+  if (g.canvas.width < w) g.canvas.width = w;
+  if (g.canvas.height < h) g.canvas.height = h;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  mode(g, 'source-over');
+  g.clearRect(0, 0, g.canvas.width, g.canvas.height);
 }
 /**
- * Puts on `out` the picture `c` with a light. `out` and `work` are contexts; `c` and `shines`, canvases of the same
- * size. The canvas of `out` is just as big, and the one of `work`, at least as big.
+ * Gives each thing (`{ c, … }`, where `c` is its canvas) a place in a sheet: `[{ w, h, places: [{ …thing, x, y }] }]`.
+ * With `air` around each one: a picture that is stamped moved or bigger also takes some of what is beside it. They come
+ * in another order. No sheet is bigger than `side`, unless one picture alone is.
+ */
+export function onSheets(things, side = 1024, air = 2) {
+  const sheets = [];
+  let sheet = null,
+    [x, y, row] = [air, air, 0];
+  for (const thing of [...things].sort((a, b) => b.c.height - a.c.height)) {
+    const { width, height } = thing.c;
+    if (x > air && x + width + air > side) [x, y, row] = [air, y + row, 0];
+    if (!sheet || (y > air && y + height + air > side)) {
+      sheets.push((sheet = { w: 0, h: 0, places: [] }));
+      [x, y, row] = [air, air, 0];
+    }
+    sheet.places.push({ ...thing, x, y });
+    x += width + air;
+    row = Math.max(row, height + air);
+    sheet.w = Math.max(sheet.w, x);
+    sheet.h = Math.max(sheet.h, y + row);
+  }
+  return sheets;
+}
+/**
+ * The edges that look at the light, of all the pictures that are in the canvas `flat`: each shape, without the same
+ * shape a little further from the light. Each place says its `toward` and how `thick` its edge is, in pixels. `color`
+ * has to hide all: how strong it is, is said when the edges are drawn.
+ */
+export function edges(rim, flat, { w, h, places }, color, times = 1) {
+  clean(rim, w, h);
+  rim.drawImage(flat, 0, 0, w, h, 0, 0, w, h);
+  mode(rim, 'destination-out');
+  for (const { c, x, y, toward, thick = 4 } of places) {
+    const dx = -toward[0] * thick * times,
+      dy = -toward[1] * thick * times,
+      // Only what stays in its own place: beside it there is another one.
+      [px, py] = [x + Math.max(0, dx), y + Math.max(0, dy)],
+      [pw, ph] = [c.width - Math.abs(dx), c.height - Math.abs(dy)];
+    if (pw > 0 && ph > 0) rim.drawImage(flat, px - dx, py - dy, pw, ph, px, py, pw, ph);
+  }
+  oneColor(rim, color, w, h);
+  return rim.canvas;
+}
+/**
+ * Puts on `out` all the pictures of a sheet with a light. All of them go together through each canvas: to go to
+ * another one and come back costs as much as many drawings, and each layer needs it. `out`, `flat` and `rim` are
+ * contexts of three canvases: all that they had goes, and the ones that are smaller than the sheet grow.
  *
  * - `light`: `{ tone: [lit, dark], edge, edgeA, lampsA }`. A tone multiplies: white leaves the color as it is.
- * - `toward`: from `towardSide`, or from `toLight` for a picture that only one thing has.
+ * - `toward`, of each place: from `towardSide`, or from `toLight` for a picture that only one thing has.
  * - `shines`: the same drawing through `onlyLight`, or nothing. `thick`: of the edge, in pixels.
  */
-export function relight(out, { c, shines, thick = 4 }, light, toward, work) {
-  const { width: w, height: h } = c,
-    [hx, hy] = toward,
-    r = (Math.abs(hx) * w + Math.abs(hy) * h) / 2,
-    [x, y] = [w / 2, h / 2],
-    tone = out.createLinearGradient(x + hx * r, y + hy * r, x - hx * r, y - hy * r);
-  tone.addColorStop(0.12, css(light.tone[0]));
-  tone.addColorStop(0.62, css(light.tone[1]));
+export function relight(out, sheet, light, [flat, rim]) {
+  const { w, h, places } = sheet,
+    all = (picture) => out.drawImage(picture, 0, 0, w, h, 0, 0, w, h);
+  clean(out, w, h);
+  clean(flat, w, h);
+  for (const { c, x, y } of places) flat.drawImage(c, x, y);
+  out.save();
   out.setTransform(1, 0, 0, 1, 0, 0);
+  // Some layers take all that they can, and the canvas may be bigger than the sheet.
+  out.beginPath();
+  out.rect(0, 0, w, h);
+  out.clip();
   mode(out, 'copy');
-  out.drawImage(c, 0, 0);
+  all(flat.canvas);
   mode(out, 'multiply');
-  out.fillStyle = tone;
-  out.fillRect(0, 0, w, h);
+  for (const { c, x, y, toward } of places) {
+    const [hx, hy] = toward,
+      { width, height } = c,
+      r = (Math.abs(hx) * width + Math.abs(hy) * height) / 2,
+      [mx, my] = [x + width / 2, y + height / 2],
+      tone = out.createLinearGradient(mx + hx * r, my + hy * r, mx - hx * r, my - hy * r);
+    tone.addColorStop(0.12, css(light.tone[0]));
+    tone.addColorStop(0.62, css(light.tone[1]));
+    out.fillStyle = tone;
+    out.fillRect(x, y, width, height);
+  }
   if (light.edgeA > 0.02)
     for (const [wide, how, a] of [
-      [thick * 3.6, 'screen', 0.3],
-      [thick, 'lighter', 0.9],
+      [3.6, 'screen', 0.3],
+      [1, 'lighter', 0.9],
     ]) {
-      const lit = edge(work, c, toward, wide, css(light.edge));
+      const lit = edges(rim, flat.canvas, sheet, css(light.edge), wide);
       mode(out, how, light.edgeA * a);
-      out.drawImage(lit, 0, 0, w, h, 0, 0, w, h);
+      all(lit);
     }
-  if (shines && light.lampsA > 0.02) {
+  if (light.lampsA > 0.02) {
     mode(out, 'lighter', clamp(light.lampsA, 0, 1));
-    out.drawImage(shines, 0, 0);
+    for (const { shines, x, y } of places) if (shines) out.drawImage(shines, x, y);
   }
   // To multiply and to add paint what is empty too: this takes it out.
   mode(out, 'destination-in');
-  out.drawImage(c, 0, 0);
-  mode(out, 'source-over');
+  all(flat.canvas);
+  out.restore();
 }
 
 // --- Turns --------------------------------------------------------------------------------------------

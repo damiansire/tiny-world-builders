@@ -7,8 +7,10 @@ import {
   css,
   fall,
   lay,
+  onSheets,
   onlyLight,
   readColor,
+  relight,
   sideOf,
   smears,
   tint,
@@ -140,6 +142,99 @@ test('colors are read as they are written', () => {
   assert.deepEqual(readColor('rgb(10 20 30 / 50%)'), { color: [10, 20, 30], a: 0.5 });
   assert.equal(readColor('transparent').a, 0);
   assert.equal(css([1.4, 2, 3], 0.5), 'rgba(1,2,3,0.5)');
+});
+
+test('each picture has its place in a sheet, with air around it', () => {
+  const things = Array.from({ length: 80 }, (_, k) => ({
+    k,
+    c: { width: 20 + ((k * 37) % 260), height: 12 + ((k * 53) % 310) },
+  }));
+  things.push({ k: 80, c: { width: 1500, height: 40 } }); // wider than a sheet should be
+  const sheets = onSheets(things);
+  assert.ok(sheets.length > 1);
+  assert.equal(new Set(sheets.flatMap((s) => s.places.map((p) => p.k))).size, 81);
+  assert.equal(sheets.flatMap((s) => s.places).length, 81);
+  for (const { w, h, places } of sheets) {
+    assert.ok(h <= 1024);
+    places.forEach((a, n) => {
+      assert.ok(a.x >= 2 && a.y >= 2 && a.x + a.c.width + 2 <= w && a.y + a.c.height + 2 <= h);
+      for (const b of places.slice(n + 1))
+        assert.ok(
+          a.x + a.c.width + 2 <= b.x ||
+            b.x + b.c.width + 2 <= a.x ||
+            a.y + a.c.height + 2 <= b.y ||
+            b.y + b.c.height + 2 <= a.y,
+        );
+    });
+  }
+  assert.deepEqual(onSheets([]), []);
+});
+
+/** A context that only writes down what is asked of it: there is no canvas here. */
+function fake(name, log, width = 0, height = 0) {
+  const own = { canvas: { name, width, height } },
+    mode = { globalCompositeOperation: 'source-over', globalAlpha: 1 };
+  return new Proxy(own, {
+    get(_, key) {
+      if (key in own) return own[key];
+      if (key in mode) return mode[key];
+      if (key === 'createLinearGradient') return () => ({ addColorStop() {} });
+      return (...args) => log.push({ name, key, how: mode.globalCompositeOperation, args });
+    },
+    set: (_, key, value) => ((mode[key] = value), true),
+  });
+}
+test('a whole sheet goes once through each layer, and nothing gets out of its place', () => {
+  const log = [],
+    things = [-1, 0, 1].flatMap((side) =>
+      [40, 90].map((width) => ({
+        c: { width, height: width + 20 },
+        thick: 8,
+        toward: towardSide(side, [300, -400]),
+        shines: { width, height: width + 20 },
+      })),
+    ),
+    given = structuredClone(things),
+    [sheet] = onSheets(things),
+    { w, h, places } = sheet,
+    [out, flat, rim] = ['out', 'flat', 'rim'].map((name) => fake(name, log)),
+    light = { tone: [[9, 9, 9], [5, 5, 5]], edge: [255, 230, 160], edgeA: 1, lampsA: 1 }; // prettier-ignore
+  relight(out, sheet, light, [flat, rim]);
+  assert.deepEqual(things, given);
+  // They had no size, and now all of them are as big as the sheet.
+  for (const g of [out, flat, rim]) assert.deepEqual([g.canvas.width, g.canvas.height], [w, h]);
+  const whole = log.filter(({ name, key, args }) => name === 'out' && key === 'drawImage' && args.length === 9); // prettier-ignore
+  assert.deepEqual(
+    whole.map(({ how, args }) => [how, args[0].name]),
+    [
+      ['copy', 'flat'],
+      ['screen', 'rim'],
+      ['lighter', 'rim'],
+      ['destination-in', 'flat'],
+    ],
+  );
+  // The tone of each one, and only in its place.
+  const tones = log.filter(({ name, how, key }) => name === 'out' && how === 'multiply' && key === 'fillRect'); // prettier-ignore
+  assert.deepEqual(tones.map(({ args }) => args), places.map(({ c, x, y }) => [x, y, c.width, c.height])); // prettier-ignore
+  // Nothing of before is left, and no color goes out of the shape of the edges.
+  for (const name of ['out', 'flat', 'rim'])
+    assert.equal(log.find((l) => l.name === name && l.key !== 'setTransform').key, 'clearRect');
+  assert.ok(log.filter((l) => l.name === 'rim' && l.key === 'fillRect').every((l) => l.how === 'source-atop')); // prettier-ignore
+  const count = (key) => log.filter((l) => l.name === 'out' && l.key === key).length;
+  assert.deepEqual([count('save'), count('clip'), count('restore')], [1, 1, 1]);
+  assert.equal(log.at(-1).key, 'restore');
+  // The edge of each one: what is taken out of its shape goes from its place to its place.
+  const inside = (x, y, dw, dh) =>
+    places.some((p) => x >= p.x && y >= p.y && x + dw <= p.x + p.c.width + 1e-9 && y + dh <= p.y + p.c.height + 1e-9); // prettier-ignore
+  const taken = log.filter(({ name, how, key }) => name === 'rim' && how === 'destination-out' && key === 'drawImage'); // prettier-ignore
+  assert.equal(taken.length, 2 * places.length);
+  for (const { args } of taken) {
+    assert.ok(inside(...args.slice(1, 5)) && inside(...args.slice(5)));
+    // Down, away from a light that is over it: the edge is left on top.
+    assert.ok(args[6] > args[2]);
+  }
+  const lamps = log.filter(({ name, how, args }) => name === 'out' && how === 'lighter' && args.length === 3); // prettier-ignore
+  assert.deepEqual(lamps.map(({ args }) => args.slice(1)), places.map(({ x, y }) => [x, y])); // prettier-ignore
 });
 
 test('nobody is left without a turn while the hour does not stop', () => {

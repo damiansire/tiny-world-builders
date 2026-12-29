@@ -113,12 +113,40 @@ changes, and leave the ink of the outlines as it is: it holds the drawing.
 
 ## 5. A thing with light
 
-`c` and `shines` are canvases, and `out` and `work` are contexts, of others just as big:
+**Light many at once, and never one by one.** Each layer needs another canvas, and a phone takes longer to go to one and
+come back than to draw. So the pictures that are lit in the same frame go together, in a sheet:
 
 ```js
-const side = sideOf(light.from, thing.x); // -1, 0 or 1: there is one picture for each
-relight(out, { c, shines, thick: 4 }, light, towardSide(side, light.from), work);
+const now = light(), // the two of section 2
+  at = step(),
+  late = new Map(); // one for each kind of thing and side that is seen, and that is late
+for (const thing of seen) {
+  const side = sideOf(now.from, thing.x), // -1, 0 or 1
+    key = [thing.kind, side].join();
+  if (lit.get(key)?.at === at) continue;
+  const { c, shines } = pictures[thing.kind];
+  late.set(key, { key, c, shines, thick: 4, toward: towardSide(side, now.from) });
+}
+for (const sheet of onSheets([...late.values()])) {
+  const out = freeContext(sheet.w, sheet.h); // yours: of a canvas that nobody is using
+  relight(out, sheet, now, [flat, rim]);
+  for (const { key, c, x, y } of sheet.places)
+    lit.set(key, { at, canvas: out.canvas, x, y, w: c.width, h: c.height });
+}
 ```
+
+`c` and `shines` are canvases, and `out`, `flat` and `rim`, contexts of others, that `relight` makes bigger if the sheet
+does not fit. `onSheets` keeps all the fields that you give it, as `key`, but in another order, and `x` and `y` are the
+place in the sheet. To stamp one:
+
+```js
+const { canvas, x, y, w, h } = lit.get(key);
+g.drawImage(canvas, x, y, w, h, left, top, w / k, h / k); // `k`: the pixels of a picture for each unit
+```
+
+When none of the pictures of a canvas is in use any more, it serves for the next sheet. Make them of a few sizes only
+(256, 512 or 1024 on each side), or the ones that come back serve for nobody. If only a few are left in one, light them
+again in another one.
 
 The order of what it does is what matters:
 
@@ -141,8 +169,8 @@ drawHouse(tint(other, onlyLight({ '#ffe08a': '#ffcf6a' }))); // the one of `shin
   each house. Their `toward` is the one of the side, never the one of the first house that asked for it.
 - So all the houses of a kind light up at once. If each one has its own hour, do not give `shines` to `relight`: stamp
   it over the picture with light, with `lighter`, only in the houses that are awake.
-- **The size of a canvas is a whole number.** Make it `Math.ceil(w * k)`, paint past the edge, and stamp it
-  `canvas.width / k` wide. With `w`, a bright line is left at the right and at the bottom.
+- **The size of a canvas is a whole number.** Make the one of the picture `Math.ceil(width * k)`, paint past the edge, and
+  stamp it `c.width / k` wide. With `width`, a bright line is left at the right and at the bottom.
 - The edge of a thin thing (a lamp post, a fern, a reed) is half as thick, or it is nothing but edge.
 
 ## 6. The ground with light
@@ -156,7 +184,8 @@ Paint the light that falls on it in another canvas **at half its size**: light h
    canvas, that is put only once: one by one over the ground, ten lamps burn it.
 
 Then: copy the picture of the ground, `multiply` by that canvas made bigger, and cut with `destination-in`. After that
-comes its edge, like the one of the things.
+comes its edge, like the one of the things: `edges(rim, picture, sheet, color)`, where `picture` is a canvas and `sheet` is
+`{ w, h, places: [{ c: picture, x: 0, y: 0, toward, thick }] }`.
 
 **The shadow of a thing is its own picture, lying on the ground.** No second drawing:
 
@@ -167,8 +196,10 @@ g.drawImage(thing.picture, thing.left, thing.top); // where it is painted when i
 g.restore();
 ```
 
-- Draw **all of them in one canvas**, whole. Then `source-in` with the color of the shadow, and only then put that
-  canvas over the light, with `shadowA`. One by one, they get darker where they cross.
+- Draw **all of them in one canvas**, whole. Then `source-atop` with the color of the shadow, and only then put that
+  canvas over the light, with `shadowA`. One by one, they get darker where they cross. With a color that hides all,
+  `source-in` gives the same, but the browser goes to a hidden canvas to do it.
+- Two pieces of ground at the same height have the same shadows: draw them once.
 - Clip them to the ground, or they fall on the sky. A step of the ground has its own shadow and its own things.
 - What lies on the ground has no shadow. What stands always has a faint flat stain under it, or without shadows it floats.
 - One big plain is too much for a frame: cut it in tiles, and each one has its turn.
@@ -188,7 +219,7 @@ nothing. **Beams**, from the sun and stopped by what is in front of it:
 3. Smear it away from the sun. For each `f` of `smears()`, put it in another canvas with `copy` at 0.5, and over it, bigger
    (`f`) from the place of the sun, with `lighter` at 0.5: with `source-over`, half and half is not an average. Seven
    passes do what a hundred copies do.
-4. Multiply it by itself, so that the beams stay and the gray between them goes. Then give it its color with `source-in`.
+4. Multiply it by itself, so that the beams stay and the gray between them goes. Then give it its color with `source-atop`.
 
 Add the haze and the glare of the sun to the same canvas, and put it over the world with `screen`. Under it goes one more
 map, even smaller, with `source-over`: **the dark of what is far from the light**, which makes the light look like light.
@@ -213,19 +244,28 @@ When `step` changes, everything is old at once. **Do not light everything in tha
   what is really cleared, that is a bit more than the box: if not, something loses a strip of its light at the border.
 - **What the hand has just built is lit now.** What is old only because of the hour waits for its turn, with the light
   of a moment ago. Nobody sees that a tree at the back is 3 minutes late.
-- In each frame: two pieces of ground, some of the things, and **either** the sky **or** the air.
+- **One job in each frame, in a round:** half of the things that are late, the sky, one big piece of ground or some small
+  ones, the air. Two of them in the same frame and the hand feels it. All of them are at most some frames late. Half is
+  `Math.max(12, Math.ceil(late.size / 2))`: rounded down, the last one never gets its turn. Count the late ones before you ask
+  `createTurns` for them.
+- **What will be missing is lit with the others.** When the sun leaves its place to the moon, all the things change of
+  side at once, and none of them has that picture. Before drawing a frame, look at what was stamped in the last one.
 - **The ground goes after what it reflects**, and `createTurns` does not know it. When its turn comes, light first the
-  things that are on it.
+  things that are on it, together.
+- What moves on its own, as somebody who walks, is drawn again every 33 ms, also when the world is drawn at 60.
 - **The turn is for the one that has waited longest** (`createTurns`), not for the first of the list: while the hand
   does not stop, the first ones would be lit all the time and the last ones never. With `rest`, the ones that have just
   been lit wait some frames before they are lit again.
-- **The goal**, with hundreds of things: 60 frames in a second on your computer, also while the hour is dragged. With the
-  processor four times slower, 30 when nobody touches it, and not less than 10 while it is dragged.
+- **The goal**, with hundreds of things: 60 frames in a second on your computer, also while the hour is dragged. On a real
+  phone whose screen shows 60, more than 40 while it is dragged, and no frame late when nobody touches it. A slower
+  processor does not say it: what takes long is the work of the graphics card.
 
 **Memory is the other limit**: a picture with light is as big as the one without it, and a phone that has no more gives no
 context for the next canvas. So only what is seen, or about to be, has a copy with light. The masks and the maps are cut
-to what they cover, with less detail when the view goes near. To work, two big canvases and a small one are enough. And
-in the ones that you let go, set `canvas.width = 0`: if not, their memory comes back much later.
+to what they cover, with less detail when the view goes near. To work, two big canvases for the ground, and `flat` and
+`rim` for the sheets, are enough. When the hour stops for a while, give back the ones to work on and the ones that nobody
+uses, never the ones with a picture that is seen. In all the ones that you let go, set `canvas.width = 0`: if not, their
+memory comes back much later. `relight` gives them a size again.
 
 ## 10. The clock
 
@@ -260,8 +300,10 @@ If it also has to live without hours, its drawing **receives** what gives it lig
 - [ ] Build something at sunset. In the same frame it has light, shadow and reflection, and it stops the beams. Undo it:
       its shadow goes too, and the hour does not change.
 - [ ] Fill it with hundreds of things. **Measure the frames while the hour is dragged**, which is the worst case, on a
-      processor four times slower. Then let go: in less than a second everything has the same hour.
-- [ ] Go as near as the view can, and add up the pixels of all the canvases.
+      real phone. Without one, say that it was not measured. Then let go: in less than a second everything has the
+      same hour.
+- [ ] Go as near as the view can, and add up the pixels of all the canvases, also while the hour is dragged. Once all of
+      them were lit, dragging it again makes hardly any new one.
 - [ ] The clock with the keyboard, and with a finger on a phone. There, the world is framed over the bars.
 
 ## What went wrong before
