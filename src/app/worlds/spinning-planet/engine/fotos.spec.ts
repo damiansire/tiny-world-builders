@@ -122,10 +122,15 @@ describe('the pictures of what stands', () => {
     expect(fotos.poner(ctx, c, 640)).toBe(false);
     expect(fotos.renovar([c])).toBe(false);
     camara.poner(girarQ(ejeAngulo(norma([0.4, 1, 0.2]), 0.12), camara.cam.q));
+    // No time for all of them: the old one has to do.
     const reloj = vi.spyOn(performance, 'now');
-    // No time for anything: the old one has to do.
-    reloj.mockReturnValueOnce(0).mockReturnValue(1e9);
-    expect(fotos.renovar([c])).toBe(true);
+    let ms = 0;
+    reloj.mockImplementation(() => (ms += 1000));
+    const otras = cosas.filter((x) => x !== c && x.planta).slice(0, 5);
+    // The new ones first, and then this one again.
+    while (fotos.renovar([...otras, c]));
+    camara.poner(girarQ(ejeAngulo(norma([0.4, 1, 0.2]), 0.12), camara.cam.q));
+    expect(fotos.renovar([...otras, c])).toBe(true);
     reloj.mockRestore();
     expect(fotos.poner(ctx, c, 640)).toBe(true);
     const [a, b, , , x, y] = puesta.mock.lastCall as unknown as number[],
@@ -142,8 +147,11 @@ describe('the pictures of what stands', () => {
   it('are never from too long ago, though the big things that have none are many', () => {
     const { camara, volumen, cosas } = deTodo(),
       fotos = crearFotos(camara, volumen),
-      sacadas = vi.spyOn(OffscreenCanvas.prototype, 'transferToImageBitmap'),
-      chicas = cosas.filter((c) => c.planta).slice(0, 40),
+      sacadas = vi.fn(),
+      chicas = cosas
+        .filter((c) => c.planta)
+        .slice(0, 40)
+        .map((c) => ({ ...c, pintar: sacadas })),
       // So near that no picture is worth it.
       grandes = cosas.filter((c) => c.casa).map((c) => ({ ...c, bulto: 4000 }));
     vi.spyOn(performance, 'now').mockReturnValue(0);
@@ -162,25 +170,132 @@ describe('the pictures of what stands', () => {
     fotos.destruir();
   });
 
+  it('take the time that they have, though there are big things among them that need none', () => {
+    const { camara, volumen, cosas } = deTodo(),
+      fotos = crearFotos(camara, volumen),
+      sacadas = vi.fn(),
+      chicas = cosas
+        .filter((c) => c.planta)
+        .slice(0, 60)
+        .map((c) => ({ ...c, pintar: sacadas })),
+      grandes = cosas
+        .slice(0, 60)
+        .map((c, k) => ({ ...c, clave: `big ${k}`, bulto: 4000, pintar: sacadas })),
+      todas = [...grandes, ...chicas];
+    // Each one takes a millisecond, and there are three while it turns.
+    vi.spyOn(performance, 'now').mockImplementation(() => sacadas.mock.calls.length);
+    camara.poner(vista(1));
+    fotos.renovar(todas);
+    const enCada: number[] = [];
+    for (let k = 0; k < 30; k++) {
+      camara.poner(girarQ(ejeAngulo([0, 1, 0], 0.05), camara.cam.q));
+      sacadas.mockClear();
+      fotos.renovar(todas);
+      enCada.push(sacadas.mock.calls.length);
+    }
+    expect(new Set(enCada)).toEqual(new Set([3]));
+    // One that is new takes the place of an old one.
+    camara.poner(girarQ(ejeAngulo([0, 1, 0], 0.05), camara.cam.q));
+    sacadas.mockClear();
+    fotos.renovar([
+      ...todas,
+      ...chicas.slice(0, 2).map((c) => ({ ...c, clave: `${c.clave} new` })),
+    ]);
+    expect(sacadas).toHaveBeenCalledTimes(3);
+    vi.restoreAllMocks();
+    fotos.destruir();
+  });
+
+  it('are more again in a fast turn after a slow one, though a sheet with only one takes long', () => {
+    const { camara, volumen, cosas } = deTodo(),
+      fotos = crearFotos(camara, volumen),
+      sacadas = vi.fn(),
+      hojas = vi.spyOn(OffscreenCanvas.prototype, 'transferToImageBitmap'),
+      todas = cosas
+        .filter((c) => c.planta)
+        .slice(0, 60)
+        .map((c) => ({ ...c, pintar: sacadas }));
+    vi.spyOn(performance, 'now').mockImplementation(
+      () => hojas.mock.calls.length * 1.2 + sacadas.mock.calls.length * 0.4,
+    );
+    const girar = (cuanto: number): number => {
+      camara.poner(girarQ(ejeAngulo([0, 1, 0], cuanto), camara.cam.q));
+      const antes = sacadas.mock.calls.length;
+      fotos.renovar(todas);
+      return sacadas.mock.calls.length - antes;
+    };
+    camara.poner(vista(1));
+    fotos.renovar(todas);
+    for (let k = 0; k < 40; k++) expect(girar(0.003)).toBe(1);
+    const rapido = Array.from({ length: 20 }, () => girar(0.05));
+    // Four of them and their sheet take less than three milliseconds.
+    expect(rapido.at(-1)).toBeGreaterThanOrEqual(4);
+    expect(Math.max(...rapido)).toBeLessThan(7);
+    vi.restoreAllMocks();
+    fotos.destruir();
+  });
+
   it('do not stop the page the first time', () => {
     const { camara, volumen, cosas } = deTodo(),
       fotos = crearFotos(camara, volumen),
-      todas = cosas.slice(0, 60),
-      sacadas = vi.spyOn(OffscreenCanvas.prototype, 'transferToImageBitmap');
-    let ms = 0;
-    vi.spyOn(performance, 'now').mockImplementation(() => (ms += 2));
+      sacadas = vi.fn(),
+      hojas = vi.spyOn(OffscreenCanvas.prototype, 'transferToImageBitmap'),
+      todas = cosas.slice(0, 60).map((c) => ({ ...c, pintar: sacadas }));
+    // Each one takes two milliseconds.
+    vi.spyOn(performance, 'now').mockImplementation(() => sacadas.mock.calls.length * 2);
     camara.poner(vista(1));
-    let cuadros = 1;
+    let cuadros = 1,
+      antes = 0;
     for (; fotos.renovar(todas, true); cuadros++) {
-      expect(sacadas.mock.calls.length).toBeLessThan(10);
-      sacadas.mockClear();
+      expect(sacadas.mock.calls.length - antes).toBeLessThan(10);
+      antes = sacadas.mock.calls.length;
     }
     expect(cuadros).toBeGreaterThan(5);
+    // All the ones of a frame go in the same sheet.
+    expect(hojas).toHaveBeenCalledTimes(cuadros);
     vi.restoreAllMocks();
     // After that, one that is new does not wait.
     fotos.renovar(cosas);
     const ctx = document.createElement('canvas').getContext('2d')!;
     expect(cosas.every((c) => fotos.poner(ctx, c, 640))).toBe(true);
     fotos.destruir();
+  });
+
+  it('are the same in a sheet with others as each one alone', () => {
+    const { camara, volumen, cosas } = deTodo(),
+      [junta, sola] = [papel(500), papel(500)],
+      faltan = new Set<string>();
+    for (const k of [0, 3, 5]) {
+      camara.poner(vista(k));
+      const fotos = crearFotos(camara, volumen),
+        estas = cosas.filter((c) => camara.cerca(c.n) > 0.05);
+      fotos.renovar(estas);
+      for (const c of estas) {
+        const [x, y] = camara.en(c.n, c.h),
+          X = Math.round(x) - 250,
+          Y = Math.round(y) - 250;
+        for (const g of [junta, sola]) {
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          g.clearRect(0, 0, 500, 500);
+        }
+        // The canvas is a window over the scene, with the thing in its middle.
+        camara.cam.cx -= X;
+        camara.cam.cy -= Y;
+        const puesta = fotos.poner(junta, c, 640);
+        camara.cam.cx += X;
+        camara.cam.cy += Y;
+        if (!puesta) continue;
+        volumen.desde(X, Y, () => {
+          volumen.pararse(sola, c.n, c.f, c.h, c.escala, c.deDia);
+          c.pintar(volumen, 0, Infinity);
+        });
+        const [a, b] = [junta, sola].map((g) => g.getImageData(0, 0, 500, 500).data);
+        let otros = 0;
+        for (let i = 3; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 100) otros++;
+        if (otros > 60) faltan.add(`${c.que} ${c.casa?.estilo ?? ''} ${otros}`);
+      }
+      fotos.destruir();
+    }
+    expect([...faltan]).toEqual([]);
   });
 });

@@ -77,7 +77,7 @@ export function crearMuros({ cam }: Camara, { anillosDe }: Trazo, tono: Tono) {
       j = k + 4;
     }
   }
-  /** What was gathered, from one height to another. The night goes over each piece when the ground does not have it. */
+  /** What was gathered, from one height to another. The night goes over all of it when the ground does not have it. */
   function pintar(
     ctx: Lienzo,
     h0: number,
@@ -91,8 +91,11 @@ export function crearMuros({ cam }: Camara, { anillosDe }: Trazo, tono: Tono) {
       trazar(ctx, p, h0, h1);
       ctx.fillStyle = tono(color, 0.4 - i * 0.12);
       ctx.fill();
-      if (noche) oscurecer(ctx, noche);
     });
+    if (!noche) return;
+    ctx.beginPath();
+    for (const p of paredes) trazar(ctx, p, h0, h1);
+    oscurecer(ctx, noche);
   }
   function oscurecer(ctx: Lienzo, noche: CanvasGradient): void {
     ctx.fillStyle = noche;

@@ -137,8 +137,9 @@ export function crearAire(mundo: Mundo, { cam, ver, en }: Camara, v: Volumen, ta
   }
 
   function luciernagas(ctx: Lienzo, t: number): void {
-    const { E } = cam;
-    ctx.fillStyle = '#ffe07a';
+    const { E } = cam,
+      // The ones that shine nearly the same, all at once.
+      brillan = Array.from({ length: 6 }, (): [x: number, y: number][] => []);
     BICHOS.forEach((n, k) => {
       const u = Math.sin(t * 1.6 + k * 1.7),
         [a, b, z] = ver(n);
@@ -146,13 +147,21 @@ export function crearAire(mundo: Mundo, { cam, ver, en }: Camara, v: Volumen, ta
       const q = (R + 24 + Math.sin(t * 0.7 + k) * 14) * E,
         x = cam.cx + a * q + Math.sin(t * 0.5 + k * 2) * 14 * E,
         y = cam.cy - b * q + Math.cos(t * 0.6 + k) * 10 * E;
+      brillan[Math.min(5, Math.floor(u * 6))].push([x, y]);
+    });
+    ctx.fillStyle = '#ffe07a';
+    brillan.forEach((suyas, k) => {
+      if (!suyas.length) return;
       for (const [r, alfa] of [
         [7, 0.3],
         [2.6, 1],
       ]) {
-        ctx.globalAlpha = u * alfa;
+        ctx.globalAlpha = ((k + 0.5) / 6) * alfa;
         ctx.beginPath();
-        ctx.arc(x, y, r * E, 0, TAU);
+        for (const [x, y] of suyas) {
+          ctx.moveTo(x + r * E, y);
+          ctx.arc(x, y, r * E, 0, TAU);
+        }
         ctx.fill();
       }
     });

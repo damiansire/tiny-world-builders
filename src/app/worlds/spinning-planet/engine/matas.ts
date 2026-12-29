@@ -22,21 +22,22 @@ export const arbusto = (v: Volumen): void =>
 export function junco(v: Volumen, k: number, t: number): void {
   const { ctx, s } = v.f;
   const linea = (x: number, y0: number, y1: number, z: number, m: number, d = 1.4): void => {
-    ctx.beginPath();
     ctx.moveTo(v.X(x, y0, z), v.Y(x, y0, z));
     ctx.lineTo(v.X(x * d + m, y1, z * d), v.Y(x * d + m, y1, z * d));
   };
-  for (let i = 0; i < 5; i++) {
-    const a = i * 2.4 + k,
-      x = Math.sin(a) * 9,
-      z = Math.cos(a) * 9,
-      h = 30 + azar(k + i) * 20,
-      m = Math.sin(t * 1.4 + k + i) * 2;
-    linea(x, -2, h, z, m);
-    v.tinta(2.8 * s, v.deNoche(TALLO));
-    if (i % 2) continue;
-    linea(x * 1.32 + m, h * 0.76, h * 1.02, z * 1.32, 0, 1.07);
-    v.tinta(7 * s, v.deNoche('#7a4a2e'));
+  // All the stems, and then what some of them have on top.
+  for (const puntas of [false, true]) {
+    ctx.beginPath();
+    for (let i = 0; i < 5; i += puntas ? 2 : 1) {
+      const a = i * 2.4 + k,
+        x = Math.sin(a) * 9,
+        z = Math.cos(a) * 9,
+        h = 30 + azar(k + i) * 20,
+        m = Math.sin(t * 1.4 + k + i) * 2;
+      if (puntas) linea(x * 1.32 + m, h * 0.76, h * 1.02, z * 1.32, 0, 1.07);
+      else linea(x, -2, h, z, m);
+    }
+    v.tinta((puntas ? 7 : 2.8) * s, v.deNoche(puntas ? '#7a4a2e' : TALLO));
   }
 }
 
@@ -59,25 +60,34 @@ export function nenufar(v: Volumen, k: number, t: number): void {
     enTinta(ctx, v.deNoche('#4fa27a'), 1.8);
   }
   v.recto();
-  flor(v, v.X(0, y + 5, 0), v.Y(0, y + 5, 0), 5.4 * s, '#ff9fcf');
+  flor(v, [[v.X(0, y + 5, 0), v.Y(0, y + 5, 0)]], 5.4 * s, '#ff9fcf');
 }
 
 export const FLORES = ['#ffffff', '#ffd46a', '#ff9fcf', '#c9b6ff'];
 export const CENTROS = ['#ffb52e', '#e07a2f', '#ffb52e', '#ffb52e'];
-/** One flower that looks at us. */
-function flor(v: Volumen, x: number, y: number, r: number, color: string): void {
+/** Flowers of one color that look at us. */
+function flor(
+  v: Volumen,
+  donde: readonly (readonly [x: number, y: number])[],
+  r: number,
+  color: string,
+): void {
   const { ctx } = v.f;
   ctx.beginPath();
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * TAU,
-      px = x + Math.cos(a) * r * 0.72,
-      py = y + Math.sin(a) * r * 0.72;
-    ctx.moveTo(px + r * 0.6, py);
-    ctx.arc(px, py, r * 0.6, 0, TAU);
-  }
+  for (const [x, y] of donde)
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU,
+        px = x + Math.cos(a) * r * 0.72,
+        py = y + Math.sin(a) * r * 0.72;
+      ctx.moveTo(px + r * 0.6, py);
+      ctx.arc(px, py, r * 0.6, 0, TAU);
+    }
   v.rellenar(v.deNoche(color));
   ctx.beginPath();
-  ctx.arc(x, y, r * 0.5, 0, TAU);
+  for (const [x, y] of donde) {
+    ctx.moveTo(x + r * 0.5, y);
+    ctx.arc(x, y, r * 0.5, 0, TAU);
+  }
   v.rellenar(v.deNoche(CENTROS[Math.max(0, FLORES.indexOf(color))]));
 }
 /** A handful of tall flowers. */
@@ -98,7 +108,11 @@ export function flores(v: Volumen, k: number, t: number): void {
     ctx.lineTo(x, y);
   }
   v.tinta(2.6 * s, v.deNoche(TALLO));
-  cabezas.forEach(([, , x, y], i) =>
-    flor(v, x, y, 6.4 * s, FLORES[Math.floor(k + (i % 3 ? 0 : 1)) % 4]),
-  );
+  for (const otra of [0, 1])
+    flor(
+      v,
+      cabezas.flatMap(([, , x, y], i) => ((i % 3 ? 0 : 1) === otra ? [[x, y] as const] : [])),
+      6.4 * s,
+      FLORES[Math.floor(k + otra) % 4],
+    );
 }

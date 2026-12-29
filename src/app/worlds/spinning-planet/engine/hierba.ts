@@ -161,36 +161,66 @@ export function crearHierba(mundo: Mundo, { cam }: Camara, tapar: Tapar, tono: T
         ctx.fillStyle = tono(VERDES[verde], LUCES[luz]);
         ctx.fill();
       }
-    for (let flor = 0; flor < 4; flor++) pintarFlores(ctx, petalos[capa * 4 + flor], flor);
+    pintarFlores(ctx, capa);
   }
-  function pintarFlores(ctx: Lienzo, { v, n }: Cesto, flor: number): void {
-    if (!n) return;
+  function pintarFlores(ctx: Lienzo, capa: number): void {
     const { E } = cam,
       q = 3.1 * E;
-    const lineas = (ancho: number, color: string, trazar: (i: number) => void): void => {
-      ctx.beginPath();
-      for (let i = 0; i < n; i += 4) trazar(i);
+    /** One stroke for all the flowers of some kinds: they are small and many, and each stroke has its price. */
+    const lineas = (
+      ancho: number,
+      color: string,
+      si: (flor: number) => boolean,
+      trazar: (v: Float32Array, i: number) => void,
+    ): void => {
+      let hay = false;
+      for (let flor = 0; flor < 4; flor++) {
+        const { v, n } = petalos[capa * 4 + flor];
+        if (!n || !si(flor)) continue;
+        if (!hay) ctx.beginPath();
+        hay = true;
+        for (let i = 0; i < n; i += 4) trazar(v, i);
+      }
+      if (!hay) return;
       ctx.lineWidth = ancho * E;
       ctx.strokeStyle = color;
       ctx.stroke();
     };
-    lineas(1.7, '#5aa077', (i) => {
-      ctx.moveTo(v[i], v[i + 1]);
-      ctx.lineTo(v[i + 2], v[i + 3]);
-    });
+    lineas(
+      1.7,
+      '#5aa077',
+      () => true,
+      (v, i) => {
+        ctx.moveTo(v[i], v[i + 1]);
+        ctx.lineTo(v[i + 2], v[i + 3]);
+      },
+    );
     // Two short thick strokes that cross are four petals.
-    lineas(4.4, FLORES[flor], (i) => {
-      const x = v[i + 2],
-        y = v[i + 3];
-      ctx.moveTo(x - q, y - q * 0.4);
-      ctx.lineTo(x + q, y + q * 0.4);
-      ctx.moveTo(x - q * 0.4, y + q);
-      ctx.lineTo(x + q * 0.4, y - q);
-    });
-    lineas(3.4, CENTROS[flor], (i) => {
-      ctx.moveTo(v[i + 2], v[i + 3]);
-      ctx.lineTo(v[i + 2] + 0.01, v[i + 3]);
-    });
+    FLORES.forEach((color, flor) =>
+      lineas(
+        4.4,
+        color,
+        (k) => k === flor,
+        (v, i) => {
+          const x = v[i + 2],
+            y = v[i + 3];
+          ctx.moveTo(x - q, y - q * 0.4);
+          ctx.lineTo(x + q, y + q * 0.4);
+          ctx.moveTo(x - q * 0.4, y + q);
+          ctx.lineTo(x + q * 0.4, y - q);
+        },
+      ),
+    );
+    for (const color of new Set(CENTROS))
+      lineas(
+        3.4,
+        color,
+        (k) => CENTROS[k] === color,
+        (v, i) => {
+          ctx.moveTo(v[i + 2], v[i + 3]);
+          ctx.lineTo(v[i + 2] + 0.01, v[i + 3]);
+        },
+      );
   }
   return { repartir, pintar };
 }
