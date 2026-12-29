@@ -4,12 +4,12 @@
  */
 import { computed } from '@angular/core';
 import { TAU } from '../../../drawings/pincel';
-import { estaSobre, lazoDe } from './contornos';
+import { estaSobre, lazoDe, lugarDe } from './contornos';
 import type { Cosa } from './cosas';
-import { mapa, type V3 } from './esfera';
+import { lejos, mapa, type V3 } from './esfera';
 import type { Mundo } from './mundo';
 import { ES_ARENA, altoEnIsla, estaEn, nivelEn } from './suelo';
-import type { Banda, Isla, Lazo } from './tipos';
+import type { Banda, Isla, Lazo, Pieza } from './tipos';
 
 export interface Plato {
   readonly isla: Isla;
@@ -20,13 +20,30 @@ export interface Plato {
 export const claveDe = ({ isla, n, k }: Plato): string => `${isla.id}/${n}/${k}`;
 /** The plate that carries what is at `p`; null over the water. */
 export function platoDe(p: V3, nivel: number, islas: readonly Isla[]): Plato | null {
-  const isla = islas.find((i) => estaEn(p, i) && altoEnIsla(i, p) >= ES_ARENA);
+  // Where two of them meet, the highest one is the ground that is seen.
+  let isla: Isla | undefined,
+    alto: number = ES_ARENA;
+  for (const i of islas) {
+    const suyo = estaEn(p, i) ? altoEnIsla(i, p) : 0;
+    if (suyo < alto) continue;
+    isla = i;
+    alto = suyo;
+  }
   if (!isla) return null;
   if (nivel < 3) return { isla, n: nivel - 3, k: 0 };
   const lomas = isla.lomas[nivel - 3],
-    // One place of the grid is enough to be next to the line and not inside it.
     k = lomas.length > 1 ? lomas.findIndex((l) => estaSobre(l, p)) : 0;
-  return { isla, n: nivel - 3, k: Math.max(0, k) };
+  // One place of the grid is enough to be next to the line and not inside it.
+  return { isla, n: nivel - 3, k: k < 0 ? masCerca(lomas, p) : k };
+}
+/** Which one has its line nearest to `p`. */
+function masCerca(lomas: readonly Pieza[], p: V3): number {
+  const lejania = lomas.map((pieza) => {
+    let d = Infinity;
+    for (const l of pieza) for (let k = 0; k < l.n; k++) d = Math.min(d, lejos(lugarDe(l, k), p));
+    return d;
+  });
+  return lejania.indexOf(Math.min(...lejania));
 }
 
 /** The step nearest to the middle that is on its ground: right in the middle there may be the tip of a pond. */
