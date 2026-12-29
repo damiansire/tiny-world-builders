@@ -31,6 +31,46 @@ function anillo(hondo: number, onda = 0): Path2D {
   camino.closePath();
   return camino;
 }
+/** How far one from another the places of an outline are. */
+const PASO = 2;
+/**
+ * All that the cuts down to a depth cover, as one outline: the highest and the lowest place of each column. They lie one
+ * over the other, each one nearly as big as the picture, and to paint them all stops a phone for a while.
+ */
+function hastaLoHondo(hondo: number): Path2D {
+  const n = Math.ceil((CAJA.x1 - CAJA.x0) / PASO) + 1,
+    arriba = new Float64Array(n).fill(Infinity),
+    abajo = new Float64Array(n).fill(-Infinity),
+    camino = new Path2D();
+  let menor = Infinity,
+    mayor = -Infinity;
+  const mira = (k: number, y: number): void => {
+    arriba[k] = Math.min(arriba[k], y);
+    abajo[k] = Math.max(abajo[k], y);
+  };
+  for (let h = 0; h < hondo; h += 9) {
+    const e = encoge(h),
+      puntos = BORDE.map(([x, y]) => P(x * e, y * e, -h));
+    puntos.forEach(([x0, y0], i) => {
+      const [x1, y1] = puntos[(i + 1) % N],
+        [a, b] = [Math.min(x0, x1), Math.max(x0, x1)];
+      menor = Math.min(menor, a);
+      mayor = Math.max(mayor, b);
+      for (let k = Math.ceil((a - CAJA.x0) / PASO); CAJA.x0 + k * PASO <= b; k++)
+        mira(k, y0 + ((y1 - y0) * (CAJA.x0 + k * PASO - x0)) / (x1 - x0 || 1));
+    });
+  }
+  const suyas = [...arriba.keys()].filter((k) => arriba[k] <= abajo[k]),
+    x = (k: number) => CAJA.x0 + k * PASO,
+    // Its two ends fall between two columns.
+    [primera, ultima] = [suyas[0], suyas[suyas.length - 1]];
+  camino.moveTo(menor, (arriba[primera] + abajo[primera]) / 2);
+  for (const k of suyas) camino.lineTo(x(k), arriba[k]);
+  camino.lineTo(mayor, (arriba[ultima] + abajo[ultima]) / 2);
+  for (const k of suyas.reverse()) camino.lineTo(x(k), abajo[k]);
+  camino.closePath();
+  return camino;
+}
 /** The grass. Everything on the ground is painted inside of it. */
 export const crearPasto = (): Path2D => anillo(0);
 
@@ -62,23 +102,26 @@ const GEMAS = [
   [1.55, 178, 1.2],
 ] as const;
 
+/** They are the same for every scale. */
+let SILUETA: Path2D | null = null,
+  FORMAS: readonly Path2D[] | null = null;
 export function pintarLosa(c: Lienzo): void {
-  const anillos = Array.from({ length: Math.ceil(HONDO / 9) }, (_, k) => anillo(k * 9)),
-    silueta = new Path2D();
-  for (const a of anillos) silueta.addPath(a);
+  SILUETA ??= hastaLoHondo(HONDO);
+  FORMAS ??= CAPAS.map(([hondo, , onda]) => {
+    const forma = hastaLoHondo(hondo);
+    forma.addPath(anillo(hondo, onda));
+    return forma;
+  });
   c.lineWidth = 6;
   c.strokeStyle = TINTA;
   c.lineJoin = 'round';
-  for (const a of anillos) c.stroke(a);
-  for (const [hondo, color, onda] of CAPAS) {
+  c.stroke(SILUETA);
+  CAPAS.forEach(([, color], k) => {
     c.fillStyle = color;
-    anillos.forEach((a, k) => {
-      if (k * 9 < hondo) c.fill(a);
-    });
-    c.fill(anillo(hondo, onda));
-  }
+    c.fill(FORMAS![k]);
+  });
   c.save();
-  c.clip(silueta);
+  c.clip(SILUETA);
   luces(c);
   for (const [a, hondo, r] of CRATERES) crater(c, enLaPared(a, hondo), r);
   for (let k = 0; k < 90; k++) piedrita(c, k);

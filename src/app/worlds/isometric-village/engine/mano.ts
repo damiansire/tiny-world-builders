@@ -145,6 +145,7 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
       ...dicho,
     );
   }
+  const toca = (): boolean => trazo !== null || gestos.arrastra();
   vista.enCadaCuadro({
     avanza() {
       caminar();
@@ -153,8 +154,8 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
       avisos.advance(!!trazo && trazo.cual !== 'casa');
     },
     conHerramienta: () => !!HERRAMIENTAS[untracked(frame.tool)],
-    ocupada: () =>
-      trazo !== null || gestos.arrastra() || (!!apunta && !!HERRAMIENTAS[untracked(frame.tool)]),
+    ocupada: () => toca() || (!!apunta && !!HERRAMIENTAS[untracked(frame.tool)]),
+    toca,
     muestra(t) {
       const m = muestra(t);
       rotular(m);

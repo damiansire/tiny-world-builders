@@ -61,12 +61,12 @@ export function crearEstampas(c: Lienzo, { cam }: Camara, sellos: Sellos) {
       c.drawImage(suelo.dibujo, sx, sy, w, h, sx * q, sy * q, w * q, h * q);
     },
     /** A square of raised ground, over what it hides. False when it is out of the view. */
-    tapa(trozos: Trozos, tapa: Tapa, e: number, vista: Recuadro): boolean {
+    tapa(trozos: Trozos, tapa: Tapa, vista: Recuadro): boolean {
       const [cx, cy] = P((xDe(tapa.celda) + 0.5) * U, (yDe(tapa.celda) + 0.5) * U),
         arriba = cy - tapa.nivel * ESCALON - U;
       if (cx + U < vista.x0 || cx - U > vista.x1 || cy + U < vista.y0 || arriba > vista.y1)
         return false;
-      const { img, x, y } = trozos.trozo(tapa);
+      const { img, e, x, y } = trozos.trozo(tapa);
       c.setTransform(1, 0, 0, 1, ox + Math.round(x * z), oy + Math.round(y * z));
       c.drawImage(img, 0, 0, (img.width * z) / e, (img.height * z) / e);
       return true;
