@@ -61,6 +61,8 @@ export function crearAlDia(pintura: Pick<Pintura, 'pintar' | 'pintarAparte' | 'p
       a[k] = de[k];
     };
     for (let k = 0; k < N * N; k++) {
+      // A pull moves a few hundreds of them, and all the others are as they were.
+      if (z[k] === visto.z[k] && d[k] === visto.d[k] && l[k] === visto.l[k]) continue;
       const cambiaElCamino =
         Math.abs(d[k] - visto.d[k]) >= SE_VE_D && Math.min(d[k], visto.d[k]) <= LEJOS_DEL_CAMINO;
       if (

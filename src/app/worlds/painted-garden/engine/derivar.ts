@@ -5,7 +5,7 @@ import { contornos, masCerca, pasaCerca } from './contornos';
 import { azar, mez } from './numeros';
 import { DE_FABRICA, MANCHAS, OBRAS, ORILLAS, SUELTO, TEMBLOR } from './planeta';
 import { puertaDe } from './porte';
-import { CP, FONDO, G, N, NIVEL, O, TECHO, aplanar, campoDe, en, lejos, porCerca } from './suelo';
+import { CP, FONDO, G, N, NIVEL, O, TECHO, aplanar, en, lejos, porCerca } from './suelo';
 import type {
   Agua,
   Campo,
@@ -43,11 +43,10 @@ export function relieve(tierra: readonly Tiron[], casas: readonly Casa[]): Campo
 }
 export const enElAgua = ({ x, y }: Lugar, terreno: Campo): boolean => en(terreno, x, y) < NIVEL + 3;
 
-const lagosDe = (terreno: Campo): Agua => ({
-  orilla: contornos(terreno, NIVEL),
-  media: contornos(terreno, NIVEL - 9),
-  honda: contornos(terreno, NIVEL - 20),
-});
+function lagosDe(terreno: Campo): Agua {
+  const [orilla, media, honda] = contornos(terreno, [NIVEL, NIVEL - 9, NIVEL - 20]);
+  return { orilla, media, honda };
+}
 /** The lakes. They are the same object while the ground only changes where it is dry, as with most of the hills. */
 export function crearLagos(): (terreno: Campo) => Agua {
   let antes: Campo | null = null,
@@ -312,7 +311,7 @@ export function loQueMide(
   casas: readonly Casa[],
   losas: readonly Losas[],
 ): Medidas {
-  const d = campoDe(() => 240);
+  const d = new Float32Array(N * N).fill(240);
   const acerca = (k: number, cuanto: number): void => {
     if (cuanto < d[k]) d[k] = cuanto;
   };
@@ -323,7 +322,11 @@ export function loQueMide(
   }
   for (const p of plazas) porCerca(p.x, p.y, p.r + 100, (k, s) => acerca(k, s - p.r - 2));
 
-  const l = campoDe((_x, _y, k) => Math.min(MANCHAS[k], escalon(6, 74, d[k] + ORILLAS[k])));
+  // Far from every path, where most of the ground is, it is as long as it gets.
+  const l = d.map((lejania, k) => {
+    const s = lejania + ORILLAS[k];
+    return Math.min(MANCHAS[k], s < 74 ? escalon(6, 74, s) : 1);
+  });
   const corta = (k: number, largo: number): void => {
     if (largo < l[k]) l[k] = largo;
   };
