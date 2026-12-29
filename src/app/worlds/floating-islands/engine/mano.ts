@@ -38,15 +38,22 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
     }, ms);
     esperas.add(id);
   }
-  /** A terrace covers what is behind it, and each island is where it floats now. */
-  function sueloEn(px: number, py: number): Lugar {
+  /** A terrace covers what is behind its edge, and each island is where it floats now. */
+  function sueloEn(px: number, py: number, z?: number): Lugar {
     const { x, sy } = camara.aMundo(px, py),
+      { loma } = mundo.suelo(),
       i = islaEn(mundo.islas(), x, sy / K),
       dy = i >= 0 ? vista.flota(i) : 0,
-      alto = (sy - dy + ALTO) / K;
-    return enCampo(mundo.suelo().loma, x, alto) > 0
-      ? { x, y: alto, z: ALTO }
-      : { x, y: (sy - dy) / K, z: 0 };
+      /** The place of that height that is seen in the pixel, if nothing covers it. */
+      aEsaAltura = (h: number): Lugar => ({ x, y: (sy - dy + h) / K, z: h });
+    if (z !== undefined) return aEsaAltura(z);
+    const arriba = aEsaAltura(ALTO),
+      suelo = aEsaAltura(0);
+    if (enCampo(loma, x, arriba.y) > 0) return arriba;
+    // The look goes down and away from us, until it finds a wall or the ground. On a wall, the place is its foot.
+    let { y } = arriba;
+    while (y > suelo.y && enCampo(loma, x, y - 2) <= 0) y -= 2;
+    return y > suelo.y ? { x, y, z: 0 } : suelo;
   }
   const lugar = () => sueloEn(puntero.x, puntero.y);
   function rotular([texto, mal]: Dicho): void {

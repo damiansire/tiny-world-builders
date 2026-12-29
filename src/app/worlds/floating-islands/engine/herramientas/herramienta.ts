@@ -38,8 +38,8 @@ export interface Taller {
   readonly frame: Frame;
   /** In pixels of the stage. */
   readonly puntero: { readonly x: number; readonly y: number; readonly dedo: boolean };
-  /** The ground under a pixel. */
-  sueloEn(px: number, py: number): Lugar;
+  /** The ground under a pixel. With `z`, the place of that height, whatever there is now. */
+  sueloEn(px: number, py: number, z?: number): Lugar;
   /** Says no, and why. Always false, to be returned. */
   no(texto: string): false;
   /** Does something later, unless the world is gone by then. */
