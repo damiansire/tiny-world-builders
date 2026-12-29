@@ -176,6 +176,9 @@ A touch sends a ring that pushes the grass outwards while it grows: the cells th
   the hand goes down: «It holds a building». What the person made goes up and down with the ground.
 - A house makes its own ground flat, and the pull goes before it. Then a house on a slope never floats, and it can be
   taken up with its hill.
+- **Most of the hills are of dry ground: then the shores are the same.** Work them out again only when a sample that
+  changed is under the water, or was, or is next to one that is. Of what a pull has to work out it is the biggest part,
+  and it always looks at the whole garden.
 - Water has no tool. Pulling down under `level` is digging a pond, and pulling up fills it.
 - A bridge with no water under it goes away, a tree on the top becomes a pine. Do not prevent it: it is the best part.
 
