@@ -188,9 +188,7 @@ export function crearAgua({ cam, P, ver }: Camara, { aro, lazo }: Trazos) {
       sueltas: number[] = [];
     for (const k of cerca) {
       const s = suerte[k],
-        late = Math.sin(t * (1.3 + s * 2.2) + k);
-      if (late < -0.35) continue;
-      const x = RED[k * 3],
+        x = RED[k * 3],
         y = RED[k * 3 + 1],
         z = RED[k * 3 + 2];
       if (x * u[0] + y * u[1] + z * u[2] < hor) continue;
@@ -200,14 +198,17 @@ export function crearAgua({ cam, P, ver }: Camara, { aro, lazo }: Trazos) {
         const { dir, lado, astro } = v;
         if ((x * dir[0] + y * dir[1] + z * dir[2]) * R < 40) continue;
         const l = ((x * lado[0] + y * lado[1] + z * lado[2]) * R) / (900 * astro.r),
-          q = Math.exp(-l * l) * astro.brilla;
+          // From here on it is less than what any of them asks for.
+          q = l > 1.6 || l < -1.6 ? 0 : Math.exp(-l * l) * astro.brilla;
         if (q > s * 0.9 + 0.08) {
           de = v;
           w = q;
           break;
         }
       }
-      if (!de && !(s > 0.985 && late > 0.4)) continue;
+      if (!de && s <= 0.985) continue;
+      const late = Math.sin(t * (1.3 + s * 2.2) + k);
+      if (late < (de ? -0.35 : 0.4)) continue;
       ver([x, y, z], 0);
       if (P.z < CERCA || P.x < -20 || P.x > W + 20 || P.y > H + 20) continue;
       const largo =

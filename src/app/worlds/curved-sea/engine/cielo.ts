@@ -61,23 +61,34 @@ export function crearCielo(
   const hojaDe = (a: Astro): Hoja => dibujos.astro(a.que);
 
   function estrellas(c: Lienzo, t: number, { rumbo, avance }: Rumbo): void {
+    // The ones of the same color and nearly the same light, all at once.
+    const grupos = new Map<string, Path2D>();
     for (const s of ESTRELLAS) {
       const el = 0.05 + ((((s.el - avance * 0.00005) % TECHO) + TECHO) % TECHO);
       if (!verCielo(vuelta(s.az + rumbo), el)) continue;
       const { x, y } = P;
       if (x < -5 || x > cam.W + 5 || y < -5 || y > cam.H) continue;
-      const r = s.r * cam.foco * 0.00125;
-      c.globalAlpha = (el < 0.1 ? 0.45 : 1) * (0.72 + 0.28 * Math.sin(t * 1.6 + s.late));
-      c.fillStyle = s.color;
-      c.beginPath();
+      const r = s.r * cam.foco * 0.00125,
+        luz = (el < 0.1 ? 0.45 : 1) * (0.72 + 0.28 * Math.sin(t * 1.6 + s.late)),
+        clave = `${s.color} ${Math.round(luz * 12) / 12}`;
+      let q = grupos.get(clave);
+      if (!q) grupos.set(clave, (q = new Path2D()));
       if (s.r > 1.9) {
-        c.moveTo(x, y - r * 3);
-        c.quadraticCurveTo(x, y, x + r * 3, y);
-        c.quadraticCurveTo(x, y, x, y + r * 3);
-        c.quadraticCurveTo(x, y, x - r * 3, y);
-        c.quadraticCurveTo(x, y, x, y - r * 3);
-      } else c.arc(x, y, r, 0, TAU);
-      c.fill();
+        q.moveTo(x, y - r * 3);
+        q.quadraticCurveTo(x, y, x + r * 3, y);
+        q.quadraticCurveTo(x, y, x, y + r * 3);
+        q.quadraticCurveTo(x, y, x - r * 3, y);
+        q.quadraticCurveTo(x, y, x, y - r * 3);
+      } else {
+        q.moveTo(x + r, y);
+        q.arc(x, y, r, 0, TAU);
+      }
+    }
+    for (const [clave, q] of grupos) {
+      const [color, luz] = clave.split(' ');
+      c.fillStyle = color;
+      c.globalAlpha = +luz;
+      c.fill(q);
     }
     c.globalAlpha = 1;
   }
