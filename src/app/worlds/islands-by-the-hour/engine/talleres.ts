@@ -6,7 +6,7 @@ export type Talleres = ReturnType<typeof crearTalleres>;
  * The ones of small and of big things are apart: some layers take all of their canvas, used or not. And there are
  * only two for an island, `luz` and `sombras`, because at its size each one is a lot of memory.
  */
-type Taller = 'filo' | 'luz' | 'sombras' | 'rayos' | 'copia';
+type Taller = 'filo' | 'luz' | 'sombras' | 'rayos' | 'copia' | 'colores' | 'ancho' | 'fino';
 
 export function nuevoLienzo(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -25,11 +25,11 @@ export function crearTalleres() {
   return {
     /** Clean, and at least this big. */
     de(cual: Taller, w: number, h: number): Lienzo {
-      let c = hechos.get(cual);
-      if (!c || c.width < w || c.height < h) {
-        c = nuevoLienzo(Math.max(w, c?.width ?? 0), Math.max(h, c?.height ?? 0));
-        hechos.set(cual, c);
-      }
+      const c = hechos.get(cual) ?? nuevoLienzo(w, h);
+      hechos.set(cual, c);
+      // The same one, bigger: another one would leave this memory waiting for somebody to clean it.
+      if (c.width < w) c.width = Math.ceil(w);
+      if (c.height < h) c.height = Math.ceil(h);
       const g = c.getContext('2d')!;
       g.setTransform(1, 0, 0, 1, 0, 0);
       modo(g, 'source-over');
@@ -38,11 +38,29 @@ export function crearTalleres() {
       g.clearRect(0, 0, c.width, c.height);
       return g;
     },
+    /** For now nobody needs these. */
+    soltar(...cuales: readonly Taller[]): void {
+      for (const cual of cuales) {
+        const c = hechos.get(cual);
+        if (c) c.width = c.height = 0;
+        hechos.delete(cual);
+      }
+    },
     vaciar(): void {
-      for (const c of hechos.values()) c.width = c.height = 0;
-      hechos.clear();
+      this.soltar(...hechos.keys());
     },
   };
+}
+
+/**
+ * Paints with one color all that there is in `g`, `w` by `h`. With a color that lets nothing through, it is the same
+ * as `source-in`, but for that one the browser goes to another canvas and comes back.
+ */
+export function deUnColor(g: Lienzo, color: string, w: number, h: number): void {
+  modo(g, 'source-atop');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = color;
+  g.fillRect(0, 0, w, h);
 }
 
 /** A box of a canvas, in whole pixels. */
@@ -91,9 +109,37 @@ export function filo(
     g.drawImage(c, 0, 0, cw, ch, 0, 0, w, h);
     modo(g, 'destination-out');
     g.drawImage(c, 0, 0, cw, ch, -hx * grueso, -hy * grueso, w, h);
-    modo(g, 'source-in');
-    g.fillStyle = color;
-    g.fillRect(0, 0, w, h);
+    deUnColor(g, color, w, h);
+  });
+  return g.canvas;
+}
+
+/** A place of a sheet, and how far its shape goes from the light to leave its edge. */
+export interface ConFilo extends Corte {
+  readonly dx: number;
+  readonly dy: number;
+}
+/** The same for all the shapes of a sheet at once, each one with its own light. */
+export function filos(
+  g: Lienzo,
+  hoja: HTMLCanvasElement,
+  suyos: readonly ConFilo[],
+  w: number,
+  h: number,
+  color: string,
+): HTMLCanvasElement {
+  dentroDe(g, { x: 0, y: 0, w, h }, () => {
+    for (const { x, y, w: cw, h: ch } of suyos) g.drawImage(hoja, x, y, cw, ch, x, y, cw, ch);
+    modo(g, 'destination-out');
+    for (const { x, y, w: cw, h: ch, dx, dy } of suyos) {
+      // Only what stays in its own place: beside it there is another one.
+      const px = x + Math.max(0, dx),
+        py = y + Math.max(0, dy),
+        pw = cw - Math.abs(dx),
+        ph = ch - Math.abs(dy);
+      if (pw > 0 && ph > 0) g.drawImage(hoja, px - dx, py - dy, pw, ph, px, py, pw, ph);
+    }
+    deUnColor(g, color, w, h);
   });
   return g.canvas;
 }
