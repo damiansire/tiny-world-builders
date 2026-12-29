@@ -1,7 +1,7 @@
 /* One thing of the world, on its place. What repeats is a picture; what moves is drawn each time. */
 import { limitar } from '../../../drawings/azar';
 import { TAU, TINTA, bola, figura, salePasado } from '../../../drawings/pincel';
-import { altoDeCasa, chimenea, dibujarCasa, loQueTarda } from './casas';
+import { altoDeCasa, chimenea, dibujarCasa, loQueTarda, type Modelo } from './casas';
 import type { Cosa } from './cosas';
 import { poner, type Estampas } from './estampas';
 import { OBRAS } from './obras';
@@ -113,6 +113,12 @@ export function colgarLuces(
 /** `edad` is how long ago it appeared, in seconds. Says whether it is still arriving. */
 export type Dibujante = (o: Cosa, edad: number, tocada: boolean, m: Momento) => boolean;
 
+/** Whether a house is still going up: then it is not a picture, but all its pieces. */
+const enObra = (casa: Modelo, edad: number): boolean => edad < 9 && edad < loQueTarda(casa);
+/** Whether something is drawn with lines, and not with a picture. */
+export const conLineas = (o: Cosa, edad: number): boolean =>
+  o.tipo === 'puente' || o.tipo === 'luces' || (o.tipo === 'casa' && enObra(o.casa, edad));
+
 export function crearDibujante(ctx: Lienzo, estampas: Estampas, retratos: Retratos): Dibujante {
   return function dibujar(o, edad, tocada, { t, quieto }) {
     const crece =
@@ -143,7 +149,7 @@ export function crearDibujante(ctx: Lienzo, estampas: Estampas, retratos: Retrat
     ctx.translate(o.x, o.y * K - o.z);
     if (llega) ctx.scale(crece, crece);
     if (tocada) ctx.globalAlpha = 0.55;
-    if (o.tipo === 'casa' && edad < 9 && edad < loQueTarda(o.casa)) {
+    if (o.tipo === 'casa' && enObra(o.casa, edad)) {
       dibujarCasa(ctx, o.casa, edad);
       llega = true;
     } else {

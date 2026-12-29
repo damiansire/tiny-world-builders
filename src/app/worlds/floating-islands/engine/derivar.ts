@@ -1,6 +1,6 @@
 /* What the world works out from what the hand wrote. Pure functions: no signals and no drawing here. */
 import { frentes, normales, pantalla } from './pintar';
-import { ALTO, contornos, enCampo, hash, parejo, recorrer, ruido, ultimo } from './suelo';
+import { ALTO, K, LARGO, contornos, enCampo, hash, parejo, recorrer, ruido, ultimo } from './suelo';
 import type {
   Camino,
   Campo,
@@ -34,6 +34,16 @@ export const FIJAS: readonly Fija[] = [
 
 export const nivelEn = ({ loma }: Suelo, x: number, y: number): number =>
   enCampo(loma, x, y) > 0 ? ALTO : 0;
+/**
+ * Whether a terrace hides the ground of a place: one that is before it, and nearer than what it is high. What is
+ * painted lower than the ground, as the water, says how much.
+ */
+export function tapado({ loma }: Suelo, x: number, y: number, hunde = 0): boolean {
+  if (enCampo(loma, x, y) > 0) return false;
+  const lejos = (ALTO + hunde) / K;
+  for (let u = 0.125; u <= 1; u += 0.125) if (enCampo(loma, x, y + u * lejos) > 0) return true;
+  return false;
+}
 
 export function bordesDelAgua(campo: Campo): { agua: Linea[]; honda: Linea[] } {
   return {
@@ -179,8 +189,8 @@ export function subidas(caminos: readonly Camino[], { loma, tierra }: Suelo): Es
       if (antes === ahora) continue;
       const s = antes ? 1 : -1,
         q = p[k],
-        fx = q.x + q.dx * s * 78,
-        fy = q.y + q.dy * s * 78;
+        fx = q.x + q.dx * s * LARGO,
+        fy = q.y + q.dy * s * LARGO;
       if (q.dy * s < -0.25 || enCampo(tierra, fx, fy) < 8 || enCampo(loma, fx, fy) > 0) continue;
       r.push({ clave: clave('e', q, q), x: q.x, y: q.y, dx: q.dx * s, dy: q.dy * s, w: 50 });
     }
@@ -188,7 +198,7 @@ export function subidas(caminos: readonly Camino[], { loma, tierra }: Suelo): Es
   return r;
 }
 
-/** The edges the water goes over: of an island to the void, and of a terrace to its island. */
+/** The edges the water goes over: of an island to the void, and of a terrace to its island or to its own pit. */
 export function caidas(agua: Campo, islas: readonly Isla[]): Cascada[] {
   const r: Cascada[] = [];
   const mirar = (puntos: Linea, isla: number, z: number, fondo: number): void => {
@@ -214,7 +224,8 @@ export function caidas(agua: Campo, islas: readonly Isla[]): Cascada[] {
   };
   islas.forEach((s, k) => {
     mirar(s.puntos, k, 0, Math.min(330, s.fondo * 1.25));
-    for (const l of s.lomas) mirar(l.puntos, k, ALTO, ALTO);
+    for (const { puntos, hoyos } of s.lomas)
+      for (const l of [puntos, ...hoyos]) mirar(l, k, ALTO, ALTO);
   });
   return r;
 }

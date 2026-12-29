@@ -58,6 +58,9 @@ export interface Caja {
 export interface Loma {
   readonly puntos: Linea;
   readonly caja: Caja;
+  readonly area: number;
+  /** Its pits: down there is the ground of the island. */
+  readonly hoyos: Linea[];
 }
 export interface Isla {
   readonly puntos: Linea;

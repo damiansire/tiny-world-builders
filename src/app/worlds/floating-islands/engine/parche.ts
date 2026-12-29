@@ -168,8 +168,8 @@ export function loQueCambia(antes: Capa, ahora: Capa, conLomas: boolean): Caja |
   distintas(
     antes.escaleras,
     ahora.escaleras,
-    (e) => [e.x, e.y, e.dx, e.dy, e.w].join(),
-    (e) => r.suma(cajaDeEscalera(e)),
+    ([e]) => [e.x, e.y, e.dx, e.dy, e.w].join(),
+    ([e]) => r.suma(cajaDeEscalera(e)),
   );
   return r.da();
 }

@@ -3,7 +3,7 @@ import { crearRetratos } from '../../floating-islands/engine/dibujar-cosa';
 import type { Camara } from '../../floating-islands/engine/camara';
 import { crearPintura, type Hoja, type Pintada } from '../../floating-islands/engine/pintura';
 import { K } from '../../floating-islands/engine/suelo';
-import type { Caja, Punto } from '../../floating-islands/engine/tipos';
+import type { Caja, Golpe, Punto } from '../../floating-islands/engine/tipos';
 import { crearEncendidas } from './encendidas';
 import { crearEstampas } from './estampas';
 import { crearFaros, type Faro } from './faros';
@@ -195,6 +195,142 @@ describe('the light of the islands', () => {
     mundo.volver(antes);
     await todo.alDia();
     await comprobar();
+  });
+
+  it.each([10, 18, 22])('at %i is the same in parts when there is a pit', async (hora) => {
+    const golpe = (y: number, r: number, nivel: 0 | 1, signo: 1 | -1 = 1): Golpe => ({
+        puntos: [[0, y, r]],
+        nivel,
+        signo,
+      }),
+      mundo = crearMundo({
+        ...{ agua: [], camino: [], casas: [], semillas: [] },
+        tierra: [golpe(0, 520, 0), golpe(0, 420, 1), golpe(0, 260, 1, -1), golpe(90, 110, 1)],
+      });
+    mundo.hora.set(hora);
+    const todo = nueva(mundo),
+      deCero = nueva(mundo);
+    creadas.push(todo, deCero);
+    await todo.alDia();
+    const senda = recta([-140, -390], [-150, 380], 24);
+    for (let k = 4; k <= senda.length; k += 5) {
+      mundo.camino.set([{ puntos: senda.slice(0, k) }]);
+      await todo.alDia();
+    }
+    // On the ground of the pit, on the terrace that is in it, and on the one around.
+    for (const [x, y] of [
+      [150, -60],
+      [0, 90],
+      [-340, 40],
+    ]) {
+      mundo.semillas.update((l) => [...l, { x, y, k: x + y }]);
+      await todo.alDia();
+    }
+    expect(mundo.plantas().map((p) => p.z)).toEqual([0, 60, 60]);
+    await deCero.alDia();
+    expect(distintos(todo, deCero)).toBe(0);
+  });
+
+  it('has the light of the rock on the wall of a pit, and its shadow on the ground', async () => {
+    const golpe = (r: number, nivel: 0 | 1, signo: 1 | -1 = 1): Golpe => ({
+        puntos: [[0, 0, r]],
+        nivel,
+        signo,
+      }),
+      mundo = crearMundo({
+        ...{ agua: [], camino: [], casas: [], semillas: [] },
+        tierra: [golpe(520, 0), golpe(420, 1), golpe(280, 1, -1)],
+      }),
+      todo = nueva(mundo),
+      [{ hoyos, puntos }] = mundo.islas()[0].lomas;
+    mundo.hora.set(18);
+    creadas.push(todo);
+    await todo.alDia();
+    const { c, x, y, cw, w } = todo.hojas()[0],
+      /** How much red, green and blue there is in a place, and how much of it is red. */
+      color = (py: number, z: number) => {
+        const e = cw / w,
+          g = new OffscreenCanvas(1, 1).getContext('2d')!;
+        g.drawImage(c, (0 - x) * e - 14, (py * K - z - y) * e - 2, 28, 4, 0, 0, 1, 1);
+        const [r, v, a] = g.getImageData(0, 0, 1, 1).data;
+        return { claro: r + v + a, rojo: r / (r + v + a) };
+      },
+      enMedio = ([px]: Punto) => Math.abs(px) < 20,
+      atras = Math.min(...hoyos[0].filter(enMedio).map((p) => p[1])),
+      delante = Math.max(...puntos.filter(enMedio).map((p) => p[1]));
+    // As the wall of the same terrace that looks at us from outside.
+    const [dentro, fuera] = [atras, delante].map((py) => color(py, 20));
+    expect(Math.abs(dentro.claro - fuera.claro)).toBeLessThan(90);
+    expect(Math.abs(dentro.rojo - fuera.rojo)).toBeLessThan(0.03);
+    // At its foot the sun, that is behind, does not arrive.
+    expect(color(atras + 30, 0).claro).toBeLessThan(color(atras + 170, 0).claro * 0.85);
+  });
+
+  it('has the light of the grass on a top, also with the wall of another terrace behind it', async () => {
+    const golpe = (y: number, r: number, nivel: 0 | 1, signo: 1 | -1 = 1): Golpe => ({
+        puntos: [[0, y, r]],
+        nivel,
+        signo,
+      }),
+      sin = [golpe(0, 560, 0), golpe(0, 420, 1), golpe(150, 250, 1, -1)],
+      delante = (l: readonly Punto[]) =>
+        Math.max(...l.filter(([x]) => Math.abs(x) < 30).map((p) => p[1])),
+      [{ hoyos, puntos }] = crearMundo({
+        ...{ tierra: sin, agua: [], camino: [], casas: [], semillas: [] },
+      }).islas()[0].lomas,
+      // In the middle of the narrow top that is before the pit.
+      y = (delante(hoyos[0]) + delante(puntos)) / 2,
+      [a, b] = await Promise.all(
+        // As far towards us as it fits, one stands in the pit.
+        [sin, [...sin, golpe(280, 90, 1)]].map(async (tierra) => {
+          const mundo = crearMundo({ tierra, agua: [], camino: [], casas: [], semillas: [] }),
+            todo = nueva(mundo);
+          mundo.hora.set(18);
+          creadas.push(todo);
+          await todo.alDia();
+          const { c, x: hx, y: hy, cw, w } = todo.hojas()[0],
+            g = new OffscreenCanvas(1, 1).getContext('2d')!,
+            e = cw / w;
+          g.drawImage(c, (0 - hx) * e - 10, (y * K - 60 - hy) * e - 1, 20, 2, 0, 0, 1, 1);
+          return [...g.getImageData(0, 0, 1, 1).data];
+        }),
+      );
+    a.forEach((v, k) => expect(Math.abs(v - b[k])).toBeLessThan(10));
+  });
+
+  it.each([10, 18, 22])('at %i the bottom of a pit has the light of the ground', async (hora) => {
+    const golpe = (r: number, nivel: 0 | 1, signo: 1 | -1 = 1): Golpe => ({
+        puntos: [[0, 0, r]],
+        nivel,
+        signo,
+      }),
+      llano = [golpe(520, 0)],
+      [conPozo, sin] = await Promise.all(
+        [[...llano, golpe(420, 1), golpe(280, 1, -1)], llano].map(async (tierra) => {
+          const mundo = crearMundo({ tierra, agua: [], camino: [], casas: [], semillas: [] }),
+            todo = nueva(mundo);
+          mundo.hora.set(hora);
+          creadas.push(todo);
+          await todo.alDia();
+          return todo.hojas()[0];
+        }),
+      ),
+      color = ({ c, x, y, cw, w }: Hoja, px: number, py: number): number[] => {
+        const e = cw / w,
+          g = new OffscreenCanvas(1, 1).getContext('2d')!;
+        g.drawImage(c, (px - x) * e - 5, (py * K - y) * e - 3, 10, 6, 0, 0, 1, 1);
+        return [...g.getImageData(0, 0, 1, 1).data];
+      };
+    // Far from the shadow of the wall.
+    for (const [x, y] of [
+      [-90, 20],
+      [90, 20],
+      [0, 80],
+    ])
+      // prettier-ignore
+      color(conPozo, x, y).forEach((v, k) =>
+        expect(Math.abs(v - color(sin, x, y)[k])).toBeLessThan(12),
+      );
   });
 
   it('gives the first turns to the islands that are seen', async () => {

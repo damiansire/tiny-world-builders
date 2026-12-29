@@ -1,10 +1,11 @@
 import { crearCosas } from './cosas';
 import { crearMundo, type Mundo } from './mundo';
 import { loQueCambia } from './parche';
-import { pintarIsla, type Capa, type Nivel } from './pintar';
+import { escaleraALaVista } from './detras';
+import { conHoyos, curva, pantalla, pintarIsla, type Capa, type Nivel } from './pintar';
 import { crearPintura } from './pintura';
-import { K } from './suelo';
-import type { Camino, Punto } from './tipos';
+import { ALTO, K, dentro } from './suelo';
+import type { Camino, Golpe, Lienzo, Loma, Punto } from './tipos';
 
 /** From here, a line of points to the other place. */
 const recta = ([ax, ay]: Punto, [bx, by]: Punto, n: number): Punto[] =>
@@ -163,6 +164,246 @@ describe('the pictures of the islands', () => {
     // It is asked to the picture that there is now: another one would not have the mark.
     const ahora = pintura.pintadas()[grande()].hoja!.c.getContext('2d')!;
     expect([...ahora.getImageData(3, 3, 1, 1).data]).toEqual([255, 0, 0, 255]);
+  });
+
+  describe('with a terrace', () => {
+    const golpe = (r: number, nivel: Golpe['nivel'], signo: Golpe['signo'] = 1): Golpe => ({
+        puntos: [[0, 0, r]],
+        nivel,
+        signo,
+      }),
+      llena = [golpe(520, 0), golpe(420, 1)],
+      conPozo = [...llena, golpe(250, 1, -1)],
+      conOtra = [...conPozo, golpe(120, 1)];
+    const deTierra = (tierra: readonly Golpe[]) =>
+      crearMundo({ tierra, agua: [], camino: [], casas: [], semillas: [] });
+    async function pintada(m: Mundo): Promise<Pintura> {
+      const p = nueva(m);
+      creadas.push(p);
+      await alDia(p);
+      return p;
+    }
+    /** The color of a place of the world, as the first island has it. */
+    function color(p: Pintura, x: number, y: number, z: number): [r: number, g: number, b: number] {
+      const h = p.pintadas()[0].hoja!,
+        e = h.cw / h.w,
+        g = new OffscreenCanvas(1, 1).getContext('2d')!;
+      // The mean of what is around: no blade of grass decides.
+      g.drawImage(h.c, (x - h.x) * e - 5, (y * K - z - h.y) * e - 3, 10, 6, 0, 0, 1, 1);
+      const [r, v, b] = g.getImageData(0, 0, 1, 1).data;
+      return [r, v, b];
+    }
+    const esPasto = ([r, v, b]: readonly number[]) => v > r + 8 && v > b + 20;
+
+    it('show the wall at the back of its pit, and the ground at the bottom', async () => {
+      const mundo = deTierra(conPozo),
+        p = await pintada(mundo),
+        [hoyo] = mundo.islas()[0].lomas[0].hoyos,
+        atras = Math.min(...hoyo.filter(([x]) => Math.abs(x) < 20).map(([, y]) => y));
+      expect(esPasto(color(p, 0, atras - 40, ALTO))).toBe(true);
+      expect(esPasto(color(p, 0, atras, ALTO / 3))).toBe(false);
+      expect(esPasto(color(p, 0, atras + 90, 0))).toBe(true);
+      // There, with the same shadow as if there was no terrace: none.
+      const llano = await pintada(deTierra(llena.slice(0, 1)));
+      for (const x of [-60, 0, 60])
+        color(p, x, atras + 130, 0).forEach((v, k) =>
+          expect(Math.abs(v - color(llano, x, atras + 130, 0)[k])).toBeLessThan(12),
+        );
+      // Biting is seen at once, and undoing too.
+      const otro = deTierra(llena),
+        q = await pintada(otro);
+      expect(distintos(p, q)).toBeGreaterThan(100);
+      otro.tierra.set(conPozo);
+      await alDia(q);
+      expect(distintos(p, q)).toBe(0);
+      otro.tierra.set(llena);
+      await alDia(q);
+      expect(distintos(q, await pintada(deTierra(llena)))).toBe(0);
+    });
+
+    it('are painted again for a pit where nothing grew', async () => {
+      const mundo = deTierra(llena),
+        p = await pintada(mundo),
+        antes = mundo.silvestre();
+      for (let x = -200; x <= 200; x += 7) {
+        mundo.tierra.set([...llena, { puntos: [[x, 0, 38]], nivel: 1, signo: -1 }]);
+        const igual = mundo.silvestre().every((q, k) => q.s === antes[k].s && q.z === antes[k].z);
+        if (igual && mundo.islas()[0].lomas[0].hoyos.length) break;
+      }
+      expect(mundo.islas()[0].lomas[0].hoyos.length).toBe(1);
+      expect(mundo.silvestre()).toEqual(antes);
+      await alDia(p);
+      expect(distintos(p, await pintada(deTierra(mundo.tierra())))).toBe(0);
+    });
+
+    it('never show a wall over a top, also with a terrace in the pit', async () => {
+      const mundo = deTierra(conOtra),
+        [grande] = [...mundo.islas()[0].lomas].sort((a, b) => b.area - a.area),
+        // Another one in the pit, that goes as far towards us as it fits.
+        cerca = [...conPozo, { ...golpe(120, 1), puntos: [[0, 100, 120]] } as Golpe],
+        [a, b] = [await pintada(deTierra(conPozo)), await pintada(deTierra(cerca))],
+        [p, q] = [a, b].map((o) => o.pintadas()[0].hoja!),
+        fuera = [p, q].map(({ c, x, y, cw, ch, w }) => {
+          const g = new OffscreenCanvas(cw, ch).getContext('2d')!,
+            e = cw / w;
+          g.drawImage(c, 0, 0);
+          // Without what is seen through the mouth of the pit, and its edge.
+          g.setTransform(e, 0, 0, e, -x * e, -y * e);
+          g.globalCompositeOperation = 'destination-out';
+          g.lineWidth = 46;
+          const boca = curva(pantalla(grande.hoyos[0], ALTO));
+          g.fill(boca);
+          g.stroke(boca);
+          return g.getImageData(0, 0, cw, ch).data;
+        });
+      let otros = 0;
+      fuera[0].forEach((v, k) => (otros += +(Math.abs(v - fuera[1][k]) > 14)));
+      expect(distintos(a, b)).toBeGreaterThan(100);
+      expect(otros).toBe(0);
+    });
+
+    const nada: Nivel = {
+      agua: [],
+      honda: [],
+      caminos: [],
+      plazas: [],
+      sombras: [],
+      silvestre: [],
+    };
+    /** Only the ground and the terraces of some land, with its middle in (550, 380). */
+    function soloSuelo(tierra: readonly Golpe[]): Uint8ClampedArray {
+      const g = new OffscreenCanvas(1100, 760).getContext('2d')! as unknown as Lienzo,
+        [isla] = deTierra(tierra).islas();
+      g.setTransform(1, 0, 0, 1, 550, 380);
+      pintarIsla(g, isla, { bajo: nada, alto: nada, escaleras: [] }, 1);
+      return g.getImageData(0, 0, 1100, 760).data;
+    }
+
+    it('have the wall of what stands in a pit behind the wall that is before it', () => {
+      const en = (y: number, r: number, signo: Golpe['signo']): Golpe => ({
+          puntos: [[0, y, r]],
+          nivel: 1,
+          signo,
+        }),
+        sin = [golpe(560, 0), golpe(420, 1), en(150, 250, -1)],
+        con = [...sin, en(280, 90, 1)],
+        [grande, chica] = [...deTierra(con).islas()[0].lomas].sort((a, b) => b.area - a.area),
+        delante = ({ puntos }: Loma) =>
+          Math.max(...puntos.filter(([x]) => Math.abs(x) < 40).map(([, y]) => y)) * K,
+        borde = delante(grande) - ALTO;
+      expect(grande.hoyos.length).toBe(1);
+      // The wall of the small one goes down farther than where the other one begins, and its grass.
+      expect(delante(chica)).toBeGreaterThan(borde + 30);
+      const [a, b] = [sin, con].map((t) => soloSuelo(t));
+      let malos = 0;
+      for (let y = Math.ceil(borde); y < borde + ALTO; y++)
+        for (let x = -40; x < 40; x++) {
+          const k = ((y + 380) * 1100 + x + 550) * 4;
+          malos += +(Math.abs(a[k] - b[k]) > 14);
+        }
+      expect(malos).toBe(0);
+    });
+
+    it('never show the wall of a terrace that stands in a bite that opens to the side', () => {
+      const abierto: Golpe = {
+          puntos: [[250, 0, 90], [470, 0, 90]], // prettier-ignore
+          nivel: 1,
+          signo: -1,
+        },
+        // As far towards us as it fits.
+        dentro: Golpe = { ...golpe(110, 1), puntos: [[0, 110, 110]] },
+        sin = [...conPozo, abierto],
+        con = [...sin, dentro],
+        [grande, chica] = [...deTierra(con).islas()[0].lomas].sort((a, b) => b.area - a.area);
+      expect(grande.hoyos).toEqual([]);
+      expect(chica).toBeDefined();
+      // What is seen of the terrace around, that is nearer to us than the one inside.
+      const [a, b] = [sin, con].map((t) => soloSuelo(t));
+      let malos = 0;
+      for (let y = 0; y < 760; y++)
+        for (let x = 0; x < 1100; x++) {
+          const suelo = (y - 380 + ALTO) / K;
+          if (suelo < 300 || suelo > 380 || Math.abs(x - 550) > 160) continue;
+          const k = (y * 1100 + x) * 4;
+          malos += +(Math.abs(a[k] - b[k]) > 14);
+        }
+      expect(malos).toBe(0);
+    });
+
+    it('never have stairs over a top that is before them, however the path goes in', () => {
+      // In a pit, and in a bite that opens to the side.
+      const bahia: Golpe = {
+        puntos: [[0, 0, 100], [440, 60, 100]], // prettier-ignore
+        nivel: 1,
+        signo: -1,
+      };
+      // And in a pit so near the front that the wall of its terrace is seen under a narrow top.
+      const delante: Golpe = { ...golpe(90, 1, -1), puntos: [[0, 290, 90]] };
+      // And a long one, where a path that goes in sideways has the edge at the side of its stairs.
+      const zanja: Golpe = {
+        puntos: [[-220, 0, 74], [220, 0, 74]], // prettier-ignore
+        nivel: 1,
+        signo: -1,
+      };
+      let hay = 0;
+      for (const mordida of [golpe(110, 1, -1), bahia, delante, zanja])
+        for (let k = 0; k < 24; k++) {
+          const mundo = deTierra([...llena, mordida]),
+            giro = (k / 24) * 2 * Math.PI,
+            // More and more to the side: at the end, it only touches the edge.
+            lado = (k % 4) * 28,
+            [u, v] = [Math.cos(giro), Math.sin(giro)],
+            cy = mordida.puntos[0][1],
+            de = (s: number): Punto => [s * u * 260 - v * lado, cy + s * v * 260 + u * lado];
+          mundo.camino.set([{ puntos: recta(de(-1), de(1), 20) }]);
+          const [isla] = mundo.islas(),
+            [{ puntos, hoyos }] = isla.lomas;
+          // Without the ones that go down outside: nothing is before them.
+          const escaleras = mundo
+            .escaleras()
+            .filter((e) => {
+              const pie: Punto = [e.x + e.dx * 78, e.y + e.dy * 78];
+              return mordida === bahia || hoyos.some((h) => dentro(h, ...pie));
+            })
+            .map((e) => [e, escaleraALaVista(isla, e)] as const);
+          hay += escaleras.length;
+          const [con, sin] = [escaleras, []].map((algunas) => {
+            const g = new OffscreenCanvas(700, 420).getContext('2d')! as unknown as Lienzo;
+            g.setTransform(1, 0, 0, 1, 300, 230 - cy * K);
+            pintarIsla(g, isla, { bajo: nada, alto: nada, escaleras: algunas }, 1);
+            const techo = conHoyos(puntos, hoyos, ALTO);
+            // Only the tops are looked at, without their edges, and nearer than where the stairs begin.
+            if (mordida !== delante) {
+              g.globalCompositeOperation = 'destination-in';
+              g.fill(techo, 'evenodd');
+            }
+            g.globalCompositeOperation = 'destination-out';
+            // Of the pit that is near the front, all but what is seen through its mouth.
+            if (mordida === delante) g.fill(curva(pantalla(hoyos[0], ALTO)));
+            g.lineWidth = 4;
+            g.stroke(techo);
+            for (const [e] of escaleras)
+              g.fillRect(e.x - 120, -900, 240, 900 + (e.y + 26 + 16) * K - ALTO);
+            return g.getImageData(0, 0, 700, 420).data;
+          });
+          let otros = 0;
+          con.forEach((q, n) => (otros += +(q !== sin[n])));
+          expect(otros).toBe(0);
+        }
+      expect(hay).toBeGreaterThan(50);
+    });
+
+    it('are the same when a path went down to a pit little by little', async () => {
+      mundo = deTierra(conOtra);
+      pintura = await pintada(mundo);
+      const puntos = recta([150, -390], [190, 380], 30);
+      for (let k = 3; k <= puntos.length; k += 3) {
+        mundo.camino.set([{ puntos: puntos.slice(0, k) }]);
+        await alDia(pintura);
+      }
+      expect(mundo.escaleras().length).toBeGreaterThan(0);
+      await comprobar();
+    });
   });
 
   it('leave room for all the width of what changed, and no more than that', () => {

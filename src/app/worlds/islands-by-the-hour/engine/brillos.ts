@@ -1,7 +1,7 @@
 /* Everything that shines on its own, over the air: the lamps, the water, the dust and what flies at night. */
 import { computed } from '@angular/core';
 import { TAU } from '../../../drawings/pincel';
-import { nivelEn } from '../../floating-islands/engine/derivar';
+import { nivelEn, tapado } from '../../floating-islands/engine/derivar';
 import type { SeVe } from '../../floating-islands/engine/luz';
 import { K, enCampo, hash, islaEn } from '../../floating-islands/engine/suelo';
 import type { Lienzo } from '../../floating-islands/engine/tipos';
@@ -36,6 +36,8 @@ export function crearBrillos(
         const px = x + (hash(x, y, 420) - 0.5) * 40,
           py = y + (hash(x, y, 421) - 0.5) * 26;
         if (enCampo(mojado, px, py) < 14 || enCampo(suelo.tierra, px, py) < 6) continue;
+        // As low as the water, and not over the grass of the edge that is before it.
+        if (tapado(suelo, px, py, 8 + 16)) continue;
         const i = islaEn(islas, px, py);
         if (i >= 0)
           r.push({
