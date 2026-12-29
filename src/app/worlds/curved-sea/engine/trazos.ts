@@ -143,13 +143,17 @@ export function crearTrazos({ cam, P, ver }: Camara) {
     corta = true,
     sale = 0,
   ): void {
-    const caras: number[][] = [[], [], []],
+    // By tone, and those that touch each other in one strip: a slope has hundreds of faces.
+    const tiras: Tira[][] = [[], [], []],
       { u } = cam,
       hor = cam.hor - 0.002;
     for (const l of lazos) {
       deAlto(l, h0, h1, sale);
       const { X: x0, Y: y0, K: k0 } = abajo,
         { X: x1, Y: y1, K: k1, n } = arriba;
+      let ultima: Tira | null = null,
+        cual = -1,
+        previa = -1;
       for (let i = 0, k = 0; i < n; i++, k += 3) {
         const j = i + 1 < n ? i + 1 : 0;
         if (!k0[i] || !k0[j] || !k1[i] || !k1[j]) continue;
@@ -158,18 +162,27 @@ export function crearTrazos({ cam, P, ver }: Camara) {
         if (dx * (y0[i] - y1[i]) - dy * (x0[i] - x1[i]) <= 0) continue;
         if (corta && l.P[k] * u[0] + l.P[k + 1] * u[1] + l.P[k + 2] * u[2] < hor) continue;
         const lado = -dy / (Math.hypot(dx, dy) || 1),
-          q = caras[lado < -0.34 ? 0 : lado > 0.4 ? 2 : 1];
-        q.push(x0[i], y0[i], x0[j], y0[j], x1[j], y1[j], x1[i], y1[i]);
+          tono = lado < -0.34 ? 0 : lado > 0.4 ? 2 : 1,
+          gira = (x0[j] - x0[i]) * (y1[j] - y0[i]) - (x1[j] - x0[i]) * (y0[j] - y0[i]) > 0;
+        if (!ultima || previa !== i - 1 || cual !== tono || ultima.gira !== gira) {
+          ultima = { gira, pie: [x0[i], y0[i]], cima: [x1[i], y1[i]] };
+          tiras[(cual = tono)].push(ultima);
+        }
+        ultima.pie.push(x0[j], y0[j]);
+        ultima.cima.push(x1[j], y1[j]);
+        previa = i;
       }
     }
-    caras.forEach((q, k) => {
-      if (!q.length) return;
+    tiras.forEach((suyas, k) => {
+      if (!suyas.length) return;
       c.beginPath();
-      for (let i = 0; i < q.length; i += 8) cara(c, q, i);
-      c.fillStyle = c.strokeStyle = tonos[k];
-      c.lineWidth = 1;
+      for (const q of suyas) {
+        // Each tone goes a bit under the next one: a line around all of them would do it too, and cost as much again.
+        for (const l of [q.pie, q.cima]) estirar(l);
+        extender(c, q);
+      }
+      c.fillStyle = tonos[k];
       c.fill();
-      c.stroke();
     });
   }
 
@@ -275,14 +288,31 @@ function cortar(
   }
   return s;
 }
-/** All the faces turn the same way: two that overlap do not make a hole. */
-function cara(c: Lienzo, q: readonly number[], i: number): void {
-  const area =
-      (q[i + 2] - q[i]) * (q[i + 5] - q[i + 1]) - (q[i + 4] - q[i]) * (q[i + 3] - q[i + 1]),
-    [a, b] = area > 0 ? [2, 6] : [6, 2];
-  c.moveTo(q[i], q[i + 1]);
-  c.lineTo(q[i + a], q[i + a + 1]);
-  c.lineTo(q[i + 4], q[i + 5]);
-  c.lineTo(q[i + b], q[i + b + 1]);
+/** Faces of a slope, one beside the other: the places of its foot, the ones of its top, and which way they turn. */
+interface Tira {
+  readonly gira: boolean;
+  readonly pie: number[];
+  readonly cima: number[];
+}
+/** All of them turn the same way: two that overlap do not make a hole. */
+function extender(c: Lienzo, { gira, pie, cima }: Tira): void {
+  const [a, b] = gira ? [pie, cima] : [cima, pie];
+  c.moveTo(a[0], a[1]);
+  for (let i = 2; i < a.length; i += 2) c.lineTo(a[i], a[i + 1]);
+  for (let i = b.length - 2; i >= 0; i -= 2) c.lineTo(b[i], b[i + 1]);
   c.closePath();
+}
+/** Moves the two ends of a line out, less than a pixel. */
+function estirar(l: number[]): void {
+  const n = l.length;
+  for (const [i, j] of [
+    [0, 2],
+    [n - 2, n - 4],
+  ]) {
+    const x = l[i] - l[j],
+      y = l[i + 1] - l[j + 1],
+      e = 0.7 / (Math.hypot(x, y) || 1);
+    l[i] += x * e;
+    l[i + 1] += y * e;
+  }
 }

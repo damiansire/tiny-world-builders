@@ -210,17 +210,34 @@ export function crearPuentes(
       c.setTransform(1, 0, 0, 1, 0, 0);
       // Seen from the top of the hill, the near step is the highest one and what rises between two is hidden.
       const deArriba = punto(d, cam.u) > 0;
-      for (let v = PELDANOS - 1; v >= 0; v--) {
-        const i = deArriba ? PELDANOS - 1 - v : v,
+      const pasos = Array.from({ length: PELDANOS }, (_, v): Paso => {
+        const i = deArriba ? v : PELDANOS - 1 - v,
           a = en0(i),
           h = alto(i + 1),
           [q, z] = [en(a, w, h), en(a, -w, h)];
-        if (!deArriba) {
-          poligono(c, [en(a, w, alto(i)), en(a, -w, alto(i)), z, q]);
-          figura(c, '#b8987a', 2 * P.k);
+        return {
+          sube: deArriba ? null : [en(a, w, alto(i)), en(a, -w, alto(i)), z, q],
+          huella: [q, z, en(a + HUELLA + 1.2, -w, h), en(a + HUELLA + 1.2, w, h)],
+        };
+      });
+      // All of them at once when none hides a part of another. If not, one by one and the farthest first.
+      const juntos =
+        !deArriba &&
+        pasos.every(({ huella }, v) => !v || separadas(pasos[v - 1].huella, huella, 1.6 * P.k));
+      for (const suyos of juntos ? [pasos] : pasos.map((s) => [s])) {
+        for (const [caras, color, linea] of [
+          [suyos.flatMap(({ sube }) => (sube ? [sube] : [])), '#b8987a', 2],
+          [suyos.map(({ huella }) => huella), '#f4e2bb', 1.6],
+        ] as const) {
+          if (!caras.length) continue;
+          c.beginPath();
+          for (const [[x, y], ...resto] of caras) {
+            c.moveTo(x, y);
+            for (const p of resto) c.lineTo(...p);
+            c.closePath();
+          }
+          figura(c, color, linea * P.k);
         }
-        poligono(c, [q, z, en(a + HUELLA + 1.2, -w, h), en(a + HUELLA + 1.2, w, h)]);
-        figura(c, '#f4e2bb', 1.6 * P.k);
       }
       const lado = cercano(p, l) * w,
         canto = [en(PRIMERO, lado, h0)];
@@ -236,3 +253,16 @@ const entre = (a: Pixel, b: Pixel, t: number): [number, number] => [
   mezcla(a[0], b[0], t),
   mezcla(a[1], b[1], t),
 ];
+type Cara = readonly (readonly [x: number, y: number])[];
+interface Paso {
+  readonly sube: Cara | null;
+  readonly huella: Cara;
+}
+/** Whether all of a step is seen past the far edge of the one that is nearer, with room for the ink between them. */
+function separadas([q0, z0]: Cara, [cerca, , b, a]: Cara, tinta: number): boolean {
+  // The two edges are the same one, a bit apart: the far one of a step, and the near one of the next.
+  const lado = ([x, y]: readonly [number, number]): number =>
+    (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+  const otro = -Math.sign(lado(cerca)) / Math.hypot(b[0] - a[0], b[1] - a[1]);
+  return lado(q0) * otro > tinta && lado(z0) * otro > tinta;
+}
