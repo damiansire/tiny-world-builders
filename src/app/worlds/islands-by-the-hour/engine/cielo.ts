@@ -5,12 +5,13 @@
 import { limitar } from '../../../drawings/azar';
 import type { Camara } from '../../floating-islands/engine/camara';
 import { pintarLejana } from '../../floating-islands/engine/cielo';
-import type { Punto, Toque } from '../../floating-islands/engine/tipos';
+import type { Lienzo, Punto, Toque } from '../../floating-islands/engine/tipos';
 import { LADO, pintarLuna, pintarPlaneta, pintarSol } from './astros';
 import { css, mezclar } from './color';
 import type { Mundo } from './mundo';
 import { crearBancos, pintarBanco, pintarEstrellas } from './nubes';
-import { filo, modo, nuevoLienzo, type Talleres } from './talleres';
+import { repartir } from './pliegos';
+import { filos, modo, nuevoLienzo, type Corte, type Talleres } from './talleres';
 
 /** Islands that nobody can reach: their shape, their scale and where they are, from the middle of the window. */
 const LEJANAS: readonly (readonly [Toque[], e: number, x: number, y: number])[] = [
@@ -57,6 +58,26 @@ const LEJANAS: readonly (readonly [Toque[], e: number, x: number, y: number])[] 
 /** Where the sun goes down: the planet is beside it. */
 export const OCASO: Punto = [50, -292];
 
+/** A far island, and its place in the sheet. */
+interface Lejana extends Corte {
+  /** Where it is seen. */
+  readonly sx: number;
+  readonly sy: number;
+  readonly e: number;
+  readonly fase: number;
+  readonly cerca: number;
+  /** From the back to the front. */
+  readonly orden: number;
+  /** The sheet where it has the light of now. */
+  readonly g: Lienzo;
+}
+/** The far islands that share a canvas: to go to one for each of them costs as much as all their drawings. */
+interface HojaDeLejanas {
+  readonly alb: HTMLCanvasElement;
+  readonly g: Lienzo;
+  readonly suyas: readonly Lejana[];
+}
+
 export function crearCielo(
   lienzo: HTMLCanvasElement,
   camara: Camara,
@@ -85,6 +106,28 @@ export function crearCielo(
       };
     const estrellas = nuevo();
     pintarEstrellas(estrellas, W, H);
+    const lejanas = LEJANAS.map(([puntos, e, sx, sy], k) => ({
+        c: pintarLejana(puntos, k, e * (angosto ? 0.62 : 1) * q * Math.max(0.8, h / 900)),
+        orden: k,
+        sx,
+        sy,
+        e,
+        fase: k * 1.7,
+        cerca: 0.16 + e * 0.35,
+      })),
+      hojas = repartir(lejanas, (s) => s.c).map((r): HojaDeLejanas => {
+        const alb = nuevoLienzo(r.w, r.h),
+          g = nuevoLienzo(r.w, r.h).getContext('2d')!,
+          a = alb.getContext('2d')!;
+        return {
+          alb,
+          g,
+          suyas: r.sitios.map(({ que: { c, ...s }, x, y }) => {
+            a.drawImage(c, x, y);
+            return { ...s, x, y, w: c.width, h: c.height, g };
+          }),
+        };
+      });
     return {
       w,
       h,
@@ -96,20 +139,8 @@ export function crearCielo(
       estrellas,
       delante: nuevo(),
       bancos: crearBancos(W, H, angosto),
-      lejanas: LEJANAS.map(([puntos, e, x, y], k) => {
-        const c = pintarLejana(puntos, k, e * (angosto ? 0.62 : 1) * q * Math.max(0.8, h / 900));
-        return {
-          alb: c,
-          g: nuevoLienzo(c.width, c.height).getContext('2d')!,
-          x,
-          y,
-          e,
-          w: c.width / q,
-          h: c.height / q,
-          fase: k * 1.7,
-          cerca: 0.16 + e * 0.35,
-        };
-      }),
+      hojas,
+      lejanas: hojas.flatMap((r) => r.suyas).sort((a, b) => a.orden - b.orden),
     };
   }
 
@@ -127,7 +158,7 @@ export function crearCielo(
       [gx, gy] = enElCielo(OCASO);
     pintarPlaneta(g, l, [gx - R * 1.38, Math.max(R * 0.8, gy + R * 0.02)], R, sol);
     for (const b of f.bancos) pintarBanco(g, l, b, sol, H);
-    f.lejanas.forEach((s) => empanar(s, sol[0] / W - 0.5 - s.x / 2, f.q));
+    for (const r of f.hojas) empanar(r, sol[0] / W - 0.5, f.q);
 
     // Apart from the rest, because it goes with the sun when the view moves.
     const b = resplandor.getContext('2d')!,
@@ -145,30 +176,37 @@ export function crearCielo(
     else pintarSol(a, l);
   }
   /** A far island has the color of the air between us, and an edge towards the light. */
-  function empanar(
-    { alb, g, e, y }: ReturnType<typeof medir>['lejanas'][number],
-    haciaX: number,
-    q: number,
-  ): void {
+  function empanar({ alb, g, suyas }: HojaDeLejanas, solX: number, q: number): void {
     const l = mundo.luz(),
-      { width: w, height: h } = alb,
-      lejos = 0.9 - e * 0.5,
-      v = g.createLinearGradient(0, 0, 0, h),
-      n = Math.hypot(haciaX, 0.4);
-    v.addColorStop(0, css(l.lejos, lejos));
-    v.addColorStop(
-      1,
-      css(mezclar(l.lejos, l.cielo[y < 0 ? 1 : 2], 0.5), Math.min(1, lejos + 0.16)),
-    );
+      { width: W, height: H } = alb;
     modo(g, 'copy');
     g.drawImage(alb, 0, 0);
     modo(g, 'source-atop');
-    g.fillStyle = v;
-    g.fillRect(0, 0, w, h);
-    const hacia = [haciaX / n, -0.4 / n] as const,
-      borde = filo(talleres, 'filo', { c: alb, cw: w, ch: h }, w, h, hacia, 2.4 * q, css(l.filo));
+    for (const { e, sy, x, y, w, h } of suyas) {
+      const lejos = 0.9 - e * 0.5,
+        v = g.createLinearGradient(0, y, 0, y + h);
+      v.addColorStop(0, css(l.lejos, lejos));
+      v.addColorStop(
+        1,
+        css(mezclar(l.lejos, l.cielo[sy < 0 ? 1 : 2], 0.5), Math.min(1, lejos + 0.16)),
+      );
+      g.fillStyle = v;
+      g.fillRect(x, y, w, h);
+    }
+    const bordes = filos(
+      talleres.de('filo', W, H),
+      alb,
+      suyas.map(({ sx, x, y, w, h }) => {
+        const haciaX = solX - sx / 2,
+          grueso = (2.4 * q) / Math.hypot(haciaX, 0.4);
+        return { x, y, w, h, dx: -haciaX * grueso, dy: 0.4 * grueso };
+      }),
+      W,
+      H,
+      css(l.filo),
+    );
     modo(g, 'source-over', l.filoA * 0.7);
-    g.drawImage(borde, 0, 0, w, h, 0, 0, w, h);
+    g.drawImage(bordes, 0, 0, W, H, 0, 0, W, H);
   }
 
   return {
@@ -201,7 +239,7 @@ export function crearCielo(
       ].join();
       if (k === pintado) return;
       pintado = k;
-      const { W, H, cam0, e0, estrellas, delante, lejanas } = fondo,
+      const { W, H, q, cam0, e0, estrellas, delante, lejanas } = fondo,
         l = mundo.luz(),
         dx = cam.x - cam0.x,
         dy = cam.y - cam0.y,
@@ -233,10 +271,14 @@ export function crearCielo(
         const sube = t ? Math.sin(t * 0.35 + s.fase) * 4 : 0;
         cc.drawImage(
           s.g.canvas,
-          w / 2 + ((s.x * w) / 2) * z - dx * s.cerca - (s.w * z) / 2,
-          h / 2 + s.y * h * z - dy * s.cerca - (s.h * z) / 2 + sube,
-          s.w * z,
-          s.h * z,
+          s.x,
+          s.y,
+          s.w,
+          s.h,
+          w / 2 + ((s.sx * w) / 2) * z - dx * s.cerca - (s.w * z) / q / 2,
+          h / 2 + s.sy * h * z - dy * s.cerca - (s.h * z) / q / 2 + sube,
+          (s.w * z) / q,
+          (s.h * z) / q,
         );
       }
     },

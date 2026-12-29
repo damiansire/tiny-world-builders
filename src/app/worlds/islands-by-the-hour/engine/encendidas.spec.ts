@@ -22,7 +22,7 @@ const camara = {
 } as unknown as Camara;
 
 /** All that lights the islands, as in the page. The lamps of `mas` are there besides the ones of the world. */
-function nueva(mundo: Mundo, mas: readonly Faro[] = []) {
+function nueva(mundo: Mundo, mas: readonly Faro[] = [], desde = camara) {
   const cosas = crearCosas(mundo),
     pintura = crearPintura(
       mundo,
@@ -35,12 +35,15 @@ function nueva(mundo: Mundo, mas: readonly Faro[] = []) {
     talleres = crearTalleres(),
     estampas = crearEstampas(mundo, talleres),
     faros = crearFaros(mundo, cosas),
-    islas = crearEncendidas(mundo, talleres, estampas, (o) => retratos.de(o), camara);
+    islas = crearEncendidas(mundo, talleres, estampas, (o) => retratos.de(o), desde);
   pintura.escala(0.5);
   estampas.escala(0.5);
-  const avanzar = (pintadas: readonly Pintada[]): void => {
+  const avanzar = (
+    pintadas: readonly Pintada[],
+    cuantas: Parameters<typeof islas.avanzar>[4] = 'todas',
+  ): void => {
     const todos = faros().map((suyos, i) => [...suyos, ...mas.filter((f) => f.i === i)]);
-    islas.avanzar(pintadas, cosas(), todos, true, true);
+    islas.avanzar(pintadas, cosas(), todos, true, cuantas);
   };
   let veces = 1e6;
   return {
@@ -51,10 +54,23 @@ function nueva(mundo: Mundo, mas: readonly Faro[] = []) {
       estampas.cuadro(1000);
       avanzar(pintura.pintadas());
     },
+    escala(e: number): void {
+      pintura.escala(e);
+      estampas.escala(e);
+    },
     /** All the ground, when nobody has lit yet the things that stand on it. */
     soloElSuelo(): void {
       estampas.cuadro(10);
       avanzar(pintura.pintadas());
+    },
+    /** One frame in which the ground has its turn, or not: the places of the islands that were lit in it. */
+    turno(suyo = true): number[] {
+      const antes = this.hojas();
+      pintura.avanzar(Infinity, 0, 0);
+      estampas.cuadro(10);
+      estampas.alDia(suyo ? 'ninguna' : 'algunas');
+      avanzar(pintura.pintadas(), suyo ? 'algunas' : 'ninguna');
+      return this.hojas().flatMap((h, i) => (h === antes[i] ? [] : [i]));
     },
     /** Lights again a box of each island, as if something had been painted there. */
     alumbrar(cajaDe: (de: Hoja) => Caja): void {
@@ -181,6 +197,73 @@ describe('the light of the islands', () => {
     await comprobar();
   });
 
+  it('gives the first turns to the islands that are seen', async () => {
+    const mundo = crearMundo(),
+      lejos = nueva(mundo);
+    creadas.push(lejos);
+    await lejos.alDia();
+    const LADO_DE_LA_VISTA = 300,
+      sitios = lejos.hojas().map(({ x, y, w, h }) => ({ x: x + w / 2, y: y + h / 2, w, h })),
+      /** The ones that are at less than this from a view with its middle there. */
+      cercaDe = (cam: { x: number; y: number }, ladea: number, sube: number): boolean[] =>
+        sitios.map(
+          (s) =>
+            Math.abs(s.x - cam.x) < (s.w + LADO_DE_LA_VISTA) / 2 + ladea &&
+            Math.abs(s.y - cam.y) < (s.h + LADO_DE_LA_VISTA) / 2 + sube,
+        );
+    // A place from where some are seen, and another one is just out of the view, but it is lit too.
+    const cam = Array.from({ length: 900 }, (_, k) => ({
+      x: ((k % 30) - 15) * 100,
+      y: (Math.floor(k / 30) - 15) * 100,
+      e: 1,
+    })).find((c) => {
+      const vistas = cercaDe(c, 9, 319),
+        alLado = cercaDe(c, 158, 418);
+      return vistas.includes(true) && alLado.some((si, i) => si && !cercaDe(c, 12, 322)[i]);
+    })!;
+    const todo = nueva(mundo, [], {
+        cam,
+        tamano: () => ({ w: LADO_DE_LA_VISTA, h: LADO_DE_LA_VISTA }),
+      } as unknown as Camara),
+      vistas = cercaDe(cam, 10, 320);
+    creadas.push(todo);
+    // The one at the side was seen a moment ago.
+    await todo.alDia();
+    for (let k = 1; k <= 12; k++) {
+      mundo.hora.set(17 + k / 20);
+      const ahora = todo.turno();
+      expect(ahora.length).toBeGreaterThan(0);
+      expect(ahora.filter((i) => !vistas[i])).toEqual([]);
+    }
+  });
+
+  it('has on its terraces the shadow of what stands on them', async () => {
+    const mundo = crearMundo();
+    mundo.hora.set(17);
+    const i = mundo.islas().findIndex((s) => s.lomas.length),
+      { x0, y0, x1, y1 } = mundo.islas()[i].lomas[0].caja,
+      sin = nueva(mundo);
+    creadas.push(sin);
+    await sin.alDia();
+    const vacia = sin.hojas()[i].c,
+      copia = new OffscreenCanvas(vacia.width, vacia.height);
+    copia.getContext('2d')!.drawImage(vacia, 0, 0);
+    mundo.casas.update((l) => [
+      ...l,
+      { c: 902, x: (x0 + x1) / 2, y: (y0 + y1) / 2, ancho: 90, pisos: 2, estilo: 'taller' },
+    ]);
+    await sin.alDia();
+    const { c, cw, ch } = sin.hojas()[i],
+      [a, b] = [copia, c].map((q) => {
+        const g = new OffscreenCanvas(cw, ch).getContext('2d')!;
+        g.drawImage(q, 0, 0);
+        return g.getImageData(0, 0, cw, ch).data;
+      });
+    // Darker, and not of another color only: the ground around a new house can change too.
+    const oscuros = a.filter((v, k) => k % 4 === 0 && v - b[k] > 25).length;
+    expect(oscuros).toBeGreaterThan(300);
+  });
+
   it('has in its water the light of now, also when the things are late', async () => {
     const mundo = crearMundo(),
       todo = nueva(mundo),
@@ -190,6 +273,59 @@ describe('the light of the islands', () => {
     await todo.alDia();
     mundo.hora.set(20.5);
     todo.soloElSuelo();
+    await deCero.alDia();
+    expect(distintos(todo, deCero)).toBe(0);
+  });
+
+  it('leaves nothing of a bigger island beside a smaller one', async () => {
+    const todo = nueva(crearMundo());
+    creadas.push(todo);
+    await todo.alDia();
+    const antes = todo.hojas().map(({ c }) => c);
+    // Seen from a bit further away: it is lit on the same canvas.
+    todo.escala(0.45);
+    await todo.alDia();
+    const hojas = todo.hojas();
+    expect(hojas.some(({ c }, i) => c === antes[i])).toBe(true);
+    let restos = 0;
+    for (const { c, cw, ch } of hojas) {
+      const g = c.getContext('2d')!;
+      // When it is stamped moved or bigger, the pixels beside its edge are looked at too.
+      for (const d of [g.getImageData(cw, 0, 1, ch + 1).data, g.getImageData(0, ch, cw, 1).data])
+        restos += d.filter((v, k) => k % 4 === 3 && v > 0).length;
+    }
+    expect(restos).toBe(0);
+  });
+
+  it('gives each island its turn while the hour does not stop', async () => {
+    const mundo = crearMundo(),
+      todo = nueva(mundo);
+    creadas.push(todo);
+    mundo.hora.set(17);
+    await todo.alDia();
+    const mide = todo.hojas().map(({ cw, ch }) => cw * ch),
+      espera = mide.map(() => 0);
+    expect(mide.length).toBeGreaterThan(3);
+    for (let k = 1; k <= 24; k++) {
+      mundo.hora.set(17 + k / 20);
+      expect(todo.turno(false)).toEqual([]);
+      const ahora = todo.turno();
+      expect(ahora.length).toBeGreaterThan(0);
+      expect(ahora.reduce((s, i) => s + mide[i], 0)).toBeLessThanOrEqual(Math.max(...mide));
+      espera.forEach((n, i) => (espera[i] = ahora.includes(i) ? 0 : n + 1));
+      expect(Math.max(...espera)).toBeLessThan(mide.length);
+    }
+    // What the hand does, waits for nobody.
+    const grande = mide.indexOf(Math.max(...mide)),
+      [x, y] = mundo.islas()[grande].centro;
+    mundo.camino.update((l) => [...l, { puntos: recta([x - 200, y + 70], [x + 220, y - 90], 20) }]);
+    await new Promise((ok) => setTimeout(ok));
+    expect(todo.turno(false)).toContain(grande);
+    // It stops, and soon all of them have the light of now.
+    await vi.waitUntil(() => !todo.turno().length);
+    expect(todo.turno()).toEqual([]);
+    const deCero = nueva(mundo);
+    creadas.push(deCero);
     await deCero.alDia();
     expect(distintos(todo, deCero)).toBe(0);
   });

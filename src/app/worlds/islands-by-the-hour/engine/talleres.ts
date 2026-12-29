@@ -84,27 +84,26 @@ export function dentroDe(g: Lienzo, corte: Corte | null, f: () => void): void {
 }
 
 /** A picture, and how much of its canvas it takes. */
-export interface Cuadro {
+interface Cuadro {
   readonly c: HTMLCanvasElement;
   readonly cw: number;
   readonly ch: number;
 }
 /**
- * The edge that looks at the light: the shape, without the same shape a little further from the light. In the
- * corner of its workshop, `w` by `h`.
+ * The edge of an island that looks at the light: the shape, without the same shape a little further from the light.
+ * In the corner of its workshop, `w` by `h`, and only in that box of it.
  */
 export function filo(
   talleres: Talleres,
-  cual: 'filo' | 'luz',
   { c, cw, ch }: Cuadro,
   w: number,
   h: number,
   [hx, hy]: readonly [number, number],
   grueso: number,
   color: string,
-  corte: Corte | null = null,
+  corte: Corte,
 ): HTMLCanvasElement {
-  const g = talleres.de(cual, w, h);
+  const g = talleres.de('luz', w, h);
   dentroDe(g, corte, () => {
     g.drawImage(c, 0, 0, cw, ch, 0, 0, w, h);
     modo(g, 'destination-out');

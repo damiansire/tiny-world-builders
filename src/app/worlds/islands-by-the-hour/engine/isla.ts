@@ -13,7 +13,7 @@ import { haciaLaLuz } from './alumbrar';
 import { BLANCO, css, mezclar } from './color';
 import type { Faro } from './faros';
 import type { Mundo } from './mundo';
-import { dentroDe, filo, modo, type Corte, type Talleres } from './talleres';
+import { dentroDe, deUnColor, filo, modo, type Corte, type Talleres } from './talleres';
 
 /** Something that stands on the island. Its shadow is its own picture, lying on the ground. */
 export interface ConSombra {
@@ -108,6 +108,26 @@ export function crearLuzDeIsla(mundo: Mundo, talleres: Talleres) {
     }
   }
 
+  /** The shadows on the ground of one level. All in one color: two that cross are not darker than one. */
+  function sombrasDe(
+    p: Pintada,
+    a: Hoja,
+    vista: (g: Lienzo) => void,
+    z: number,
+    cosas: readonly ConSombra[],
+    zona: Caja | null,
+    corte: Corte,
+  ): HTMLCanvasElement {
+    const W = Math.ceil(a.cw / 2),
+      H = Math.ceil(a.ch / 2),
+      q = talleres.de('sombras', W, H);
+    dentroDe(q, corte, () => {
+      vista(q);
+      tender(q, p.isla, cosas, z, zona);
+      deUnColor(q, css(mundo.luz().sombra), W, H);
+    });
+    return q.canvas;
+  }
   /** The light on the ground of one level, with its shadows and its pools of light. */
   function echar(
     g: Lienzo,
@@ -116,26 +136,15 @@ export function crearLuzDeIsla(mundo: Mundo, talleres: Talleres) {
     vista: (g: Lienzo) => void,
     recorte: Path2D,
     z: number,
-    cosas: readonly ConSombra[],
+    sombras: HTMLCanvasElement,
     faros: readonly Faro[],
     zona: Caja | null,
-    corte: Corte | null,
   ): void {
     const l = mundo.luz(),
       [ax, ay] = mundo.foco(),
       noche = mundo.oscuro(),
       W = Math.ceil(a.cw / 2),
-      H = Math.ceil(a.ch / 2),
-      q = talleres.de('sombras', W, H);
-    dentroDe(q, corte, () => {
-      vista(q);
-      tender(q, p.isla, cosas, z, zona);
-      // All of them at once in one color: two shadows that cross are not darker than one.
-      modo(q, 'source-in');
-      q.setTransform(1, 0, 0, 1, 0, 0);
-      q.fillStyle = css(l.sombra);
-      q.fillRect(0, 0, W, H);
-    });
+      H = Math.ceil(a.ch / 2);
 
     g.save();
     g.clip(recorte, 'evenodd');
@@ -154,7 +163,7 @@ export function crearLuzDeIsla(mundo: Mundo, talleres: Talleres) {
     }
     g.globalAlpha = l.sombraA;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.drawImage(q.canvas, 0, 0, W, H, 0, 0, W, H);
+    g.drawImage(sombras, 0, 0, W, H, 0, 0, W, H);
     vista(g);
     g.globalAlpha = 1;
     if (noche > 0.05)
@@ -185,9 +194,11 @@ export function crearLuzDeIsla(mundo: Mundo, talleres: Talleres) {
       r = e / 2,
       W = Math.ceil(a.cw / 2),
       H = Math.ceil(a.ch / 2),
-      corte = zona && enPixeles(zona, a.x, a.y, r),
+      // Some layers take all of the canvas, and it can be the one of a bigger island.
+      entera = { x: 0, y: 0, w: W, h: H },
+      corte = zona ? enPixeles(zona, a.x, a.y, r) : entera,
       // The light is stretched to twice its size: at the edge, each pixel looks at the ones beside.
-      deLuz = zona && enPixeles(zona, a.x, a.y, r, 2),
+      deLuz = zona ? enPixeles(zona, a.x, a.y, r, 2) : entera,
       // All of that is painted again, and it is a bit more than the box: what only touches that bit is painted too.
       mira = zona && conMargen(zona, 8 / e),
       // In the middle of the grass there is no edge to shine.
@@ -202,18 +213,26 @@ export function crearLuzDeIsla(mundo: Mundo, talleres: Talleres) {
       roca.addColorStop(1, css(l.roca[1]));
       g.fillStyle = roca;
       g.fillRect(a.x, a.y, a.w, a.h);
-      echar(g, p, a, vista, formas.suelo, 0, cosas, faros, mira, deLuz);
+      const en = (z: number) => sombrasDe(p, a, vista, z, cosas, mira, deLuz);
+      echar(g, p, a, vista, formas.suelo, 0, en(0), faros, mira);
+      let arriba: HTMLCanvasElement | null = null;
       formas.lomas.forEach(({ techo, pared }, n) => {
         const { x0, y0, x1, y1 } = isla.lomas[n].caja;
         if (mira && !seTocan(mira, { x0, y0: y0 * K - ALTO, x1, y1: y1 * K })) return;
         g.fillStyle = css(mezclar(l.roca[0], l.roca[1], 0.62));
         for (const q of pared) g.fill(q);
-        echar(g, p, a, vista, techo, ALTO, cosas, faros, mira, deLuz);
+        // The same ones for all the terraces.
+        arriba ??= en(ALTO);
+        echar(g, p, a, vista, techo, ALTO, arriba, faros, mira);
       });
     });
 
     const aLoGrande = (q: HTMLCanvasElement) => c.drawImage(q, 0, 0, W, H, 0, 0, W * 2, H * 2);
-    dentroDe(c, corte && { x: corte.x * 2, y: corte.y * 2, w: corte.w * 2, h: corte.h * 2 }, () => {
+    // The canvas can be the one that it had when it was bigger. The pixels beside its edge are looked at when it is
+    // stamped, so nothing of before can be left there.
+    const aire = zona ? 0 : 2,
+      { x, y, w, h } = corte;
+    dentroDe(c, { x: x * 2, y: y * 2, w: w * 2 + aire, h: h * 2 + aire }, () => {
       c.setTransform(1, 0, 0, 1, 0, 0);
       modo(c, 'copy');
       c.drawImage(a.c, 0, 0);
@@ -227,7 +246,7 @@ export function crearLuzDeIsla(mundo: Mundo, talleres: Talleres) {
           [3.4, 'lighter', 0.8],
           [20, 'screen', 0.3],
         ] as const) {
-          const borde = filo(talleres, 'luz', a, W, H, hacia, grueso * r, css(l.borde), deLuz);
+          const borde = filo(talleres, a, W, H, hacia, grueso * r, css(l.borde), deLuz);
           modo(c, como, l.bordeA * fuerza);
           aLoGrande(borde);
         }

@@ -22,7 +22,7 @@ import { crearBrillos } from './brillos';
 import { OCASO, crearCielo } from './cielo';
 import { BLANCO, css, mezclar, por, type Color } from './color';
 import { crearEncendidas } from './encendidas';
-import { crearEstampas } from './estampas';
+import { crearEstampas, type Cuantas } from './estampas';
 import { crearFaros, crearHalos } from './faros';
 import { crearAspecto } from './gente';
 import type { LuzDelDia } from './horas';
@@ -35,6 +35,9 @@ const POSTE: Retrato = { clave: 'poste', caja: [-8, -98, 8, 6], dibujar: dibujar
 const LEJOS_DEL_SOL = SUELTAS.map(([x, sy, r]) =>
   Math.hypot(x - OCASO[0], sy - OCASO[1]) < 100 ? ([330, -455, r] as const) : ([x, sy, r] as const),
 );
+type Turno = 'cielo' | 'aire' | 'cosas' | 'suelo';
+/** While the hour moves, each frame has only one of them: all in the same one is more than what a phone can do. */
+const RONDA: readonly Turno[] = ['cosas', 'cielo', 'suelo', 'aire'];
 /** While the hand builds, what stops the beams is looked at again after so many frames. */
 const DESCANSO = 6;
 
@@ -59,7 +62,7 @@ export function crearLuz(
   let crudo = false,
     delCielo = -1,
     delAire = -1,
-    leTocaAlAire = false,
+    ronda = 0,
     tapado: unknown = null,
     completos = false,
     descansa = 0;
@@ -98,17 +101,23 @@ export function crearLuz(
       delAire = -1;
       tapar();
     }
-    // While the hand moves the hour, the sky and the air take turns: both in the same frame would be too long.
-    const ambos = !todo && delCielo !== ahora && delAire !== ahora;
-    if (delCielo !== ahora && !(ambos && leTocaAlAire)) {
+    const falta = {
+      cielo: delCielo !== ahora,
+      aire: delAire !== ahora,
+      cosas: true,
+      suelo: true,
+    };
+    do ronda = (ronda + 1) % RONDA.length;
+    while (!falta[RONDA[ronda]]);
+    const toca = (k: Turno): boolean => todo || RONDA[ronda] === k;
+    if (falta.cielo && toca('cielo')) {
       delCielo = ahora;
       fondo.repintar();
     }
-    if (delAire !== ahora && !(ambos && !leTocaAlAire)) {
+    if (falta.aire && toca('aire')) {
       delAire = ahora;
       aire.preparar();
     }
-    if (ambos) leTocaAlAire = !leTocaAlAire;
     // Nothing has its light yet: all together, or each thing would go alone through all the canvases.
     if (todo)
       estampas.preparar(
@@ -119,8 +128,9 @@ export function crearLuz(
             return r ? [[r, o.x] as const] : [];
           }),
       );
-    estampas.alDia(todo ? 'todas' : 'algunas');
-    islas.avanzar(pintadas(), cosas(), faros(), completos, todo);
+    const cuantas = (k: Turno): Cuantas => (todo ? 'todas' : toca(k) ? 'algunas' : 'ninguna');
+    estampas.alDia(cuantas('cosas'));
+    islas.avanzar(pintadas(), cosas(), faros(), completos, cuantas('suelo'));
   }
 
   /** The bulbs of a string, that shine when it gets dark. */

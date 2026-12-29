@@ -253,7 +253,10 @@ export function crearEstampas(mundo: Mundo, talleres: Talleres) {
   };
   return {
     ...estampas,
-    /** Its own colors, to make its shadow or to stop the light. */
+    /**
+     * Its own colors, to make its shadow or to stop the light. Only for this frame: after a zoom, the ones of the
+     * scale before lose their canvas in the next one.
+     */
     sinLuz: (r: Retrato): Estampa => ficha(r),
     preparar: (cosas: readonly Pedida[]): void => preparar(cosas, 'todas'),
     /** Once in each frame, before anything is drawn: what was seen in the one before is seen again. */

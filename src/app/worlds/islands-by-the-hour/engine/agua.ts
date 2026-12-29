@@ -176,9 +176,8 @@ export function crearAgua(mundo: Mundo, talleres: Talleres) {
       if (!donde) continue;
       const { c: mascara, x, y, e } = donde,
         { width: cw, height: ch } = mascara,
-        corte = zona && enPixeles(zona, x, y, e, 2);
-      if (corte && (corte.x > cw || corte.y > ch || corte.x + corte.w < 0 || corte.y + corte.h < 0))
-        continue;
+        corte = zona ? enPixeles(zona, x, y, e, 2) : { x: 0, y: 0, w: cw, h: ch };
+      if (corte.x > cw || corte.y > ch || corte.x + corte.w < 0 || corte.y + corte.h < 0) continue;
       const q = talleres.de('sombras', cw, ch);
       dentroDe(q, corte, () => {
         q.setTransform(e, 0, 0, e, -x * e, (BAJA - y) * e);
