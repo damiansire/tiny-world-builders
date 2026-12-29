@@ -276,6 +276,9 @@ there, the bridges included.
 - Smoke, drops and sparkles are pictures or one path for all of them, never a path for each one. Far islands take one
   of 2 or 4 points of their lines. Close the pictures that nobody has looked at for some seconds.
 - With nothing in the hand and the ship at rest, half of the frames are enough for the wind.
+- **A pull of the land only works out again what is near it.** Keep the islands that did not change as the same objects,
+  and next to each plant and path, the ones that are around it: with the same ones, it is the same. And what is worked
+  out and comes out equal, as a house on its level, is the old object, or all that depends on it is made again.
 - `devicePixelRatio`, 2 at most. With `prefers-reduced-motion` the sea stays still, the eye arrives at once and the
   ground does not bounce.
 

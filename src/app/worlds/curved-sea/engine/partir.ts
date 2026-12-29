@@ -2,7 +2,7 @@
 import { escalon } from '../../../drawings/pincel';
 import { alRas, cruz, hacia, ir, lejos, mas, medio, mezcla, por, type V3 } from './esfera';
 import { crearNombres } from './nombres';
-import { ALTURA, nivelEn } from './suelo';
+import { ALTURA, iguales, nivelEn, ruedoDe, vecinas, type Ruedo } from './suelo';
 import type { Banda, Escalera, Isla, Paso, SobreAgua, Tramos, Trazo } from './tipos';
 
 /** Half of a path, in units. */
@@ -162,13 +162,23 @@ function partirUno(pts: readonly V3[], tiras: readonly Tira[], islas: readonly I
   return parte;
 }
 
-/** Only the paths that are new are cut again, while the ground is the same. */
+/** A path looks at the ground as far as its own edge, and between two of its places. This is well over both. */
+const MIRA = 90;
+/** Only the paths that are new are cut again, and the ones on a ground that changed. */
 export function crearPartir(): (camino: readonly Trazo[], islas: readonly Isla[]) => Tramos {
   const nombrar = crearNombres();
-  let suelo: readonly Isla[] | null = null,
-    hechos = new Map<Trazo, Parte>();
+  let hechos = new Map<Trazo, Parte>(),
+    suelos = new Map<Trazo, readonly Isla[]>();
+  const ruedos = new WeakMap<Trazo, Ruedo>();
+  function ruedo(t: Trazo): Ruedo {
+    let q = ruedos.get(t);
+    if (!q) ruedos.set(t, (q = ruedoDe(t.pts)));
+    return q;
+  }
   return (camino, islas) => {
-    const antes = suelo === islas ? hechos : new Map<Trazo, Parte>(),
+    const cerca = vecinas(islas, MIRA),
+      pisan = new Map(camino.map((t) => [t, cerca(ruedo(t))])),
+      antes = new Map([...hechos].filter(([t]) => iguales(suelos.get(t)!, pisan.get(t) ?? []))),
       eran = new Map([...hechos].map(([t, { tiras }]) => [t.id, tiras.map((q) => q.nombre)])),
       usados = new Set(
         camino.flatMap((t) => antes.get(t)?.tiras.map(({ nombre }) => nombre) ?? []),
@@ -203,7 +213,7 @@ export function crearPartir(): (camino: readonly Trazo[], islas: readonly Isla[]
         ),
       ]),
     );
-    suelo = islas;
+    suelos = pisan;
     hechos = new Map(camino.map((t) => [t, antes.get(t) ?? partidos.get(t)!]));
     const partes = [...hechos.values()];
     return {

@@ -82,9 +82,19 @@ function enLaIsla(
 /** An island is only covered again when something on it changed. */
 export function crearEsparcir(): (islas: readonly Isla[], hay: Ocupado) => readonly Detalle[] {
   const hechas = new WeakMap<Isla, { readonly firma: string; readonly lista: Detalle[] }>();
+  let antes: Ocupado | null = null;
   return (islas, hay) => {
-    const plantas = crearIndice(hay.plantas, (s) => s.p);
+    const plantas = crearIndice(hay.plantas, (s) => s.p),
+      // Nothing was put anywhere: only the island that is another one has to be looked at.
+      igual =
+        antes?.camino === hay.camino &&
+        antes.casas === hay.casas &&
+        antes.plantas === hay.plantas &&
+        antes.plazas === hay.plazas;
+    antes = hay;
     return islas.flatMap((i) => {
+      const vieja = hechas.get(i);
+      if (igual && vieja) return vieja.lista;
       const suyos = <T>(de: readonly T[], p: (t: T) => V3, id: (t: T) => string | number) =>
         de.filter((t) => estaEn(p(t), i)).map(id);
       const firma = [
@@ -95,8 +105,7 @@ export function crearEsparcir(): (islas: readonly Isla[], hay: Ocupado) => reado
         ...suyos(hay.plantas, (s) => s.p, (s) => s.id),
         ...suyos(hay.plazas, (z) => z.p, (z) => z.id + z.brazos),
       ].join(); // prettier-ignore
-      const ya = hechas.get(i);
-      if (ya?.firma === firma) return ya.lista;
+      if (vieja?.firma === firma) return vieja.lista;
       const lista = enLaIsla(hay.mojones.get(i) ?? [], hay, plantas);
       hechas.set(i, { firma, lista });
       return lista;

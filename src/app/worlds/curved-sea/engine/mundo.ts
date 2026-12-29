@@ -3,21 +3,12 @@
  * appears by itself, the notice on the screen shows its line of this file.
  */
 import { computed, signal } from '@angular/core';
-import {
-  aLaPuerta,
-  apoyar,
-  brotes,
-  encuentros,
-  huellas,
-  luces,
-  quienVive,
-  torres,
-  vecindario,
-} from './derivar';
+import { aLaPuerta, huellas, luces, quienVive, torres, vecindario } from './derivar';
 import { crearEsparcir, crearMojones } from './esparcir';
 import { INICIO } from './inicio';
 import { crearLevantar } from './levantar';
 import { crearPartir } from './partir';
+import { crearApoyar, crearBrotes, crearEncuentros } from './recordar';
 import type { Escrito } from './tipos';
 
 export type Mundo = ReturnType<typeof crearMundo>;
@@ -29,8 +20,11 @@ export function crearMundo(inicio: Escrito = INICIO) {
   const camino = signal(inicio.camino);
   const semillas = signal(inicio.semillas);
 
-  // --- What comes out of it. These four remember what did not change ------------------
+  // --- What comes out of it. These seven remember what did not change -----------------
   const levantar = crearLevantar(),
+    brotes = crearBrotes(),
+    apoyar = crearApoyar(),
+    encuentros = crearEncuentros(),
     partir = crearPartir(),
     medir = crearMojones(),
     esparcir = crearEsparcir();
