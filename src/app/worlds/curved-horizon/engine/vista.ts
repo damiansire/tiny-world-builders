@@ -55,7 +55,7 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
   const lienzo = capas[3];
 
   const camara = crearCamara(),
-    { cam, P, en, bordeEn, seVe } = camara,
+    { cam, bordeEn, seVe, proyectado } = camara,
     contornos = crearContornos(),
     tiempos = crearTiempos(),
     plano = crearPlano(camara),
@@ -94,47 +94,89 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
     vista = -1,
     pintado: unknown = null,
     obras = 0,
-    brotaba = false,
-    enReposo = 0;
+    brotaba = false;
 
-  // --- A terrace that does not change is a picture until the camera moves -----------------------------
-  const fotos = new Map<Pieza, Foto | null>(),
-    libres: HTMLCanvasElement[] = [];
-  function olvidarFotos(): void {
-    for (const f of fotos.values()) if (f) libres.push(f.lienzo);
-    fotos.clear();
+  // --- What was painted and is as it was, is not painted again ----------------------------------------
+  /** A piece of ground while the camera is still, by its outline. */
+  interface Quieta {
+    /** All that decides how it looks. */
+    readonly partes: readonly unknown[];
+    /** For how many frames it has been like that, and its picture when it is worth to have one. */
+    cuadros: number;
+    foto?: Foto | null;
   }
-  function sacarFoto(z: Pieza, g: Relieve): Foto | null {
+  let quietas = new Map<readonly Lazo[], Quieta>(),
+    delLlano: readonly unknown[] = [];
+  const libres: HTMLCanvasElement[] = [];
+  const iguales = (a: readonly unknown[], b: readonly unknown[]): boolean =>
+    a.length === b.length && a.every((x, k) => x === b[k]);
+  function soltar({ foto }: Quieta): void {
+    if (foto) libres.push(foto.lienzo);
+  }
+  function olvidarFotos(): void {
+    quietas.forEach(soltar);
+    quietas.clear();
+    delLlano = [];
+  }
+  /** The box where a terrace is seen, in pixels of the canvas. */
+  function cajaDe(z: Pieza): readonly [x0: number, y0: number, x1: number, y1: number] {
     const dpr = plano.dpr(),
       m = 60 * cam.S;
     let [x0, x1, y0, y1] = [1e9, -1e9, 1e9, -1e9];
     for (const l of z.borde)
-      for (let k = 0; k < l.n; k++)
-        for (const h of [z.nivel, z.nivel - 1]) {
-          en(l.u[k], l.v[k], h * ALZA, true);
-          x0 = Math.min(x0, P.x);
-          x1 = Math.max(x1, P.x);
-          y0 = Math.min(y0, P.y);
-          y1 = Math.max(y1, P.y);
+      for (const h of [z.nivel, z.nivel - 1]) {
+        const { x, y } = proyectado(l, h * ALZA);
+        for (let k = 0; k < l.n; k++) {
+          x0 = Math.min(x0, x[k]);
+          x1 = Math.max(x1, x[k]);
+          y0 = Math.min(y0, y[k]);
+          y1 = Math.max(y1, y[k]);
         }
-    x0 = Math.max(0, Math.floor((x0 - m) * dpr));
-    y0 = Math.max(0, Math.floor((y0 - m) * dpr));
-    x1 = Math.min(lienzo.width, Math.ceil((x1 + m) * dpr));
-    y1 = Math.min(lienzo.height, Math.ceil((y1 + m) * dpr));
+      }
+    return [
+      Math.max(0, Math.floor((x0 - m) * dpr)),
+      Math.max(0, Math.floor((y0 - m) * dpr)),
+      Math.min(lienzo.width, Math.ceil((x1 + m) * dpr)),
+      Math.min(lienzo.height, Math.ceil((y1 + m) * dpr)),
+    ];
+  }
+  function partesDe(z: Pieza, g: Relieve): readonly unknown[] {
+    const dpr = plano.dpr(),
+      [x0, y0, x1, y1] = z.nivel ? cajaDe(z) : [0, 0, lienzo.width, lienzo.height];
+    return [sombras.firmaEn(x0 / dpr, y0 / dpr, x1 / dpr, y1 / dpr), ...suelo.partes(z, g)];
+  }
+  /** The camera did not move: which terraces are as they were. */
+  function revisar(g: Relieve, cambia: boolean): void {
+    const antes = quietas;
+    quietas = new Map();
+    for (const z of g.terrazas) {
+      if (!z.borde.some((l) => seVe(l))) continue;
+      let q = antes.get(z.borde);
+      if (!q || cambia) {
+        const partes = partesDe(z, g);
+        if (!q || !iguales(partes, q.partes)) q = { partes, cuadros: 0 };
+      }
+      q.cuadros++;
+      quietas.set(z.borde, q);
+    }
+    for (const [borde, q] of antes) if (quietas.get(borde) !== q) soltar(q);
+  }
+  function sacarFoto(z: Pieza, g: Relieve): Foto | null {
+    const [x0, y0, x1, y1] = cajaDe(z);
     if (x1 <= x0 || y1 <= y0) return null;
     const foto = libres.pop() ?? document.createElement('canvas');
     foto.width = x1 - x0;
     foto.height = y1 - y0;
-    plano.desde(x0, y0, () => terrazas.pintar(foto.getContext('2d')!, z, g));
+    plano.desde(x0, y0, () => terrazas.pintar(foto.getContext('2d')!, z, g, true));
     return { lienzo: foto, x: x0, y: y0 };
   }
   function terraza(z: Pieza, g: Relieve): void {
-    if (enReposo > 1 && !fotos.has(z)) fotos.set(z, sacarFoto(z, g));
-    const f = fotos.get(z);
-    if (f) {
+    const q = quietas.get(z.borde);
+    if (q && q.cuadros > 2 && q.foto === undefined) q.foto = sacarFoto(z, g);
+    if (q?.foto) {
       frente.setTransform(1, 0, 0, 1, 0, 0);
-      frente.drawImage(f.lienzo, f.x, f.y);
-    } else if (f === undefined) terrazas.pintar(frente, z, g);
+      frente.drawImage(q.foto.lienzo, q.foto.x, q.foto.y);
+    } else if (q?.foto === undefined) terrazas.pintar(frente, z, g, false);
   }
 
   // --- One frame --------------------------------------------------------------------------------------
@@ -185,13 +227,17 @@ export function crearVista(escena: HTMLElement, mundo: Mundo) {
 
     if (movida) fondo.pintar(cielo);
     pintarAtras(g);
+    if (cambia) sombras.juntar(aLaVista);
+    if (movida) olvidarFotos();
+    else revisar(g, cambia);
     if (cambia) {
-      sombras.juntar(aLaVista);
-      limpiar(llano);
-      terrazas.llano(llano, g);
-      olvidarFotos();
-      enReposo = 0;
-    } else enReposo++;
+      const partes = movida ? [] : partesDe(g.llano, g);
+      if (movida || !iguales(partes, delLlano)) {
+        limpiar(llano);
+        terrazas.llano(llano, g);
+      }
+      delLlano = partes;
+    }
     vista = cam.ver;
     pintado = hecho();
     obras = listas;

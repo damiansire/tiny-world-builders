@@ -1,6 +1,6 @@
 /* Water that moves: the falls, and the drops of a fountain. */
 import { azar } from '../../../drawings/azar';
-import { TAU, TINTA, bola } from '../../../drawings/pincel';
+import { TAU, TINTA } from '../../../drawings/pincel';
 import type { Camara } from './camara';
 import { ALZA, C, mezcla } from './mapa';
 import type { Plano } from './plano';
@@ -11,7 +11,7 @@ export type Aguas = ReturnType<typeof crearAguas>;
 const DOBLA = 0.16;
 
 export function crearAguas(
-  { cam, P, en, sitios, poligono }: Camara,
+  { cam, P, en, sitios, sumar }: Camara,
   { suelto, pararse }: Plano,
   quieto: () => boolean,
 ) {
@@ -40,12 +40,14 @@ export function crearAguas(
         if (y < DOBLA) return [borde + lado * (y < 0 ? 30 : 50) * y, v, arriba];
         return [borde + lado * (8 + 6 * y), v, h];
       };
-      const lonja = (x0: number, x1: number, ys: readonly number[]): void =>
-        poligono(
-          ctx,
+      const lonja = (x0: number, x1: number, ys: readonly number[], a: CanvasPath = ctx): void => {
+        if (a === ctx) ctx.beginPath();
+        sumar(
+          a,
           sitios([...ys.map((y) => punto(x0, y)), ...ys.toReversed().map((y) => punto(x1, y))]),
           false,
         );
+      };
       const pintar = (color: string): void => {
         ctx.fillStyle = color;
         ctx.fill();
@@ -61,16 +63,26 @@ export function crearAguas(
         lonja(x, x + 0.1, [0.1, DOBLA, 0.6, 1]);
         pintar('#4bb0c0');
       }
-      const hilos = q.n * 5;
+      const hilos = q.n * 5,
+        // By color: each fill has its price, however small it is.
+        [claros, blancos, sombraDeEspuma, espumas] = [0, 1, 2, 3].map(() => new Path2D());
       for (let k = 0; k < hilos; k++) {
         const x = (k + 0.5) / hilos + (azar(k * 3.1 + q.c) - 0.5) * 0.05,
           cae = ((t * (0.7 + 0.5 * azar(k + q.c)) + azar(k * 7 + q.c)) % 1.3) - 0.25,
           y0 = Math.max(-0.5, cae),
           y1 = Math.min(1, cae + 0.3 + 0.25 * azar(k * 5));
         if (y1 <= y0) continue;
-        lonja(x - 0.016, x + 0.016, [y0, ...[0, DOBLA, 0.6].filter((y) => y > y0 && y < y1), y1]);
-        pintar(k % 3 ? '#c6f0ec' : '#ffffff');
+        lonja(
+          x - 0.016,
+          x + 0.016,
+          [y0, ...[0, DOBLA, 0.6].filter((y) => y > y0 && y < y1), y1],
+          k % 3 ? claros : blancos,
+        );
       }
+      ctx.fillStyle = '#c6f0ec';
+      ctx.fill(claros);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill(blancos);
       // Foam where it lands.
       const espuma = q.n * 4 + 1;
       for (let k = 0; k <= espuma; k++) {
@@ -83,19 +95,34 @@ export function crearAguas(
         if (!p) continue;
         en(...p);
         const r = (7 + 4 * azar(k * 3 + q.c) + 2.2 * Math.sin(t * 5 + k * 1.9)) * P.s;
-        ctx.beginPath();
-        ctx.ellipse(P.x, P.y, r * 1.25, r * 0.85, 0, 0, TAU);
-        pintar(k % 2 ? '#ffffff' : '#dff6f2');
+        const suya = k % 2 ? espumas : sombraDeEspuma;
+        suya.moveTo(P.x + r * 1.25, P.y);
+        suya.ellipse(P.x, P.y, r * 1.25, r * 0.85, 0, 0, TAU);
       }
+      ctx.fillStyle = '#dff6f2';
+      ctx.fill(sombraDeEspuma);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill(espumas);
     },
     fuente(ctx: Lienzo, t: number, e: number): void {
       if (quieto()) return;
       pararse(ctx, e);
-      for (let k = 0; k < 18; k++) {
-        const f = (t * 1.1 + k / 18) % 1,
-          a = (k * 2.4) % TAU,
-          y = -58 - 56 * f * (1 - f) + 42 * f * f + Math.sin(a) * 12 * f;
-        bola(ctx, Math.cos(a) * 40 * f, y, 2.6, k % 3 ? '#c6f0ec' : '#ffffff');
+      for (const [color, si] of [
+        ['#c6f0ec', (k: number) => k % 3 > 0],
+        ['#ffffff', (k: number) => k % 3 === 0],
+      ] as const) {
+        ctx.beginPath();
+        for (let k = 0; k < 18; k++) {
+          if (!si(k)) continue;
+          const f = (t * 1.1 + k / 18) % 1,
+            a = (k * 2.4) % TAU,
+            x = Math.cos(a) * 40 * f,
+            y = -58 - 56 * f * (1 - f) + 42 * f * f + Math.sin(a) * 12 * f;
+          ctx.moveTo(x + 2.6, y);
+          ctx.arc(x, y, 2.6, 0, TAU);
+        }
+        ctx.fillStyle = color;
+        ctx.fill();
       }
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.8;
