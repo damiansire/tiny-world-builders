@@ -22,9 +22,25 @@ const ATRASO = 0.26;
 const GRANDE_PX = 900_000;
 /** After this many frames without being seen, a picture goes. */
 const OLVIDO = 10;
+/** What one is taken to need, until some have been taken. */
+const MS_POR_FOTO = 1.5;
+/** How wide a sheet is, at most, and how high. */
+const ANCHO = 1024,
+  ALTO = 2048;
 
-interface Foto {
+/** The ones that were taken in the same frame. To go to another canvas and back costs as much as many drawings. */
+interface Pliego {
   readonly img: ImageBitmap;
+  /** How many of them are still in use. */
+  quedan: number;
+}
+interface Foto {
+  readonly pliego: Pliego;
+  /** Where it is in its sheet. */
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
   readonly firma: string;
   /** From where it was taken. */
   readonly m: Float64Array;
@@ -60,42 +76,102 @@ export function crearFotos(camara: Camara, volumen: Volumen) {
     papel = new OffscreenCanvas(1, 1),
     ctx = papel.getContext('2d') as unknown as Lienzo;
   let cuadro = 0,
+    /** How long one takes, in milliseconds: they are drawn all together, and it has to be known before. */
+    cuesta = MS_POR_FOTO,
     /** It changes each time that the planet turns or gets nearer. */
     vista = 0,
     q = cam.q,
     E = 0;
 
-  function sacar(c: Cosa): void {
-    const [x0, y0, w, h] = caja(camara, c),
-      vieja = fotos.get(c.clave);
-    vieja?.img.close();
-    fotos.delete(c.clave);
-    if (w * h > GRANDE_PX) return;
-    volumen.pararse(ctx, c.n, c.f, c.h, c.escala, c.deDia);
-    // On whole pixels, so that a picture and a drawing are the same.
-    const X = Math.floor(f.ox + x0),
-      Y = Math.floor(f.oy + y0),
-      { ox, oy } = f,
-      [ux, uy, uz] = ver(c.n);
-    papel.width = Math.ceil(w) + 1;
-    papel.height = Math.ceil(h) + 1;
-    volumen.desde(X, Y, () => {
+  function soltar(clave: string): void {
+    const x = fotos.get(clave);
+    if (!x) return;
+    fotos.delete(clave);
+    if (!--x.pliego.quedan) x.pliego.img.close();
+  }
+  function esGrande(c: Cosa): boolean {
+    const [, , w, h] = caja(camara, c);
+    return w * h > GRANDE_PX;
+  }
+  /** Something that has its place in the sheet: where, and the pixel of the scene that goes to its corner. */
+  interface Puesto {
+    readonly c: Cosa;
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+    readonly X: number;
+    readonly Y: number;
+    readonly px: number;
+    readonly py: number;
+  }
+  /** Takes all of them, in as few sheets as they need. */
+  function sacar(cosas: readonly Cosa[]): void {
+    let puestos: Puesto[] = [],
+      x = 0,
+      y = 0,
+      fila = 0,
+      ancho = 0;
+    for (const c of cosas) {
+      soltar(c.clave);
+      const [x0, y0, cw, ch] = caja(camara, c);
       volumen.pararse(ctx, c.n, c.f, c.h, c.escala, c.deDia);
-      c.pintar(volumen, 0, Infinity);
+      // On whole pixels, so that a picture and a drawing are the same.
+      const w = Math.ceil(cw) + 1,
+        h = Math.ceil(ch) + 1,
+        X = Math.floor(f.ox + x0),
+        Y = Math.floor(f.oy + y0),
+        // Taken now: the ones of a sheet that is full move them.
+        px = f.ox - X,
+        py = f.oy - Y;
+      if (x && x + w > ANCHO) {
+        y += fila;
+        x = fila = 0;
+      }
+      if (y && y + h > ALTO) {
+        revelar(puestos, ancho, y + fila);
+        puestos = [];
+        x = y = fila = ancho = 0;
+      }
+      puestos.push({ c, x, y, w, h, X, Y, px, py });
+      x += w;
+      ancho = Math.max(ancho, x);
+      fila = Math.max(fila, h);
+    }
+    if (puestos.length) revelar(puestos, ancho, y + fila);
+  }
+  function revelar(puestos: readonly Puesto[], ancho: number, alto: number): void {
+    papel.width = ancho;
+    papel.height = alto;
+    const suyas = puestos.map(({ c, x, y, w, h, X, Y, px, py }): [string, Omit<Foto, 'pliego'>] => {
+      const [ux, uy, uz] = ver(c.n);
+      volumen.desde(X - x, Y - y, () => {
+        volumen.pararse(ctx, c.n, c.f, c.h, c.escala, c.deDia);
+        c.pintar(volumen, 0, Infinity);
+      });
+      const k = uz / Math.max(ux * ux + uy * uy, 0.2),
+        { firma, clave } = c;
+      return [
+        clave,
+        {
+          x,
+          y,
+          w,
+          h,
+          firma,
+          m: cam.m.slice(),
+          E: cam.E,
+          vista,
+          px,
+          py,
+          sx: ux * k,
+          sy: uy * k,
+          usada: cuadro,
+        },
+      ];
     });
-    const k = uz / Math.max(ux * ux + uy * uy, 0.2);
-    fotos.set(c.clave, {
-      img: papel.transferToImageBitmap(),
-      firma: c.firma,
-      m: cam.m.slice(),
-      E: cam.E,
-      vista,
-      px: ox - X,
-      py: oy - Y,
-      sx: ux * k,
-      sy: uy * k,
-      usada: cuadro,
-    });
+    const pliego = { img: papel.transferToImageBitmap(), quedan: suyas.length };
+    suyas.forEach(([clave, foto]) => fotos.set(clave, { ...foto, pliego }));
   }
 
   return {
@@ -112,30 +188,31 @@ export function crearFotos(camara: Camara, volumen: Volumen) {
       if (gira) vista++;
       ({ q, E } = cam);
       const viejas: { readonly c: Cosa; readonly de: number }[] = [],
-        vence = performance.now() + (primeras ? ANTES_MS : gira ? GIRANDO_MS : QUIETA_MS);
+        ms = primeras ? ANTES_MS : gira ? GIRANDO_MS : QUIETA_MS;
       for (const c of cosas) {
         const x = fotos.get(c.clave),
           sirve = x?.firma === c.firma;
         if (x) x.usada = cuadro;
         // Before the planet comes in, one of each is enough: a hand that turns it would make them all old again.
-        if (!sirve || (!primeras && x.vista !== vista))
-          viejas.push({ c, de: sirve ? x.vista : -1 });
+        if (sirve && (primeras || x.vista === vista)) continue;
+        // They take no time, so they cannot be in the count of how long one takes.
+        if (esGrande(c)) soltar(c.clave);
+        else viejas.push({ c, de: sirve ? x.vista : -1 });
       }
       viejas.sort((a, b) => a.de - b.de);
-      // The ones without a picture go first, and the big ones never have one: they are not in the count.
-      let hechas = 0;
-      const alcanza = viejas.every(({ c, de }) => {
-        if ((de >= 0 || primeras) && (hechas++ >= bastan || performance.now() > vence))
-          return false;
-        sacar(c);
-        return true;
-      });
-      for (const [k, x] of fotos)
-        if (cuadro - x.usada > OLVIDO) {
-          x.img.close();
-          fotos.delete(k);
-        }
-      return !alcanza;
+      // The ones without a picture go first, all of them, and the old ones have the time that is left. The last one may
+      // go a bit over it: a sheet with one picture costs nearly as much as one with some, and that has to be seen.
+      const faltan = primeras ? 0 : viejas.filter(({ de }) => de < 0).length,
+        caben = Math.min(bastan, Math.max(0, Math.ceil(ms / cuesta) - faltan)),
+        ahora = viejas.slice(0, faltan + caben).map(({ c }) => c);
+      if (ahora.length) {
+        const empieza = performance.now();
+        sacar(ahora);
+        cuesta += ((performance.now() - empieza) / ahora.length - cuesta) * 0.3;
+        cuesta = Math.max(0.02, cuesta);
+      }
+      for (const [k, x] of fotos) if (cuadro - x.usada > OLVIDO) soltar(k);
+      return ahora.length < viejas.length;
     },
     /** Lays the picture where the thing is now. False when it has none. */
     poner(en: Lienzo, { clave, n, h }: Cosa, R: number): boolean {
@@ -145,9 +222,12 @@ export function crearFotos(camara: Camara, volumen: Volumen) {
         r = (R + h) * E,
         ox = cx + (m[0] * n[0] + m[1] * n[1] + m[2] * n[2]) * r,
         oy = cy - (m[3] * n[0] + m[4] * n[1] + m[5] * n[2]) * r;
+      const { pliego, x: X, y: Y, w, h: alto } = x,
+        poner = (a: number, b: number): void =>
+          en.drawImage(pliego.img, X, Y, w, alto, a, b, w, alto);
       if (x.vista === vista) {
         en.setTransform(1, 0, 0, 1, 0, 0);
-        en.drawImage(x.img, Math.round(ox - x.px), Math.round(oy - x.py));
+        poner(Math.round(ox - x.px), Math.round(oy - x.py));
         return true;
       }
       // What has turned since then. The picture is taken for a flat one that goes through the axis of the thing: its
@@ -165,12 +245,11 @@ export function crearFotos(camara: Camara, volumen: Volumen) {
         ox,
         oy,
       );
-      en.drawImage(x.img, -x.px, -x.py);
+      poner(-x.px, -x.py);
       return true;
     },
     destruir(): void {
-      for (const { img } of fotos.values()) img.close();
-      fotos.clear();
+      for (const clave of [...fotos.keys()]) soltar(clave);
       papel.width = papel.height = 0;
     },
   };

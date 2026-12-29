@@ -216,6 +216,12 @@ When it turns everything changes at once. This is the worst case, and the usual 
   `n * a / 0.26` of them are enough; stop too when some 3 ms have gone. The ones that move by themselves (flags,
   smoke, water) have no picture: draw them. Neither has what is so near that its picture would be huge: do not
   count those in the `n * a / 0.26`, or they use it all and the others are never taken again.
+- **All the pictures of a frame go in one sheet.** To go to another canvas and come back costs a phone as much as many
+  drawings. Choose which ones first, find a place for each box in rows, draw all of them in one canvas, and keep for each
+  thing its sheet and its box. Let a sheet go when nobody uses it any more. As the time cannot be looked at in the
+  middle, remember how long one takes, and choose as many as fit, rounded up: a sheet with only one takes nearly as long
+  as one with some, and it would never be known that more fit. What is so near that it has no picture is not in that
+  average, and the ones that are missing go first and use the time of the others.
 - **The first pictures** are all missing at once. Take them during some frames with only the sky, before the
   planet comes in, and with the camera already where its entrance begins.
 - **Something long** (a bridge, a pier) is cut in pieces, each one with its own place. With one place in its

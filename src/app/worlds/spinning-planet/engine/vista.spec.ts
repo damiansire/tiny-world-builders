@@ -8,7 +8,10 @@ import { dot, por, resta, tangente } from './vector';
 import { crearVista, type Vista } from './vista';
 
 describe('the frames of the planet', () => {
-  let escena: HTMLElement, vista: Vista, sacadas: ReturnType<typeof vi.fn>;
+  let escena: HTMLElement,
+    vista: Vista,
+    /** How much of the pictures was taken, counting two hundred pixels by two hundred as one. */
+    sacado = 0;
   let pedido: FrameRequestCallback | null = null,
     ms = 1000;
   /** One frame, when the test wants it. */
@@ -18,15 +21,23 @@ describe('the frames of the planet', () => {
     f((ms += dura));
   };
   beforeEach(() => {
-    // Each picture takes one millisecond, or a faster machine would take more of them in a frame.
+    // It takes as long as they are big, or a faster machine would take more of them in a frame.
     let reloj = 0;
     vi.spyOn(performance, 'now').mockImplementation(() => ++reloj);
+    const { transferToImageBitmap: sacar } = OffscreenCanvas.prototype;
+    vi.spyOn(OffscreenCanvas.prototype, 'transferToImageBitmap').mockImplementation(function (
+      this: OffscreenCanvas,
+    ) {
+      const son = (this.width * this.height) / 4e4;
+      sacado += son;
+      reloj += son;
+      return sacar.call(this);
+    });
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((f) => {
       pedido = f;
       return 1;
     });
     vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => void (pedido = null));
-    sacadas = vi.spyOn(OffscreenCanvas.prototype, 'transferToImageBitmap') as never;
     escena = document.createElement('div');
     escena.style.cssText = 'position: fixed; inset: 0; width: 1000px; height: 640px';
     document.body.append(escena);
@@ -50,18 +61,20 @@ describe('the frames of the planet', () => {
     for (const quieto of [false, true]) {
       calma(quieto);
       montar(crearMundo());
+      sacado = 0;
       let antes = 0;
       while (!vista.empezo()) {
-        antes += sacadas.mock.calls.length;
-        sacadas.mockClear();
+        antes += sacado;
+        sacado = 0;
         cuadro();
       }
-      expect(antes + sacadas.mock.calls.length).toBeGreaterThan(60);
+      const todas = antes + sacado;
+      expect(todas).toBeGreaterThan(10);
       // What has just come in over the rim, and no more.
-      expect(sacadas.mock.calls.length).toBeLessThan(quieto ? 12 : 25);
-      sacadas.mockClear();
+      expect(sacado).toBeLessThan(todas * (quieto ? 0.2 : 0.4));
+      sacado = 0;
       cuadro();
-      expect(sacadas.mock.calls.length).toBeLessThan(quieto ? 1 : 25);
+      expect(sacado).toBeLessThan(quieto ? 0.01 : todas * 0.4);
       if (!quieto) vista.destruir();
     }
   });
