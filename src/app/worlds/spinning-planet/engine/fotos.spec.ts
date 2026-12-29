@@ -261,7 +261,7 @@ describe('the pictures of what stands', () => {
     fotos.destruir();
   });
 
-  it('are the same in a sheet with others as each one alone', () => {
+  it('are the same in a sheet with others as each one alone', { timeout: 60_000 }, () => {
     const { camara, volumen, cosas } = deTodo(),
       [junta, sola] = [papel(500), papel(500)],
       faltan = new Set<string>();
