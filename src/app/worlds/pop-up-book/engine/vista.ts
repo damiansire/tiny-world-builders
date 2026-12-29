@@ -23,8 +23,8 @@ import { moverConElViento } from './viento';
 
 /** With more places than these, painting everything is cheaper. */
 const MUCHAS = 140;
-/** How many cut-outs can be painted again in one frame. */
-const POR_CUADRO = 8;
+/** How many cut-outs can be painted again in one frame: each one goes through several canvases. */
+const POR_CUADRO = 3;
 
 export type Vista = ReturnType<typeof crearVista>;
 /** What the hand does on each frame. */
