@@ -28,12 +28,21 @@ import type { Isla } from './tipos';
 /** How near and how far it can go: at 1 the whole planet is seen. */
 const CERCA_DEL_BARCO = -0.12,
   CERCA_DEL_SUELO = 0.02;
-/** Nearer than this, it has arrived: it would take seconds to do what nobody sees, and the view would not be still. */
-const NADA = 3e-4,
-  /** The same for a place, in units. */
-  AL_LADO = 0.03;
-const llegar = (de: number, a: number, k: number): number =>
-  Math.abs(a - de) < NADA ? a : de + (a - de) * k;
+/**
+ * The view goes slower and slower as it arrives, and it would take seconds to do the last bit, that nobody sees. So it
+ * never goes slower than this, for each second: a pixel in each frame, or less. While it moves nothing can be kept.
+ */
+const MINIMO = 0.015,
+  /** The same for a place, in units, from sailing to building, and for how much to one side of the canvas it is. */
+  MINIMO_DE_LUGAR = 20,
+  MINIMO_DE_OBRA = 0.1,
+  MINIMO_DE_LADO = 0.01;
+/** From one number to another one: the part `k` of what is left, or `minimo` when that is less. */
+function llegar(de: number, a: number, k: number, minimo: number): number {
+  const falta = Math.abs(a - de),
+    paso = Math.max(falta * k, minimo);
+  return paso >= falta ? a : de + Math.sign(a - de) * paso;
+}
 export type Mirada = ReturnType<typeof crearMirada>;
 
 export function crearMirada({ cam, armar, tocar }: Camara, nave: Barco, quieto: () => boolean) {
@@ -54,18 +63,25 @@ export function crearMirada({ cam, armar, tocar }: Camara, nave: Barco, quieto: 
   };
   let lado = 0,
     gira = 0,
+    /** The faster the ship goes, the higher the eye. It waits too when the hand holds the ground. */
+    corre = 1,
+    /** What the ship slowed down in the meantime: the eye takes it little by little when the hand lets go. */
+    atraso = 0,
     /** The hand holds the ground: until it lets go, the view only does what the hand asks. */
     sujeta = false;
 
+  function haciaLaObra(k: number, minimo: number): V3 {
+    const falta = lejos(m.foco, m.obra);
+    return falta <= minimo ? m.obra : medio(m.foco, m.obra, Math.max(k, minimo / falta));
+  }
   function mirar(dt: number, construye: boolean, conLaMano = false): void {
+    const suelta = sujeta && !conLaMano;
     sujeta = conLaMano;
     if (sujeta) return poner();
     const k = quieto() ? 1 : 1 - Math.exp(-dt * 3.6),
       foco = !construye
         ? medio(m.foco, nave.p, quieto() ? 1 : 1 - Math.exp(-dt * 7))
-        : lejos(m.foco, m.obra) < AL_LADO
-          ? m.obra
-          : medio(m.foco, m.obra, k);
+        : haciaLaObra(k, MINIMO_DE_LUGAR * dt);
     m.f = llevar(m.f, m.foco, foco);
     m.foco = foco;
     let a = gira;
@@ -76,11 +92,20 @@ export function crearMirada({ cam, armar, tocar }: Camara, nave: Barco, quieto: 
     }
     m.f = girar(m.f, foco, a);
     m.rumbo += a;
-    m.z = llegar(m.z, construye ? m.zConstruye : m.zNavega, k);
-    m.construye = llegar(m.construye, construye ? 1 : 0, k);
+    m.z = llegar(m.z, construye ? m.zConstruye : m.zNavega, k, MINIMO * dt);
+    m.construye = llegar(m.construye, construye ? 1 : 0, k, MINIMO_DE_OBRA * dt);
+    const pide = 1 + Math.min(1, Math.max(0, nave.v) / 330) * 0.05 * (1 - m.construye);
+    atraso = llegar(suelta ? corre - pide : atraso, 0, k, MINIMO * dt);
+    corre = pide + atraso;
     // With the ship at rest there is room for what is ahead.
     const aUnLado = !construye && nave.quieta >= 1.2 && cam.W > cam.H ? 0.13 : 0;
-    lado = llegar(lado, aUnLado, quieto() ? 1 : 1 - Math.exp(-dt * 1.4));
+    // It goes back with all the rest when something is going to be built.
+    lado = llegar(
+      lado,
+      aUnLado,
+      construye || quieto() ? k : 1 - Math.exp(-dt * 1.4),
+      MINIMO_DE_LADO * dt,
+    );
     poner();
   }
   /** The eye goes up and forward at the same time, until it is over the planet looking straight down. */
@@ -88,8 +113,7 @@ export function crearMirada({ cam, armar, tocar }: Camara, nave: Barco, quieto: 
     const { W, H } = cam,
       { z, construye, foco, f } = m,
       alta = W < H,
-      sube = alta ? 1.16 : 1,
-      corre = 1 + Math.min(1, Math.max(0, nave.v) / 330) * 0.05 * (1 - construye);
+      sube = alta ? 1.16 : 1;
     cam.foco = Math.min(H * 1.3, W * 1.42);
     cam.alto = 500 * sube * 10.5 ** z * corre;
     const atras = Math.max(0, 420 * sube * (1 - z) * (1 + z)),
