@@ -155,19 +155,14 @@ describe('what is behind a terrace', () => {
           arbol = { tipo: 'planta', planta: 'pino', clave: 'p', k: 1, x, y, z: 0 } as const,
           formas = [
             ['alguien', alguienALaVista(suya, { x, y, z: 0 })],
-            ...(borde < -12
-              ? ([
-                  ['un pino', cosaALaVista(suya, arbol)],
-                  ['un cerezo', cosaALaVista(suya, { ...arbol, planta: 'cerezo' })],
-                ] as const)
-              : []),
+            ...(borde < -12 ? [['un pino', cosaALaVista(suya, arbol)] as const] : []),
             ...([x - 70, x + 70].every((a) => enCampo(loma, a, y) < -6)
               ? [['una casa', cosaALaVista(suya, casa)] as const]
               : []),
           ] as const;
         // As wide as a trunk.
-        // And at the sides of a tree and of a house, where the lowest leaves and the corners are.
-        for (const a of [x - 100, x - 48, x - 40, x - 9, x, x + 9, x + 40, x + 48, x + 100])
+        // And at the sides of a pine and of a house, where the lowest branches and the corners are.
+        for (const a of [x - 100, x - 40, x - 9, x, x + 9, x + 40, x + 100])
           for (const sube of [2, 12, 24, 36, 48]) {
             if (a !== x && enCampo(loma, a, y) > -6) continue;
             // Whoever looks at that height finds the terraces that are before it, up to where they are not higher.
@@ -180,11 +175,7 @@ describe('what is behind a terrace', () => {
             if (mayor > 0) tapados++;
             else vistos++;
             for (const [quien, v] of formas)
-              if (
-                Math.abs(a - x) >
-                { alguien: 9, 'un pino': 40, 'un cerezo': 48, 'una casa': 100 }[quien]
-              )
-                continue;
+              if (Math.abs(a - x) > { alguien: 9, 'un pino': 40, 'una casa': 100 }[quien]) continue;
               else if (seVe(v, y * K - sube, a) !== mayor < 0)
                 malos.push([quien, n, a, y, sube].join(' '));
           }

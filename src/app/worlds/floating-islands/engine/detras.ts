@@ -104,7 +104,7 @@ export function cosaALaVista(isla: Isla, o: Cosa): Columnas {
     return columnasDe(isla, { ...sobre(vuelta, 0), baja: 20 });
   }
   const { lado, baja, alto } = pieDe(o);
-  return columnasDe(isla, { x0: o.x - lado, x1: o.x + lado, suelo: () => o.y, baja, alto });
+  return columnasDe(isla, { ...enPie(o.x, o.y, lado), baja, alto });
 }
 /**
  * How much something takes of the ground to each side, how much lower it is painted, and how high it is if it is low.
@@ -122,9 +122,11 @@ function pieDe(o: Exclude<Cosa, { tipo: 'puente' }>): {
   if (fija) return { lado: fija.rx + 45, baja: 60 };
   if (o.tipo === 'planta') {
     const [x0, y0, x1] = PLANTAS[o.planta].caja;
-    // The crown of the round trees is wider higher up, where no terrace gets to.
-    const redondo = o.planta === 'manzano' || o.planta === 'cerezo' || o.planta === 'ambar';
-    return { lado: redondo ? 55 : Math.max(-x0, x1) - 8, baja: 8, alto: -y0 };
+    // Of the round trees it is the trunk. Their lowest leaves can be over a terrace that is beside it, and it is hard to
+    // see: to cut them too, a phone would draw each tree more than twice, and there are more of them than of all else.
+    if (o.planta === 'manzano' || o.planta === 'cerezo' || o.planta === 'ambar')
+      return { lado: 9, baja: 8 };
+    return { lado: Math.max(-x0, x1) - 8, baja: 8, alto: -y0 };
   }
   if (o.tipo === 'obra') {
     const [x0, , x1] = OBRAS[o.id].caja;
@@ -136,8 +138,7 @@ function pieDe(o: Exclude<Cosa, { tipo: 'puente' }>): {
 export const alguienALaVista = (
   isla: Isla,
   { x, y, z }: { readonly x: number; readonly y: number; readonly z: number },
-): Columnas =>
-  z >= ALTO ? [] : columnasDe(isla, { x0: x - 18, x1: x + 18, suelo: () => y, baja: 58 });
+): Columnas => (z >= ALTO ? [] : columnasDe(isla, { ...enPie(x, y, 18), baja: 58 }));
 /** The same for the water that falls from a terrace: it begins under its own edge. */
 export function cascadaALaVista(isla: Isla, { z, borde }: Cascada): Columnas {
   if (!z) return [];
@@ -145,11 +146,15 @@ export function cascadaALaVista(isla: Isla, { z, borde }: Cascada): Columnas {
   return columnasDe(isla, { ...sobre(borde, 12), baja: 10 });
 }
 /** The ground of what stands along a line, so much nearer to us. */
-function sobre(linea: Linea, cerca: number): Pick<Cuerpo, 'x0' | 'x1' | 'suelo'> {
+function sobre(linea: Linea, cerca: number): Omit<Cuerpo, 'baja'> {
   const xs = linea.map(([x]) => x),
+    ys = linea.map(([, y]) => y + cerca),
     [x0, x1] = [Math.min(...xs), Math.max(...xs)];
-  // Its ink comes out a bit at the sides.
-  return { x0: x0 - 10, x1: x1 + 10, suelo: (x) => enLinea(linea, limitar(x, x0, x1)) + cerca };
+  return {
+    // Its ink comes out a bit at the sides.
+    ...{ x0: x0 - 10, x1: x1 + 10, y0: Math.min(...ys), y1: Math.max(...ys) },
+    suelo: (x) => enLinea(linea, limitar(x, x0, x1)) + cerca,
+  };
 }
 /** Where a line is at that place. If it is there more than once, the nearest to us. */
 function enLinea(linea: Linea, x: number): number {
@@ -166,41 +171,59 @@ function enLinea(linea: Linea, x: number): number {
 interface Cuerpo {
   readonly x0: number;
   readonly x1: number;
+  /** The farthest and the nearest of that ground. */
+  readonly y0: number;
+  readonly y1: number;
   readonly suelo: (x: number) => number;
   /** It is painted down to this under its ground, and up to this over it. */
   readonly baja: number;
   readonly alto?: number;
 }
+/** What stands in one place, that wide to each side. */
+const enPie = (x: number, y: number, lado: number): Omit<Cuerpo, 'baja'> => ({
+  ...{ x0: x - lado, x1: x + lado, y0: y, y1: y },
+  suelo: () => y,
+});
 /** How wide a column is, at most. */
 const PASO = 1.25;
 /** What is narrower than this is not worth a cut. */
 const ANGOSTO = 6;
-function columnasDe(isla: Isla, { x0, x1, suelo, baja, alto = Infinity }: Cuerpo): Columnas {
-  if (!isla.lomas.length) return [];
+function columnasDe(isla: Isla, cuerpo: Cuerpo): Columnas {
+  const { x0, x1, y0, y1, suelo, baja, alto = Infinity } = cuerpo,
+    // The ones that are all behind it, or too far before it, hide nothing.
+    lomas = isla.lomas.filter(
+      ({ caja: c }) => c.x0 < x1 && c.x1 > x0 && c.y1 > y0 && c.y0 * K - ALTO < y1 * K + baja,
+    );
+  if (!lomas.length) return [];
   const ancho = x1 - x0,
     hastaDonde = (x: number): number => {
       const pie = suelo(x) * K,
-        borde = bordeDelante(isla, x, pie - ALTO);
+        borde = bordeDelante(lomas, x, pie - ALTO);
       return borde >= pie + baja ? Infinity : borde <= pie - alto ? -Infinity : borde;
-    };
-  // Nearly all of them have nothing before them, and a few places are enough to know it.
-  const pocos = Math.ceil(ancho / ANGOSTO);
-  let k = 0;
-  while (k <= pocos && hastaDonde(x0 + (ancho * k) / pocos) === Infinity) k++;
-  if (k > pocos) return [];
+    },
+    // Nearly all of them have nothing before them, and a few places are enough to know it.
+    pocos = Math.ceil(ancho / ANGOSTO),
+    vistos = Array.from({ length: pocos + 1 }, (_, k) => hastaDonde(x0 + (ancho * k) / pocos));
+  if (vistos.every((h) => h === Infinity)) return [];
   const n = Math.ceil(ancho / PASO),
     // What comes out at its sides is cut as what is beside.
     en = (q: number) => (q <= 0 ? -Infinity : q >= n ? Infinity : x0 + (ancho * q) / n);
-  return Array.from({ length: n }, (_, q) => ({
-    x0: en(q),
-    x1: en(q + 1),
-    hasta: hastaDonde(x0 + (ancho * (q + 0.5)) / n),
-  }));
+  return Array.from({ length: n }, (_, q) => {
+    const u = (q + 0.5) / n,
+      k = Math.floor(u * pocos),
+      [a, b] = [vistos[k], vistos[k + 1]];
+    let hasta = a;
+    // Between two places of the same edge it goes straight. Where it is another edge, it is looked at.
+    if (a !== b)
+      hasta =
+        Math.abs(a - b) < ANGOSTO ? a + (b - a) * (u * pocos - k) : hastaDonde(x0 + ancho * u);
+    return { x0: en(q), x1: en(q + 1), hasta };
+  });
 }
 /** An edge that is this near is at the side of something, and its wall does not hide it. */
 const AL_LADO = 30 * K;
 /** From where a terrace hides what stands in a place, going down. `desde` is where its top would be seen over there. */
-function bordeDelante({ lomas }: Isla, x: number, desde: number): number {
+function bordeDelante(lomas: readonly Loma[], x: number, desde: number): number {
   let cuantos = 0,
     primero = Infinity,
     segundo = Infinity;
@@ -231,7 +254,7 @@ const tapada = (isla: Isla, { x, y, dx, dy, w }: Escalera): boolean =>
       const px = x + dx * u * LARGO - dy * w * a,
         suelo = (y + dy * u * LARGO + dx * w * a) * K;
       // Each step goes down to the ground, and its line a bit more.
-      return bordeDelante(isla, px, suelo - ALTO) < suelo + 6;
+      return bordeDelante(isla.lomas, px, suelo - ALTO) < suelo + 6;
     }),
   );
 /**
