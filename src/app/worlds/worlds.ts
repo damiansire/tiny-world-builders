@@ -54,3 +54,40 @@ export const WORLDS: readonly (WorldLink & { load(): Promise<World> })[] = [
     load: () => import('./spinning-planet/world').then((m) => m.spinningPlanet),
   },
 ];
+
+const loaded = new Map<string, World>();
+const loading = new Map<string, Promise<World>>();
+
+/** Whether a world's module has already resolved into memory. */
+export const isWorldLoaded = (id: string): boolean => loaded.has(id);
+
+/** Returns a cached world synchronously so route switches skip an extra async turn, or loads it once. */
+export function loadWorld(id: string): World | Promise<World> {
+  const ready = loaded.get(id);
+  if (ready) return ready;
+  const pending = loading.get(id);
+  if (pending) return pending;
+  const entry = WORLDS.find((w) => w.id === id);
+  if (!entry) return Promise.reject(new Error(`Unknown world: ${id}`));
+  const promise = entry.load().then(
+    (world) => {
+      loaded.set(id, world);
+      loading.delete(id);
+      return world;
+    },
+    (error: unknown) => {
+      loading.delete(id);
+      throw error;
+    },
+  );
+  loading.set(id, promise);
+  return promise;
+}
+
+/** Warms a world's chunk without surfacing errors; a real navigation handles retries or reload. */
+export function preloadWorld(id: string): Promise<void> {
+  return Promise.resolve(loadWorld(id)).then(
+    () => undefined,
+    () => undefined,
+  );
+}

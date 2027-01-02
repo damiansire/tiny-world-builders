@@ -93,6 +93,22 @@ describe('the page of a world', () => {
     expect(code.target).toBe('_blank');
   });
 
+  it('asks to preload another world on hover, press and focus, but not the current one', async () => {
+    const { fixture, host } = await open(),
+      preload = vi.fn(),
+      links = [...host.querySelectorAll<HTMLAnchorElement>('app-world-rail a')];
+    fixture.componentRef.setInput('preload', preload);
+    await fixture.whenStable();
+    links[0].dispatchEvent(new PointerEvent('pointerenter'));
+    links[0].dispatchEvent(new PointerEvent('pointerdown'));
+    links[0].dispatchEvent(new FocusEvent('focus'));
+    expect(preload).not.toHaveBeenCalled();
+    links[1].dispatchEvent(new PointerEvent('pointerenter'));
+    links[1].dispatchEvent(new PointerEvent('pointerdown'));
+    links[1].dispatchEvent(new FocusEvent('focus'));
+    expect(preload.mock.calls).toEqual([['another'], ['another'], ['another']]);
+  });
+
   it('opens the first world at the root and on an unknown address', async () => {
     for (const url of ['/', '/not-a-world']) {
       TestBed.resetTestingModule();

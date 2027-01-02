@@ -51,6 +51,8 @@ export class WorldPage {
   readonly id = input.required<string>();
   /** All that can be opened. */
   readonly worlds = input.required<readonly WorldLink[]>();
+  /** Optional warmer called when a world link is hovered, focused or pressed. */
+  readonly preload = input<(id: string) => void>();
 
   protected readonly texts = TEXTS;
   protected readonly frame = computed(() => new Frame(this.world()));

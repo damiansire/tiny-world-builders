@@ -15,8 +15,9 @@ import type { WorldLink } from './world';
           [routerLink]="['/', w.id]"
           [attr.aria-label]="w.name"
           [attr.aria-current]="w.id === current() ? 'page' : null"
-          (pointerenter)="show($event, w.name)"
-          (focus)="show($event, w.name)"
+          (pointerenter)="show($event, w.name); askPreload(w.id)"
+          (pointerdown)="askPreload(w.id)"
+          (focus)="show($event, w.name); askPreload(w.id)"
           (blur)="hide()"
           (click)="hide(); picked.emit()"
         >
@@ -100,6 +101,7 @@ export class WorldRail {
   readonly worlds = input.required<readonly WorldLink[]>();
   readonly current = input.required<string>();
   readonly picked = output<void>();
+  readonly preload = output<string>();
 
   protected readonly label = TEXTS.worlds.title;
   protected readonly tip = signal<{
@@ -111,6 +113,9 @@ export class WorldRail {
   protected show(e: Event, name: string): void {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     this.tip.set({ name, x: r.right + 10, y: r.top + r.height / 2 });
+  }
+  protected askPreload(id: string): void {
+    if (id !== this.current()) this.preload.emit(id);
   }
   protected hide(): void {
     this.tip.set(null);
