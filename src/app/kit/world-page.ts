@@ -12,18 +12,17 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { CodeLine } from './code-line';
 import { DialControl } from './dial';
 import { Drawer } from './drawer';
 import { Frame, type Notice } from './frame';
 import { MoveArrows } from './move-arrows';
 import { REPOSITORY } from './repository';
-import type { WorldLink } from './start-page';
 import { TakeSkill } from './take-skill';
 import { TEXTS } from './texts';
 import { Toolbar } from './toolbar';
-import type { MountedWorld, World } from './world';
+import type { MountedWorld, World, WorldLink } from './world';
+import { WorldRail } from './world-rail';
 
 const KEY_STEP = 90;
 const ARROWS: Readonly<Record<string, readonly [dx: number, dy: number]>> = {
@@ -36,7 +35,7 @@ const ARROWS: Readonly<Record<string, readonly [dx: number, dy: number]>> = {
 /** Any world, with its bars around. It mounts the world when it is shown and unmounts it when it goes. */
 @Component({
   selector: 'app-world-page',
-  imports: [CodeLine, DialControl, Drawer, MoveArrows, RouterLink, TakeSkill, Toolbar],
+  imports: [CodeLine, DialControl, Drawer, MoveArrows, TakeSkill, Toolbar, WorldRail],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown)': 'key($event)',
@@ -60,8 +59,7 @@ export class WorldPage {
     () => `${REPOSITORY}/tree/main/src/app/worlds/${this.id()}/engine`,
   );
   protected readonly name = computed(() => this.worlds().find((w) => w.id === this.id())?.name);
-  /** Something was made in this world. */
-  protected readonly built = computed(() => !!this.mounted()?.canUndo());
+  protected readonly menu = signal(false);
   protected readonly notice = computed(() => this.frame().notice());
   /** What it said stays written while it fades away. */
   protected readonly lastNotice = linkedSignal<Notice | null, Notice | null>({
@@ -129,8 +127,10 @@ export class WorldPage {
       this.held.add(e.key);
       this.hold();
     } else if (arrow && mounted.pan) mounted.pan(arrow[0] * KEY_STEP, arrow[1] * KEY_STEP);
-    else if (e.key === 'Escape') mounted.cancel();
-    else if (tool) this.frame().choose(tool.id);
+    else if (e.key === 'Escape') {
+      if (this.menu()) this.menu.set(false);
+      else mounted.cancel();
+    } else if (tool) this.frame().choose(tool.id);
     else return;
     e.preventDefault();
   }

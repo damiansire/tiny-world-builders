@@ -2,24 +2,40 @@
   position: fixed;
   inset: 0;
   display: grid;
-  /* As wide as the screen, also when a bar would like to be wider. */
-  grid-template: auto 1fr auto / minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
 header {
+  grid-area: 1 / 1;
+  align-self: start;
+  z-index: 5;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 6px max(20px, env(safe-area-inset-right)) 6px max(20px, env(safe-area-inset-left));
-  background: var(--bar);
-  view-transition-name: top-bar;
+  gap: 8px;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0
+    max(12px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+header > * {
+  pointer-events: auto;
+}
+header a,
+h1,
+.undo {
+  background: rgb(27 23 18 / 0.46);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgb(255 246 230 / 0.14);
 }
 a {
-  padding: 9px 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 12px;
   color: var(--amber);
   text-decoration: none;
 }
 .worlds {
-  display: flex;
+  display: none;
   flex: none;
   align-items: center;
   gap: 9px;
@@ -37,29 +53,45 @@ a {
   stroke-linejoin: round;
 }
 h1 {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
-  margin: 0;
+  margin: 0 auto 0 0;
+  padding: 8px 14px;
+  border-radius: 99px;
   overflow: hidden;
-  font-size: 15px;
+  font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .undo {
-  width: 44px;
-  height: 44px;
-  padding: 10px;
-  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: 12px;
 }
 .undo:disabled {
   opacity: 0.35;
   cursor: default;
 }
+app-world-rail {
+  grid-area: 1 / 1;
+  align-self: center;
+  justify-self: start;
+  margin: 60px 0 10px 10px;
+  max-height: calc(100% - 76px);
+  z-index: 5;
+}
+.veil {
+  display: none;
+}
 main {
-  grid-area: 2 / 1;
+  grid-area: 1 / 1;
   position: relative;
   min-height: 0;
   overflow: hidden;
+  --at-the-left: 80px;
+  --at-the-top: 60px;
+  --at-the-bottom: 84px;
 }
 .stage {
   outline: none;
@@ -68,7 +100,7 @@ main {
 }
 .notice {
   position: absolute;
-  top: 16px;
+  top: 62px;
   left: 50%;
   z-index: 4;
   width: max-content;
@@ -92,8 +124,8 @@ main {
 }
 .exit {
   position: absolute;
-  top: 14px;
-  left: 14px;
+  top: calc(var(--at-the-top, 0px) + 4px);
+  left: var(--at-the-left, 14px);
   z-index: 3;
   display: flex;
   align-items: center;
@@ -110,8 +142,8 @@ main {
 }
 /* Inside a place, the notices go to a side, under the way out: the middle is for the place. */
 .exit ~ .notice {
-  top: 66px;
-  left: 14px;
+  top: calc(var(--at-the-top, 0px) + 56px);
+  left: var(--at-the-left, 14px);
   max-width: min(92vw, 440px);
   transform: translate(0, -12px);
 }
@@ -137,7 +169,7 @@ main {
 }
 .back {
   position: absolute;
-  top: 10px;
+  top: var(--at-the-top, 10px);
   /* Beside the arrow that moves the view up. */
   right: 64px;
   z-index: 3;
@@ -158,7 +190,7 @@ main {
 .action {
   position: absolute;
   right: 64px;
-  bottom: 14px;
+  bottom: calc(var(--at-the-bottom, 0px) + 14px);
   z-index: 3;
   display: flex;
   align-items: center;
@@ -202,39 +234,28 @@ main {
   color: var(--bar);
 }
 app-toolbar {
-  grid-area: 3 / 1;
-  view-transition-name: tools;
+  grid-area: 1 / 1;
+  align-self: end;
+  justify-self: center;
+  margin-bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 4;
 }
-/* Over a corner of the world, or in the bar when it fits at the left of six tools. */
 app-dial {
-  grid-area: 2 / 1;
+  grid-area: 1 / 1;
   place-self: start;
   z-index: 3;
-  margin: 10px;
-  /* It is over the tools, and they have a name of their own: without one it would go under them. */
-  view-transition-name: dial;
+  margin: 60px 10px 10px 80px;
 }
-@media (min-width: 1280px) {
+@media (min-width: 1580px) {
   app-dial {
-    grid-area: 2 / 1 / 4;
     place-self: end;
-    margin: 0 calc(50% + 250px) 0 0;
+    z-index: 4;
+    margin: 0 calc(50% + 318px) max(10px, env(safe-area-inset-bottom)) 0;
   }
 }
 @media (max-width: 1000px) {
   .notice.under-dial {
-    top: 140px;
-  }
-}
-/* A phone on its side: the arrow of the left would be under it, and the notice has no room below. */
-@media (max-width: 1279px) and (max-height: 460px) {
-  app-dial {
-    margin-left: 64px;
-  }
-  .notice.under-dial {
-    top: 16px;
-    left: calc(50% + 98px);
-    max-width: calc(100vw - 320px);
+    top: 196px;
   }
 }
 .hint {
@@ -246,7 +267,6 @@ app-dial {
   font-size: 14px;
   text-align: center;
 }
-/* A drawer is at the right, or at the bottom of a phone that is upright. */
 main:has(app-drawer) {
   --at-the-right: 216px;
 }
@@ -258,53 +278,79 @@ main:has(app-drawer) {
 @media (max-width: 899px) and (min-height: 481px) {
   main:has(app-drawer) {
     --at-the-right: 10px;
-    --at-the-bottom: 90px;
+    --at-the-bottom: 174px;
   }
 }
-/* Up to this width a long hint does not fit in the middle: it goes beside the drawer. */
-@media (max-width: 1160px) {
+@media (max-width: 1340px) {
   main:has(app-drawer) .foot {
     inset-inline: 10px var(--at-the-right);
   }
 }
-/* And beside the arrow that goes down. */
-@media (min-width: 641px) and (max-width: 1160px) {
+@media (min-width: 641px) and (max-width: 1340px) {
   main:has(app-drawer) .foot {
     inset-inline: 54px calc(var(--at-the-right) + 54px);
   }
 }
-/* The hint reaches it: over the arrow, and not beside it. */
 @media (max-width: 860px) {
   .action {
     right: 10px;
     bottom: 66px;
   }
 }
+@media (max-width: 760px), (max-height: 460px) {
+  main {
+    --at-the-left: 10px;
+  }
+  .worlds {
+    display: flex;
+  }
+  app-dial {
+    margin-left: 10px;
+  }
+  app-world-rail {
+    display: none;
+    position: fixed;
+    inset: 58px auto auto 10px;
+    max-height: calc(100dvh - 68px);
+    margin: 0;
+    z-index: 7;
+    background: rgb(27 23 18 / 0.72);
+    box-shadow: 12px 0 30px rgb(0 0 0 / 0.5);
+  }
+  app-world-rail.open {
+    display: flex;
+  }
+  .veil {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 6;
+    background: rgb(12 10 24 / 0.45);
+  }
+}
 @media (max-width: 640px) {
   header {
-    padding: 4px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
+    gap: 6px;
+    padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 0
+      max(10px, env(safe-area-inset-left));
   }
   .notice {
     width: 92vw;
   }
-  /* Under the arrows: a notice would hide it. */
   .back {
     top: calc(50% + 86px);
     right: 10px;
   }
-  /* The hint takes the bottom, and the notices take the top. */
   .action {
     top: 128px;
     bottom: auto;
   }
 }
-/* On a short screen the arrows come up to it: beside them. */
 @media (max-width: 860px) and (max-height: 400px), (max-width: 640px) and (max-height: 640px) {
   .action {
     right: 64px;
   }
 }
-/* And there is no room under them for the way back: beside them too, over the variants. */
 @media (max-width: 640px) and (max-height: 640px) {
   .back {
     top: calc(50% - 44px);
@@ -312,7 +358,6 @@ main:has(app-drawer) {
   }
 }
 @media (max-width: 480px) {
-  /* There is no room to see the name, and without it nothing keeps the two sides apart. */
   h1 {
     position: absolute;
     clip-path: inset(50%);
@@ -321,17 +366,27 @@ main:has(app-drawer) {
     margin-right: auto;
   }
 }
-/*
- * On its side, a phone leaves very little to the world, and the middle of it is what is being built. The bars are
- * lower, and the hint is only there until the world is touched.
- */
 @media (max-width: 1279px) and (max-height: 460px) {
   :host {
-    /* What is in the bar begins here, and it ends as far from the other side: it never is more than 760 wide. */
     --bar-side: max(10px, 50% - 380px);
   }
+  main {
+    --at-the-top: 52px;
+    --at-the-bottom: 58px;
+  }
   header {
-    padding-block: 4px;
+    padding-top: 6px;
+  }
+  app-dial {
+    margin: 54px 0 0 64px;
+  }
+  .notice.under-dial {
+    top: 54px;
+    left: calc(50% + 98px);
+    max-width: calc(100vw - 320px);
+  }
+  app-world-rail {
+    top: 52px;
   }
   .foot {
     bottom: calc(var(--at-the-bottom, 0px) + 8px);
@@ -340,20 +395,25 @@ main:has(app-drawer) {
     display: none;
   }
 }
-/* And the variants go in the bar, at the other side of the tools. On a narrower one there is no room for all of them. */
 @media (min-width: 640px) and (max-width: 1279px) and (max-height: 460px) {
+  app-toolbar {
+    justify-self: start;
+    margin: 0 0 max(6px, env(safe-area-inset-bottom))
+      max(var(--bar-side, 10px), env(safe-area-inset-left));
+  }
   .variants {
     position: fixed;
     right: max(var(--bar-side), env(safe-area-inset-right));
-    /* Down to the end of the screen, as the bar: they go out of it together. */
-    bottom: 0;
+    bottom: max(6px, env(safe-area-inset-bottom));
     box-sizing: content-box;
     flex-wrap: nowrap;
     align-items: center;
     gap: 4px;
-    height: 46px;
-    padding-bottom: max(4px, env(safe-area-inset-bottom));
-    view-transition-name: variants;
+    height: 50px;
+    padding: 0 6px;
+    border-radius: 14px;
+    background: rgb(27 23 18 / 0.52);
+    backdrop-filter: blur(8px);
   }
   .variants button {
     min-height: 44px;

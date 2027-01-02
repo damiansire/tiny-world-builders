@@ -1,6 +1,12 @@
 import type { Signal } from '@angular/core';
 import type { Frame } from './frame';
 
+/** What a link to a world needs. Its pictures are in `public/worlds/`, and `scripts/picture.mjs` makes them. */
+export interface WorldLink {
+  readonly id: string;
+  readonly name: string;
+}
+
 export interface Tool {
   readonly id: string;
   readonly name: string;

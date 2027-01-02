@@ -1,16 +1,16 @@
 <header>
-  <!-- When something was made it opens in another tab, so that nobody loses it. -->
-  <a
+  <button
+    type="button"
     class="worlds"
-    routerLink="/"
-    [target]="built() ? '_blank' : undefined"
-    [title]="built() ? texts.worlds.stays : texts.worlds.title"
+    [attr.aria-expanded]="menu()"
+    [title]="texts.worlds.title"
+    (click)="menu.set(!menu())"
   >
     <svg viewBox="0 0 32 32" aria-hidden="true">
       <path d="M5 5h8v8H5zM19 5h8v8h-8zM5 19h8v8H5zM19 19h8v8h-8z" />
     </svg>
     {{ texts.worlds.open }}
-  </a>
+  </button>
   <h1>{{ name() }}</h1>
   <app-take-skill [id]="id()" />
   <!-- In another tab: nobody loses the world they are building. -->
@@ -28,6 +28,16 @@
     </svg>
   </button>
 </header>
+
+<app-world-rail
+  [worlds]="worlds()"
+  [current]="id()"
+  [class.open]="menu()"
+  (picked)="menu.set(false)"
+/>
+@if (menu()) {
+  <div class="veil" aria-hidden="true" (click)="menu.set(false)"></div>
+}
 
 <main (focusin)="focused = $event.target">
   <div class="stage" #stage tabindex="-1"></div>

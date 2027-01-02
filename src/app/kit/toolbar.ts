@@ -25,16 +25,21 @@ import type { Tool } from './world';
     :host {
       display: flex;
       justify-content: center;
-      gap: 6px;
-      padding: 8px 12px max(8px, env(safe-area-inset-bottom));
-      background: var(--bar);
+      gap: 4px;
+      width: fit-content;
+      max-width: calc(100vw - 12px);
+      padding: 6px 8px;
+      border-radius: 18px;
+      background: rgb(27 23 18 / 0.52);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgb(255 246 230 / 0.14);
     }
     button {
       display: grid;
       justify-items: center;
       gap: 2px;
-      min-width: 76px;
-      padding: 6px 10px;
+      min-width: 68px;
+      padding: 6px 8px;
       border-radius: 12px;
       font-size: 13px;
     }
@@ -49,49 +54,65 @@ import type { Tool } from './world';
     @media (max-width: 640px) {
       :host {
         gap: 2px;
-        padding-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right));
+        padding: 5px 6px;
+        border-radius: 16px;
       }
       button {
         /* They get narrower before one goes out of the screen, but never more than their name. */
-        flex: 0 1 56px;
+        flex: 0 1 52px;
         min-width: min-content;
         padding: 5px 2px;
         font-size: 12px;
       }
     }
+    @media (max-width: 440px) {
+      :host {
+        gap: 1px;
+        padding: 4px;
+      }
+      button {
+        padding: 4px 2px;
+        font-size: 10.5px;
+      }
+      svg {
+        width: 22px;
+        height: 22px;
+      }
+    }
     /* A phone on its side: lower. */
     @media (max-width: 1279px) and (max-height: 460px) {
       :host {
-        padding-block: 4px max(4px, env(safe-area-inset-bottom));
+        padding: 4px 6px;
+        border-radius: 14px;
       }
       button {
         gap: 0;
-        height: 46px;
-        padding-block: 3px;
-        font-size: 12px;
+        height: 42px;
+        padding-block: 2px;
+        font-size: 11.5px;
       }
       svg {
-        width: 24px;
-        height: 24px;
+        width: 22px;
+        height: 22px;
       }
     }
     /* And at one side, always: the variants of the tool in the hand are at the other. */
     @media (min-width: 640px) and (max-width: 1279px) and (max-height: 460px) {
       :host {
         justify-content: start;
-        gap: 3px;
-        padding-inline: max(var(--bar-side, 10px), env(safe-area-inset-left)) 10px;
+        gap: 2px;
       }
       button {
         flex: none;
-        min-width: 60px;
-        padding-inline: 5px;
+        min-width: 52px;
+        padding-inline: 4px;
       }
     }
     @media (min-width: 640px) and (max-width: 740px) and (max-height: 460px) {
       button {
-        min-width: 48px;
-        padding-inline: 3px;
+        min-width: 42px;
+        padding-inline: 2px;
+        font-size: 11px;
       }
     }
   `,
