@@ -33,6 +33,7 @@
   [worlds]="worlds()"
   [current]="id()"
   [class.open]="menu()"
+  (preload)="preload()?.($event)"
   (picked)="menu.set(false)"
 />
 @if (menu()) {

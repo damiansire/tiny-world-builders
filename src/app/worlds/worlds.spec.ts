@@ -1,6 +1,6 @@
 import { Frame } from '../kit/frame';
 import type { MountedWorld } from '../kit/world';
-import { WORLDS } from './worlds';
+import { WORLDS, isWorldLoaded, loadWorld, preloadWorld } from './worlds';
 
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -42,5 +42,21 @@ describe.each(WORLDS)('$id', ({ load }) => {
     asks.mockClear();
     await wait(120);
     expect(asks).not.toHaveBeenCalled();
+  });
+});
+
+describe('loadWorld', () => {
+  it('deduplicates loads and returns cached worlds synchronously', async () => {
+    const { id } = WORLDS[0];
+    await preloadWorld(id);
+    expect(isWorldLoaded(id)).toBe(true);
+    const first = loadWorld(id);
+    expect(first).not.toBeInstanceOf(Promise);
+    expect(loadWorld(id)).toBe(first);
+  });
+
+  it('rejects unknown worlds and swallows preload errors', async () => {
+    await expect(preloadWorld('no-such-world')).resolves.toBeUndefined();
+    await expect(loadWorld('no-such-world')).rejects.toThrow('Unknown world: no-such-world');
   });
 });
