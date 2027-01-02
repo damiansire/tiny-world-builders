@@ -35,7 +35,9 @@ describe('the page of the islands', () => {
     // A pointer that no hand moves cannot be captured.
     canvas().setPointerCapture = () => undefined;
     await frames(3);
-    // In the void: a new island.
+    // The hand starts selected; switch to land to make a new island.
+    expect(frame.tool()).toBe('mano');
+    frame.choose('tierra');
     expect(canvas().width).toBeGreaterThan(0);
     pointer('pointerdown', 100, 560);
     expect(world.canUndo()).toBe(false);

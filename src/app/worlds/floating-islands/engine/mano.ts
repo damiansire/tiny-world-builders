@@ -12,7 +12,7 @@ import { crearCamino } from './herramientas/camino';
 import { crearCasa } from './herramientas/casa';
 import type { Dicho, Herramienta, Lugar, Taller } from './herramientas/herramienta';
 import { crearPlantar } from './herramientas/plantar';
-import { crearTierra } from './herramientas/tierra';
+import { crearLoma, crearTierra } from './herramientas/tierra';
 import type { Mundo } from './mundo';
 import { ALTO, K, enCampo, islaEn } from './suelo';
 import type { Escrito } from './tipos';
@@ -82,6 +82,7 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
   };
   const HERRAMIENTAS: Readonly<Record<string, Herramienta | undefined>> = {
     tierra: crearTierra(taller),
+    loma: crearLoma(taller),
     agua: crearAgua(taller),
     casa: crearCasa(taller),
     camino: crearCamino(taller),
@@ -237,7 +238,7 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
       if (arrastre.dos && dedos.size >= 2) Object.assign(arrastre, entreDos());
       if (!dedos.size) {
         arrastre = null;
-        lienzo.style.cursor = '';
+        lienzo.style.cursor = activa() ? '' : 'grab';
       }
       if (puntero.dedo) puntero.dentro = false;
       return;
@@ -310,7 +311,8 @@ export function crearMano(mundo: Mundo, vista: Vista, frame: Frame): MountedWorl
     frame.tool();
     untracked(() => {
       cancelar();
-      recibe &&= frame.tool() === 'tierra';
+      recibe &&= frame.tool() === 'mano';
+      lienzo.style.cursor = activa() ? '' : 'grab';
       puntero.dentro = false;
       vista.marcar(null);
       vista.despierta(0.3);

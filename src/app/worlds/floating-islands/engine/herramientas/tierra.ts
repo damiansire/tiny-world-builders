@@ -7,6 +7,7 @@ import type { Campo, Golpe, Lienzo, Punto, Toque } from '../tipos';
 import {
   CREMA,
   HOJAS,
+  MAL,
   POLVO,
   anillo,
   type Dicho,
@@ -19,7 +20,7 @@ const T = TEXTS.land;
 /** What a drag from a place would do. On an edge, the hand decides with its direction. */
 type Modo =
   | {
-      readonly que: 'isla' | 'sube' | 'baja';
+      readonly que: 'isla' | 'muerde' | 'sube' | 'baja';
       readonly nivel: Golpe['nivel'];
       readonly signo: Golpe['signo'];
       readonly r: number;
@@ -41,31 +42,34 @@ interface Gesto {
   aviso: string;
 }
 
-export function crearTierra({
-  mundo,
-  vista,
-  frame,
-  puntero,
-  sueloEn,
-  no,
-  despues,
-}: Taller): Herramienta {
+export const crearTierra = (taller: Taller): Herramienta => crearRelieve(taller, 0);
+export const crearLoma = (taller: Taller): Herramienta => crearRelieve(taller, 1);
+
+function crearRelieve(
+  { mundo, vista, frame, puntero, sueloEn, no, despues }: Taller,
+  nivel: Golpe['nivel'],
+): Herramienta {
   let g: Gesto | null = null,
     quito = false;
 
-  function modoEn(p: Lugar): Modo {
+  function modoEn(p: Lugar): Modo | null {
     const s = mundo.suelo(),
       t = enCampo(s.tierra, p.x, p.y),
       l = enCampo(s.loma, p.x, p.y);
-    if (t < -44 || !haciaTierra(s.tierra, p.x, p.y))
-      return { que: 'isla', nivel: 0, signo: 1, r: 88 };
-    if (t < 34) return { que: 'borde', nivel: 0, campo: s.tierra };
+    if (nivel === 0) {
+      if (t < -44 || !haciaTierra(s.tierra, p.x, p.y))
+        return { que: 'isla', nivel: 0, signo: 1, r: 88 };
+      if (t < 34) return { que: 'borde', nivel: 0, campo: s.tierra };
+      return { que: 'muerde', nivel: 0, signo: -1, r: 74 };
+    }
     if (Math.abs(l) < 24 && haciaTierra(s.loma, p.x, p.y))
       return { que: 'borde', nivel: 1, campo: s.loma };
-    return l > 0
-      ? { que: 'baja', nivel: 1, signo: -1, r: 74 }
-      : { que: 'sube', nivel: 1, signo: 1, r: 96 };
+    if (l > 0) return { que: 'baja', nivel: 1, signo: -1, r: 74 };
+    if (t < 26) return null;
+    return { que: 'sube', nivel: 1, signo: 1, r: 96 };
   }
+  const motivo = (p: Lugar): string =>
+    enCampo(mundo.suelo().tierra, p.x, p.y) > 0 ? T.room : T.onLand;
   /** The buildings and the houses hold their ground: nobody bites under them, nor lifts half of one. */
   function caidos(): number {
     const s = mundo.suelo();
@@ -127,8 +131,9 @@ export function crearTierra({
   return {
     empieza(p) {
       if (!cabeEnElMundo(p.x, p.y)) return no(T.end);
-      const modo = modoEn(p),
-        signo = modo.que === 'borde' ? 0 : modo.signo,
+      const modo = modoEn(p);
+      if (!modo) return no(motivo(p));
+      const signo = modo.que === 'borde' ? 0 : modo.signo,
         r = modo.que === 'borde' ? 0 : modo.r;
       g = {
         modo,
@@ -211,7 +216,13 @@ export function crearTierra({
     dice(p): Dicho {
       if (!g) {
         if (!cabeEnElMundo(p.x, p.y)) return [T.end, true];
-        return [{ isla: T.island, borde: T.edge, sube: T.terrace, baja: T.lower }[modoEn(p).que]];
+        const modo = modoEn(p);
+        if (!modo) return [motivo(p), true];
+        return [
+          { isla: T.island, borde: T.edge, muerde: T.bite, sube: T.terrace, baja: T.lower }[
+            modo.que
+          ],
+        ];
       }
       if (g.aviso) return [g.aviso, true];
       if (!g.trazo) return [T.how];
@@ -220,8 +231,20 @@ export function crearTierra({
     pinta(c, p, t) {
       if (g ? g.signo : !cabeEnElMundo(p.x, p.y)) return;
       const m = g?.modo ?? modoEn(p);
+      if (!m) {
+        if (enCampo(mundo.suelo().tierra, p.x, p.y) > 0) anillo(c, p.x, p.y * K - p.z, 96, MAL, t);
+        return;
+      }
       if (m.que === 'borde') flechas(c, p, adentro(m.campo, p.x, p.y), t);
-      else anillo(c, p.x, p.y * K - p.z, m.r, m.que === 'isla' ? '#b6dc9e' : null, t);
+      else
+        anillo(
+          c,
+          p.x,
+          p.y * K - p.z,
+          m.r,
+          m.que === 'isla' || m.que === 'sube' ? '#b6dc9e' : null,
+          t,
+        );
     },
   };
 

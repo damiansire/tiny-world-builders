@@ -92,7 +92,8 @@ describe('the page of the islands by the hour', () => {
   });
 
   it('builds as the floating islands do, and undoing does not change the hour', async () => {
-    const { world, dial } = open();
+    const { frame, world, dial } = open();
+    frame.choose('tierra');
     await frames(3);
     dial.set(21);
     const { left, top } = canvas().getBoundingClientRect();
