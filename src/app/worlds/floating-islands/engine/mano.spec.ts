@@ -63,6 +63,16 @@ describe('the hand on the islands', () => {
   const finger = (pointerId: number): PointerEventInit => ({ pointerId, pointerType: 'touch' });
   afterEach(() => end());
 
+  it('drags the view with the hand tool by default', async () => {
+    const { cam, mano, send } = await open('mano');
+    const before = cam.x;
+    send('down', 400, 300);
+    send('move', 480, 300);
+    send('up', 480, 300);
+    expect(before - cam.x).toBeGreaterThan(20);
+    expect(mano.canUndo()).toBe(false);
+  });
+
   it('goes on with the two fingers that stay, of three or more', async () => {
     const { cam, send } = await open('tierra');
     send('down', 200, 300, finger(1));
@@ -150,7 +160,7 @@ describe('the hand on the islands', () => {
   });
 
   it('bites a terrace under the pointer, although the ground is no longer there', async () => {
-    const { mundo, send, at } = await open('tierra', TERRACE);
+    const { mundo, send, at } = await open('loma', TERRACE);
     send('down', ...at(60, 0, ALTO));
     for (let k = 1; k <= 8; k++) {
       send('move', ...at(60 - k * 15, 0, ALTO));
@@ -168,7 +178,7 @@ describe('the hand on the islands', () => {
   it.each([15, 30, 50])(
     'pulls a terrace from its wall, %i over its foot, and does not bite it',
     async (over) => {
-      const { mundo, send, at } = await open('tierra', TERRACE),
+      const { mundo, send, at } = await open('loma', TERRACE),
         front = (): number => {
           let y = 0;
           while (enCampo(mundo.suelo().loma, 0, y) > 0) y++;
@@ -190,6 +200,46 @@ describe('the hand on the islands', () => {
       expect(front()).toBeGreaterThan(edge + 40);
     },
   );
+
+  it('bites the middle of an island with land, instead of raising a terrace', async () => {
+    const flat: Escrito = {
+      agua: [],
+      camino: [],
+      casas: [],
+      semillas: [],
+      tierra: [{ puntos: [[0, 0, 520]], signo: 1, nivel: 0 }],
+    };
+    const { mundo, send, at } = await open('tierra', flat);
+    send('down', ...at(0, 0, 0));
+    send('up', ...at(0, 0, 0));
+    const bite = mundo.tierra().at(-1)!;
+    expect(mundo.tierra().length).toBe(2);
+    expect([bite.nivel, bite.signo]).toEqual([0, -1]);
+  });
+
+  it('raises a terrace on flat land with hill', async () => {
+    const flat: Escrito = {
+      agua: [],
+      camino: [],
+      casas: [],
+      semillas: [],
+      tierra: [{ puntos: [[0, 0, 520]], signo: 1, nivel: 0 }],
+    };
+    const { mundo, send, at } = await open('loma', flat);
+    send('down', ...at(0, 0, 0));
+    send('up', ...at(0, 0, 0));
+    const hill = mundo.tierra().at(-1)!;
+    expect(mundo.tierra().length).toBe(2);
+    expect([hill.nivel, hill.signo]).toEqual([1, 1]);
+  });
+
+  it('does not create an island in the void with hill', async () => {
+    const { mundo, mano, send, at } = await open('loma', TERRACE);
+    send('down', ...at(900, 0, 0));
+    send('up', ...at(900, 0, 0));
+    expect(mano.canUndo()).toBe(false);
+    expect(mundo.tierra().length).toBe(2);
+  });
 
   it('stretches the shore up to the pointer, also from a terrace that is beside it', async () => {
     const { mundo, send, at } = await open('tierra', {

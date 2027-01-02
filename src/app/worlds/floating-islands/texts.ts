@@ -4,9 +4,17 @@ import { inLanguage } from '../../kit/language';
 export const TEXTS = inLanguage({
   en: {
     tools: {
+      mano: {
+        name: 'Hand',
+        hint: 'Drag to move around. Tap somebody to say hello.',
+      },
       tierra: {
         name: 'Land',
-        hint: 'Drag the edge to stretch it or to bite it. In the void, an island is born; in the middle, a terrace.',
+        hint: 'Drag the edge to stretch it or to bite it. In the void, an island is born.',
+      },
+      loma: {
+        name: 'Hill',
+        hint: 'Tap or drag on an island to raise a terrace. Drag its edge or middle to lower it.',
       },
       agua: { name: 'Water', hint: 'Drag to make a river. If it reaches the edge, it falls.' },
       casa: { name: 'House', hint: 'Tap to put a house. Tap a house to add a floor.' },
@@ -15,7 +23,6 @@ export const TEXTS = inLanguage({
       borrar: { name: 'Erase', hint: 'Tap or drag to erase.' },
     },
     styles: { gema: 'Gem', hongo: 'Mushroom', taller: 'Workshop' },
-    hand: 'Empty hand: drag to move around. Tap somebody to say hello.',
     welcome: {
       finger: 'Two fingers move the view and bring it closer. The arrows move it too.',
       mouse: 'The right button or the arrow keys move the view, and the wheel brings it closer.',
@@ -27,8 +34,11 @@ export const TEXTS = inLanguage({
       lowers: 'Lowers',
       island: 'New island',
       edge: 'Stretch or bite',
+      bite: 'Bite',
       terrace: 'Terrace',
       lower: 'Lower the terrace',
+      onLand: 'Start on land',
+      room: 'Not enough land',
       how: 'Outwards it grows, inwards it bites',
       drag: 'From the edge, drag outwards or inwards.',
       built: 'Something is built there',
@@ -85,9 +95,17 @@ export const TEXTS = inLanguage({
   },
   es: {
     tools: {
+      mano: {
+        name: 'Mano',
+        hint: 'Arrastra para moverte. Toca a quien quieras saludar.',
+      },
       tierra: {
         name: 'Tierra',
-        hint: 'Arrastra el borde para estirarlo o morderlo. En el vacío nace una isla; en medio, una terraza.',
+        hint: 'Arrastra el borde para estirarlo o morderlo. En el vacío nace una isla.',
+      },
+      loma: {
+        name: 'Loma',
+        hint: 'Toca o arrastra sobre una isla para levantar una terraza. Arrastra su borde o el medio para bajarla.',
       },
       agua: { name: 'Agua', hint: 'Arrastra para hacer un río. Si llega al borde, cae.' },
       casa: { name: 'Casa', hint: 'Toca para poner una casa. Toca una casa para subirle un piso.' },
@@ -96,7 +114,6 @@ export const TEXTS = inLanguage({
       borrar: { name: 'Borrar', hint: 'Toca o arrastra para borrar.' },
     },
     styles: { gema: 'Gema', hongo: 'Hongo', taller: 'Taller' },
-    hand: 'Sin herramienta: arrastra para moverte. Toca a quien quieras saludar.',
     welcome: {
       finger: 'Con dos dedos te mueves y te acercas. También con las flechas.',
       mouse: 'Te mueves con el botón derecho o las flechas, y te acercas con la rueda.',
@@ -108,8 +125,11 @@ export const TEXTS = inLanguage({
       lowers: 'Baja',
       island: 'Isla nueva',
       edge: 'Estira o muerde',
+      bite: 'Morder',
       terrace: 'Terraza',
       lower: 'Bajar la terraza',
+      onLand: 'Empieza en la tierra',
+      room: 'Falta tierra',
       how: 'Afuera crece, adentro muerde',
       drag: 'Desde el borde, arrastra hacia afuera o hacia adentro.',
       built: 'Ahí hay algo construido',
