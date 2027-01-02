@@ -67,12 +67,12 @@ import type { Tool } from './world';
     }
     @media (max-width: 440px) {
       :host {
-        gap: 1px;
-        padding: 4px;
+        gap: 0;
+        padding: 3px 2px;
       }
       button {
-        padding: 4px 2px;
-        font-size: 10.5px;
+        padding: 4px 1px;
+        font-size: 9.5px;
       }
       svg {
         width: 22px;
@@ -109,10 +109,14 @@ import type { Tool } from './world';
       }
     }
     @media (min-width: 640px) and (max-width: 740px) and (max-height: 460px) {
+      :host {
+        gap: 1px;
+        padding-inline: 3px;
+      }
       button {
-        min-width: 42px;
-        padding-inline: 2px;
-        font-size: 11px;
+        min-width: 38px;
+        padding-inline: 1px;
+        font-size: 10.5px;
       }
     }
   `,
