@@ -46,7 +46,7 @@ const SHARP = 2;
       display: grid;
       grid-template-columns: repeat(2, 86px);
       gap: 5px;
-      max-height: calc(100% - 24px);
+      max-height: calc(100% - 144px);
       padding: 8px;
       overflow: auto;
       border-radius: 16px;
@@ -83,7 +83,7 @@ const SHARP = 2;
     }
     @media (max-width: 899px) and (min-height: 481px) {
       :host {
-        inset: auto 0 0;
+        inset: auto 0 84px;
         grid-auto-columns: 76px;
         grid-auto-flow: column;
         grid-template-columns: none;

@@ -54,7 +54,17 @@ import { TEXTS } from './texts';
     </dialog>
   `,
   styles: `
-    .open,
+    .open {
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: rgb(27 23 18 / 0.46);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgb(255 246 230 / 0.14);
+      color: var(--amber);
+    }
     a {
       padding: 9px 0;
       color: var(--amber);

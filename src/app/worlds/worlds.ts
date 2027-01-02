@@ -1,6 +1,5 @@
 import { inLanguage } from '../kit/language';
-import type { WorldLink } from '../kit/start-page';
-import type { World } from '../kit/world';
+import type { World, WorldLink } from '../kit/world';
 
 /** Every world that can be opened. The id is its folder and its address. */
 export const WORLDS: readonly (WorldLink & { load(): Promise<World> })[] = [

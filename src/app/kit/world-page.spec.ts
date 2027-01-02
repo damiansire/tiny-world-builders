@@ -1,9 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { page } from 'vitest/browser';
+import { routes } from '../app.routes';
+import { WORLDS } from '../worlds/worlds';
 import type { Frame } from './frame';
-import { TEXTS } from './texts';
 import type { Action, Dial, MountedWorld, Way, WayBack, World } from './world';
 import { WorldPage } from './world-page';
 
@@ -69,18 +71,62 @@ describe('the page of a world', () => {
     expect(mounted.destroy).toHaveBeenCalledTimes(1);
   });
 
-  it('goes to all the worlds, and leaves this one open when something was made', async () => {
+  it('lists every world in the left column and marks the current one', async () => {
     const { fixture, host } = await open(),
-      [worlds, ...others] = host.querySelectorAll('a');
+      links = [...host.querySelectorAll('app-world-rail a')],
+      code = host.querySelector<HTMLAnchorElement>('header a')!;
     expect(host.querySelector('h1')!.textContent).toBe('Some world');
-    expect(worlds.getAttribute('href')).toBe('/');
-    expect(worlds.target).toBe('');
-    // The others are not of this page: nobody loses their world for them.
-    expect(others.map((a) => a.target)).toEqual(['_blank', '_blank']);
-    mounted.canUndo.set(true);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/some-world', '/another']);
+    expect(links.map((a) => a.getAttribute('aria-label'))).toEqual(['Some world', 'Another']);
+    expect(links.map((a) => a.querySelector('img')!.getAttribute('src'))).toEqual([
+      'worlds/some-world-tile.webp',
+      'worlds/another-tile.webp',
+    ]);
+    expect(links.map((a) => a.getAttribute('aria-current'))).toEqual(['page', null]);
+    expect(host.querySelector('app-world-rail .tip')).toBeNull();
+    links[1].dispatchEvent(new PointerEvent('pointerenter'));
     await fixture.whenStable();
-    expect(worlds.target).toBe('_blank');
-    expect(worlds.title).toBe(TEXTS.worlds.stays);
+    expect(host.querySelector('app-world-rail .tip')?.textContent).toBe('Another');
+    host.querySelector('app-world-rail nav')!.dispatchEvent(new PointerEvent('pointerleave'));
+    await fixture.whenStable();
+    expect(host.querySelector('app-world-rail .tip')).toBeNull();
+    expect(code.target).toBe('_blank');
+  });
+
+  it('opens the first world at the root and on an unknown address', async () => {
+    for (const url of ['/', '/not-a-world']) {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [provideRouter(routes, withComponentInputBinding())],
+      });
+      const harness = await RouterTestingHarness.create(url),
+        host = harness.fixture.nativeElement as HTMLElement;
+      expect(harness.routeDebugElement!.componentInstance).toBeInstanceOf(WorldPage);
+      expect(host.querySelectorAll('app-world-rail a').length).toBe(WORLDS.length);
+      expect(
+        host.querySelector('app-world-rail a[aria-current="page"]')!.getAttribute('href'),
+      ).toBe(`/${WORLDS[0].id}`);
+      harness.fixture.destroy();
+    }
+  });
+
+  it('toggles the world column as a drawer on a phone and closes it with Escape', async () => {
+    const { fixture, host } = await open(),
+      { innerWidth, innerHeight } = window,
+      rail = host.querySelector<HTMLElement>('app-world-rail')!,
+      toggle = host.querySelector<HTMLButtonElement>('header button.worlds')!;
+    await page.viewport(390, 700);
+    expect(rail.checkVisibility()).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    toggle.click();
+    await fixture.whenStable();
+    expect(rail.checkVisibility()).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    press('Escape');
+    await fixture.whenStable();
+    expect(rail.checkVisibility()).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await page.viewport(innerWidth, innerHeight);
   });
 
   it('has a dial only when the world brings one', async () => {
@@ -102,6 +148,61 @@ describe('the page of a world', () => {
     } satisfies Dial;
     const { host } = await open({ ...plain, mount: () => ({ ...mounted, dial }) });
     expect(host.querySelector('app-dial')).not.toBeNull();
+  });
+
+  it('keeps the dial inside the screen and clear of seven tools', async () => {
+    const dial = {
+      names: { dial: 'Hour', run: 'Go', stop: 'Stop' },
+      min: 0,
+      max: 24,
+      step: 1,
+      value: signal(12),
+      text: signal(['Noon', '12:00'] as const),
+      toValue: (p: number) => p * 24,
+      set: vi.fn(),
+      go: vi.fn(),
+      running: signal(false),
+      run: vi.fn(),
+      paint: vi.fn(),
+    } satisfies Dial;
+    const tools = ['Hand', 'Land', 'Hill', 'Water', 'House', 'Path', 'Plant', 'Erase'].map(
+      (name) => ({
+        id: name,
+        name,
+        icon: '',
+        hint: '',
+      }),
+    );
+    const { fixture, host } = await open({ ...plain, tools, mount: () => ({ ...mounted, dial }) }),
+      { innerWidth, innerHeight } = window,
+      over = (a: Element, b: Element) => {
+        const [r, d] = [a, b].map((e) => e.getBoundingClientRect());
+        return r.right > d.left && r.left < d.right && r.bottom > d.top && r.top < d.bottom;
+      };
+    fixture.componentRef.setInput(
+      'worlds',
+      WORLDS.map(({ id, name }) => ({ id, name })),
+    );
+    await fixture.whenStable();
+    for (const [w, h] of [
+      [1280, 720],
+      [1420, 800],
+      [1600, 900],
+    ]) {
+      await page.viewport(w, h);
+      const d = host.querySelector('app-dial')!,
+        rail = host.querySelector('app-world-rail')!,
+        dr = d.getBoundingClientRect(),
+        buttons = [...host.querySelectorAll('app-toolbar button')];
+      expect(dr.left, `${w}x${h} left`).toBeGreaterThanOrEqual(0);
+      expect(dr.right, `${w}x${h} right`).toBeLessThanOrEqual(w);
+      expect(
+        buttons.filter((b) => over(b, d)),
+        `${w}x${h} overlap`,
+      ).toEqual([]);
+      expect(over(d, rail), `${w}x${h} rail overlap`).toBe(false);
+    }
+    await page.viewport(innerWidth, innerHeight);
   });
 
   it('has the tools that the world offers now, in the bar and in the keys', async () => {
@@ -225,36 +326,42 @@ describe('the page of a world', () => {
         id: name,
         name,
       })),
-      names = ['Mover', 'Tierra', 'Casa', 'Camino', 'Plantar', 'Borrar'],
-      tools = names.map((name) => ({ id: name, name, icon: '', hint: '', variants })),
-      { host } = await open({ ...plain, tools }),
-      { innerWidth, innerHeight } = window,
-      cut = (b: Element, left: number, right: number) => {
-        const r = b.getBoundingClientRect();
-        return r.left < left || r.right > right;
-      };
-    await page.viewport(480, 800);
-    // The way to the worlds is at one side and the rest is at the other.
-    const undo = host.querySelector('.undo')!.getBoundingClientRect();
-    expect(480 - undo.right).toBeLessThan(20);
-    await page.viewport(320, 568);
-    // Not every computer has the same font: some are wider.
-    for (const spacing of ['0', '0.5px']) {
-      const buttons = [
-        ...host.querySelectorAll('header a, header button, app-toolbar button, .variants button'),
-      ];
-      for (const b of host.querySelectorAll<HTMLElement>('app-toolbar button, .variants button'))
-        b.style.letterSpacing = spacing;
-      expect(buttons.length).toBeGreaterThanOrEqual(names.length + variants.length);
-      expect(buttons.filter((b) => cut(b, 0, 320)).map((b) => b.textContent)).toEqual([]);
-      expect(
-        [...host.querySelectorAll('app-toolbar button')]
-          .filter((b) => {
-            const r = b.getBoundingClientRect();
-            return cut(b.querySelector('span')!, r.left, r.right);
-          })
-          .map((b) => b.textContent),
-      ).toEqual([]);
+      { innerWidth, innerHeight } = window;
+    for (const names of [
+      ['Mover', 'Tierra', 'Casa', 'Camino', 'Plantar', 'Borrar'],
+      ['Mano', 'Tierra', 'Loma', 'Agua', 'Casa', 'Camino', 'Plantar', 'Borrar'],
+      ['Hand', 'Land', 'Hill', 'Water', 'House', 'Path', 'Plant', 'Erase'],
+    ]) {
+      const tools = names.map((name) => ({ id: name, name, icon: '', hint: '', variants })),
+        { host } = await open({ ...plain, tools }),
+        cut = (b: Element, left: number, right: number) => {
+          const r = b.getBoundingClientRect();
+          return r.left < left || r.right > right;
+        };
+      await page.viewport(480, 800);
+      // The way to the worlds is at one side and the rest is at the other.
+      const undo = host.querySelector('.undo')!.getBoundingClientRect();
+      expect(480 - undo.right).toBeLessThan(20);
+      await page.viewport(320, 568);
+      // Not every computer has the same font: some are wider.
+      for (const spacing of ['0', '0.5px']) {
+        const buttons = [
+          ...host.querySelectorAll('header a, header button, app-toolbar button, .variants button'),
+        ];
+        for (const b of host.querySelectorAll<HTMLElement>('app-toolbar button, .variants button'))
+          b.style.letterSpacing = spacing;
+        expect(buttons.length).toBeGreaterThanOrEqual(names.length + variants.length);
+        expect(buttons.filter((b) => cut(b, 0, 320)).map((b) => b.textContent)).toEqual([]);
+        expect(
+          [...host.querySelectorAll('app-toolbar button')]
+            .filter((b) => {
+              const r = b.getBoundingClientRect();
+              return cut(b.querySelector('span')!, r.left, r.right);
+            })
+            .map((b) => b.textContent),
+        ).toEqual([]);
+      }
+      TestBed.resetTestingModule();
     }
     await page.viewport(innerWidth, innerHeight);
   });
@@ -268,6 +375,7 @@ describe('the page of a world', () => {
       full = [
         { names: six, variants: variants('Estirar', 'Subir o bajar') },
         { names: ['Sail', 'Land', 'House', 'Path', 'Plant', 'Erase'], variants: variants('Gem', 'Mushroom', 'Workshop') }, // prettier-ignore
+        { names: ['Hand', 'Land', 'Hill', 'Water', 'House', 'Path', 'Plant', 'Erase'], variants: variants('Gem', 'Mushroom', 'Workshop') }, // prettier-ignore
         { names: five, variants: variants('Colgante', 'De pie', 'Farol', 'Guirnalda') },
         { names: inEnglish, variants: variants('Hanging', 'Standing', 'Lantern', 'String') },
       ],

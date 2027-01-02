@@ -53,7 +53,7 @@ const TAP = 70,
       touch-action: none;
     }
     .left {
-      left: 10px;
+      left: var(--at-the-left, 10px);
       top: calc(50% - 22px);
     }
     .right {
@@ -62,7 +62,7 @@ const TAP = 70,
     }
     .up {
       right: var(--at-the-right, 10px);
-      top: 10px;
+      top: var(--at-the-top, 10px);
     }
     .down {
       right: var(--at-the-right, 10px);

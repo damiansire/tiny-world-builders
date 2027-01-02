@@ -101,7 +101,7 @@ const TAP = 4;
       font-variant-numeric: tabular-nums;
     }
     /* There is room in the bar, beside the tools: it covers nothing of the world. */
-    @media (min-width: 1280px) {
+    @media (min-width: 1580px) {
       :host {
         display: flex;
         flex-direction: row-reverse;
@@ -117,8 +117,11 @@ const TAP = 4;
       div {
         flex-direction: row-reverse;
         gap: 6px;
-        height: 76px;
-        padding: 0;
+        height: 64px;
+        padding: 4px 10px;
+        border-radius: 14px;
+        background: rgb(27 23 18 / 0.52);
+        backdrop-filter: blur(8px);
         font-size: inherit;
       }
       button {
